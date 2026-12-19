@@ -71,14 +71,15 @@ export function MoneyField({ label, value, onChange, hint, error }) {
   return (
     <div className="cz-field">
       <label htmlFor={id}>{label}</label>
-      <input id={id} inputMode="decimal" value={text} aria-invalid={!!error} className="money"
+      <input id={id} inputMode="numeric" value={text} aria-invalid={!!error} className="money"
         onChange={(e) => setText(e.target.value)}
         onBlur={(e) => {
           const t = e.target.value.replace(/[,\s元]/g, '')
           if (t === '') return onChange(null)
           const n = Number(t)
           if (Number.isNaN(n)) { onChange(undefined); return }
-          onChange(n)
+          // 發票、收款金額只到元：有小數就四捨五入
+          onChange(Math.round(n))
         }} />
       {error ? <p className="cz-error">{error}</p> : hint ? <p className="cz-hint">{hint}</p> : null}
     </div>
