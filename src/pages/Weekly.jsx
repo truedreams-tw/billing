@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import * as XLSX from 'xlsx'
 import { sb, fetchAll, money, fmtDate, todayISO, addDays, mondayOf, downloadXlsx, replaceQuery } from '../lib.js'
-import { Loading, LoadError, useLoad, DateField } from '../ui.jsx'
+import { Loading, LoadError, useLoad, DateField, H1 as PageTitle } from '../ui.jsx'
 
 async function load() {
   const items = await fetchAll(() => sb.from('v_items')
@@ -70,7 +70,7 @@ export default function Weekly({ params }) {
   }
   return (
     <>
-      <h1>週表 {fmtDate(mon)}～{fmtDate(sun)}</h1>
+      <PageTitle doc="週表">週表 {fmtDate(mon)}～{fmtDate(sun)}</PageTitle>
       <div className="toolbar">
         <DateField label="選擇週內任一天" value={day} onChange={(v) => v && setDay(v)} />
         <button type="button" className="cz-btn" onClick={() => setDay(addDays(mon, -7))}>上一週</button>

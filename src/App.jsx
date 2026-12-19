@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { sb, USER_DOMAIN, errText } from './lib.js'
-import { AppHeader, Loading, TextField } from './ui.jsx'
+import { AppHeader, Loading, TextField, H1 } from './ui.jsx'
 import Todo from './pages/Todo.jsx'
 import Cases from './pages/Cases.jsx'
 import CaseDetail from './pages/CaseDetail.jsx'
@@ -12,7 +12,7 @@ import SetPassword from './pages/SetPassword.jsx'
 function useHash() {
   const [h, setH] = useState(location.hash.slice(1) || '/')
   useEffect(() => {
-    const f = () => { setH(location.hash.slice(1) || '/'); window.scrollTo(0, 0) }
+    const f = () => { window.__czNavigated = true; setH(location.hash.slice(1) || '/'); window.scrollTo(0, 0) }
     window.addEventListener('hashchange', f)
     return () => window.removeEventListener('hashchange', f)
   }, [])
@@ -82,7 +82,7 @@ function Login() {
     <>
       <AppHeader />
       <main className="wrap narrow">
-        <h1>登入</h1>
+        <H1 doc="登入">登入</H1>
         <form onSubmit={submit} className="form-stack">
           <TextField label="帳號" value={u} onChange={setU} autoComplete="username" plain hint="公司 email @ 前面的英數字" />
           <TextField label="密碼" type="password" value={p} onChange={setP} autoComplete="current-password" />

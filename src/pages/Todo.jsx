@@ -1,5 +1,5 @@
 import { sb, fetchAll, money, fmtDate, todayISO, addDays } from '../lib.js'
-import { Loading, LoadError, useLoad, StatusTag } from '../ui.jsx'
+import { Loading, LoadError, useLoad, StatusTag, H1 } from '../ui.jsx'
 
 async function load() {
   const items = await fetchAll(() => sb.from('v_items')
@@ -62,7 +62,7 @@ export default function Todo({ profile }) {
   const rep = reports.filter((x) => byId[x.item_id]).map((x) => ({ ...byId[x.item_id], rep: x, id: `${x.id}`, _item: x.item_id }))
   return (
     <>
-      <h1>{profile.name}，你好</h1>
+      <H1 doc="我的待辦">{profile.name}，你好</H1>
       <div className="cz-focus">
         <div className="cz-focus__main"><p>該請款</p><b>{due.length} 筆</b></div>
         <div><p>預估金額</p><b>{money(due.reduce((s, r) => s + Number(r.invoice_amount ?? r.calc_amount ?? 0), 0))}</b></div>

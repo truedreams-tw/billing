@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { sb, SUPABASE_URL, SUPABASE_KEY, USER_DOMAIN } from '../lib.js'
-import { TextField, AppHeader } from '../ui.jsx'
+import { sb, SUPABASE_URL, SUPABASE_KEY, USER_DOMAIN, SERVER_ERR } from '../lib.js'
+import { TextField, AppHeader, H1 } from '../ui.jsx'
 
 export default function SetPassword({ params }) {
   const u = params.get('u') || ''
@@ -20,8 +20,8 @@ export default function SetPassword({ params }) {
         method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY },
         body: JSON.stringify({ action: 'setup', username: u, code: c, password: p1 }),
       })
-      const j = await r.json().catch(() => ({ error: '伺服器錯誤' }))
-      if (!r.ok || j.error) throw new Error(j.error || '伺服器錯誤')
+      const j = await r.json().catch(() => ({ error: SERVER_ERR }))
+      if (!r.ok || j.error) throw new Error(j.error || SERVER_ERR)
       const { error } = await sb.auth.signInWithPassword({ email: `${u}@${USER_DOMAIN}`, password: p1 })
       if (error) throw error
       location.hash = '#/'
@@ -31,7 +31,7 @@ export default function SetPassword({ params }) {
     <>
       <AppHeader />
       <main className="wrap narrow">
-        <h1>設定密碼</h1>
+        <H1 doc="設定密碼">設定密碼</H1>
         {!u || !c ? <p>連結不完整，請向管理者重新索取。</p> : (
           <form onSubmit={submit} className="form-stack">
             <p>帳號：<b>{u}</b>（之後用這個帳號登入）</p>

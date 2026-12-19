@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { sb, errText, fmtDate, todayISO } from '../lib.js'
-import { Loading, LoadError, useLoad, DateField, TextField, AppHeader, Dialog } from '../ui.jsx'
+import { Loading, LoadError, useLoad, DateField, TextField, AppHeader, Dialog, H1 } from '../ui.jsx'
 
 async function load(token) {
   const { data, error } = await sb.rpc('site_items', { p_token: token })
@@ -42,7 +42,7 @@ function Item({ it, token, needName, sent, onSent }) {
   }
   return (
     <div className="site-item">
-      <h3 style={{ marginTop: 0 }}>{title}</h3>
+      <h3 className="mt0">{title}</h3>
       <p className="muted">{it.block_title}・目前預估請款日：{it.forecast_date ? fmtDate(it.forecast_date) : '未填'}{overdue && <> <span className="cz-tag cz-tag--danger">已過預估日</span></>}</p>
       <div className="choice" role="group" aria-label={`${title}的目前狀況`}>
         {opts.map((k) => (
@@ -87,7 +87,7 @@ export default function SitePage({ token }) {
     const items = [...st.data].sort((a, b) => (sent[a.item_id] ? 1 : 0) - (sent[b.item_id] ? 1 : 0))
     body = (
       <>
-        <h1>{st.data[0].case_name}：請款預估回報</h1>
+        <H1 doc={st.data[0].case_name}>{st.data[0].case_name}：請款預估回報</H1>
         <p>以下是還沒請款的項目。請逐項選一個狀況後按「送出」。</p>
         <div className="site-bar">
           <span role="status">已回報 <b>{n}／{st.data.length}</b> 項</span>

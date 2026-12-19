@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { sb, SUPABASE_URL, SUPABASE_KEY, errText, fmtDate, replaceQuery } from '../lib.js'
-import { Loading, LoadError, useLoad, Dialog, useAsk, CopyButton } from '../ui.jsx'
+import { sb, SUPABASE_URL, SUPABASE_KEY, errText, fmtDate, replaceQuery, SERVER_ERR } from '../lib.js'
+import { Loading, LoadError, useLoad, Dialog, useAsk, CopyButton, H1 } from '../ui.jsx'
 
 const base = () => location.origin + location.pathname
 const ROLES = { admin: '管理者', staff: '登打人員', viewer: '只能查看' }
@@ -12,8 +12,8 @@ async function callFn(body) {
     headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${s.session?.access_token}` },
     body: JSON.stringify(body),
   })
-  const j = await r.json().catch(() => ({ error: `伺服器錯誤（${r.status}）` }))
-  if (!r.ok || j.error) throw new Error(j.error || `伺服器錯誤（${r.status}）`)
+  const j = await r.json().catch(() => ({ error: `${SERVER_ERR}（${r.status}）` }))
+  if (!r.ok || j.error) throw new Error(j.error || `${SERVER_ERR}（${r.status}）`)
   return j
 }
 
@@ -35,7 +35,7 @@ export default function Admin({ params }) {
   const tabs = [['users', '帳號'], ['links', '工地回報連結'], ['settings', '設定']]
   return (
     <>
-      <h1>管理</h1>
+      <H1 doc="管理">管理</H1>
       <div className="seg" role="tablist">
         {tabs.map(([k, t]) => <button key={k} role="tab" type="button" className="cz-btn" aria-pressed={tab === k} aria-selected={tab === k} onClick={() => setTab(k)}>{t}</button>)}
       </div>
@@ -142,7 +142,7 @@ function AddUser({ existing, onClose, onDone }) {
       </>}>
       <div className="cz-field"><label htmlFor="dq">搜尋姓名或 email 帳號</label><input id="dq" value={q} spellCheck={false} autoCapitalize="none" autoCorrect="off" onChange={(e) => search(e.target.value)} /></div>
       {res.length > 0 && !pick && (
-        <div className="case-list" style={{ gridTemplateColumns: '1fr' }}>
+        <div className="case-list one">
           {res.map((d) => (
             <a key={d.username} href="#" onClick={(e) => { e.preventDefault(); if (!has.has(d.username)) setPick(d) }}>
               <span>{d.name}　<span className="muted">{d.dept || d.area}{d.title ? `・${d.title}` : ''}</span></span>
@@ -240,7 +240,7 @@ function Settings() {
   const basis = st.data.revenue_date_basis || '請款日'
   return (
     <>
-      <div className="cz-field" style={{ maxWidth: 360 }}>
+      <div className="cz-field w360">
         <label htmlFor="rdb">營業額歸月依據</label>
         <select id="rdb" value={basis} onChange={(e) => save('revenue_date_basis', e.target.value)}>
           <option value="請款日">請款日</option><option value="發票日期">發票日期</option>

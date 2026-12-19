@@ -48,15 +48,15 @@ export function DateField({ label, value, onChange, hint, required }) {
   return (
     <div className="cz-field">
       <label htmlFor={id}>{label}{required ? '' : ''}</label>
-      <div style={{ display: 'flex', gap: 8 }}>
+      <div className="inline">
         <input id={id} value={text} inputMode="numeric" placeholder="例如 12/6" aria-invalid={bad}
           onChange={(e) => setText(e.target.value)} onBlur={(e) => commit(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(e.currentTarget.value) } }} />
-        <button type="button" className="cz-btn" style={{ padding: '0 12px' }} aria-label={`${label}：用日曆選`}
+        <button type="button" className="cz-btn cal-btn" aria-label={`${label}：用日曆選`}
           onClick={() => { try { pick.current.showPicker() } catch { pick.current.focus() } }}>
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" aria-hidden="true"><rect x="3" y="5" width="18" height="16" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
         </button>
-        <input ref={pick} type="date" tabIndex={-1} aria-hidden="true" value={value || ''} style={{ position: 'absolute', opacity: 0, width: 1, height: 1, pointerEvents: 'none' }}
+        <input ref={pick} type="date" tabIndex={-1} aria-hidden="true" value={value || ''} className="date-pick"
           onChange={(e) => { setBad(false); setMsg(''); onChange(e.target.value || null) }} />
       </div>
       {bad ? <p className="cz-error">{msg}</p> : msg ? <p className="cz-hint">{msg}</p> : hint ? <p className="cz-hint">{hint}</p> : null}
@@ -71,7 +71,7 @@ export function MoneyField({ label, value, onChange, hint, error }) {
   return (
     <div className="cz-field">
       <label htmlFor={id}>{label}</label>
-      <input id={id} inputMode="decimal" value={text} aria-invalid={!!error} style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}
+      <input id={id} inputMode="decimal" value={text} aria-invalid={!!error} className="money"
         onChange={(e) => setText(e.target.value)}
         onBlur={(e) => {
           const t = e.target.value.replace(/[,\s元]/g, '')
@@ -271,4 +271,14 @@ export function ThemeSwitch() {
       )}
     </div>
   )
+}
+
+// 頁面標題：設定瀏覽器分頁標題；換頁後把焦點移到標題，螢幕閱讀器會念出新頁名
+export function H1({ doc, children }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    document.title = `${doc}｜${location.hash.startsWith('#/site/') ? '工地請款回報' : '請收款系統'}｜晨禎營造`
+    if (window.__czNavigated) ref.current?.focus({ preventScroll: true })
+  }, [doc])
+  return <h1 ref={ref} tabIndex={-1}>{children}</h1>
 }

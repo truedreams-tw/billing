@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { sb, fetchAll, money, pct, fmtDate, todayISO, errText } from '../lib.js'
-import { Loading, LoadError, useLoad, StatusTag, DateField, MoneyField, TextField, Dialog, useAsk } from '../ui.jsx'
+import { Loading, LoadError, useLoad, StatusTag, DateField, MoneyField, TextField, Dialog, useAsk, H1 } from '../ui.jsx'
 
 async function load(id) {
   const { data: c, error } = await sb.from('cases').select('*').eq('id', id).maybeSingle()
@@ -34,7 +34,7 @@ export default function CaseDetail({ id, profile, focus }) {
   return (
     <>
       <p><a href="#/cases">← 全部案件</a></p>
-      <h1>{c.name} <span className="muted">{c.id}・{c.company}・{c.category !== '一般' ? `${c.category}・` : ''}{c.mode}{c.closed ? '・已結案' : ''}</span></h1>
+      <H1 doc={c.name}>{c.name} <span className="muted">{c.id}・{c.company}・{c.category !== '一般' ? `${c.category}・` : ''}{c.mode}{c.closed ? '・已結案' : ''}</span></H1>
       {c.payment_terms && <p className="muted">付款條件：{c.payment_terms}</p>}
       {isAdmin && <CaseSettings c={c} onSaved={reload} />}
       {units.map((u) => {
@@ -232,7 +232,7 @@ function EntryDialog({ item, receipts, isAdmin, onClose, onSaved }) {
       </div>
       {inv == null && <p><button type="button" className="cz-btn cz-btn--sm" onClick={() => set('invoice_amount')(Math.round(calc))}>帶入計算金額 {money(calc)}</button></p>}
       {needReason && <TextField label="差額原因（必填）" value={f.diff_reason} onChange={set('diff_reason')} hint="例如：尾數調整、業主扣款" error={errAt === 'diff_reason' ? '請填差額原因' : ''} />}
-      <div className="grid2" style={{ marginTop: 16 }}>
+      <div className="grid2 mt4">
         <DateField label="發票日期" value={f.invoice_date} onChange={set('invoice_date')} hint="預設同請款日，跨年開發票時再改" />
         <TextField label="發票號碼" value={f.invoice_no} onChange={set('invoice_no')} plain />
         <DateField label="預計收款日" value={f.expected_receipt_date} onChange={set('expected_receipt_date')} />
@@ -244,7 +244,7 @@ function EntryDialog({ item, receipts, isAdmin, onClose, onSaved }) {
         <div className="row" key={r.id || `n${idx}`}>
           <DateField label="收款日" value={r.receipt_date} onChange={(v) => setR(idx, 'receipt_date', v)} />
           <MoneyField label="收款金額" value={r.amount} onChange={(v) => setR(idx, 'amount', v)} error={r.amount === undefined ? '請輸入數字' : rBad(r) && r.amount == null ? '請填金額' : ''} />
-          <button type="button" className="cz-btn cz-btn--sm" style={{ marginBottom: 4 }} onClick={() => delR(idx)}>刪除這筆</button>
+          <button type="button" className="cz-btn cz-btn--sm" onClick={() => delR(idx)}>刪除這筆</button>
         </div>
       ))}
       <p className="muted" role="status">收款合計 {money(rsum)}{f.invoice_amount != null ? `／發票金額 ${money(f.invoice_amount)}${rsum >= Number(f.invoice_amount) - 1 && rsum > 0 ? '（已收齊）' : ''}` : ''}</p>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, replaceQuery } from '../lib.js'
-import { Loading, LoadError, useLoad } from '../ui.jsx'
+import { Loading, LoadError, useLoad, H1 } from '../ui.jsx'
 
 async function load() {
   const { data, error } = await sb.from('cases').select('id,name,company,mode,category,closed').order('sort').order('id')
@@ -19,7 +19,7 @@ export default function Cases({ params }) {
   const groups = ['晨禎', '晨睿', '晨祥', '晨詮'].map((co) => [co, list.filter((c) => c.company === co)]).filter((g) => g[1].length)
   return (
     <>
-      <h1>案件</h1>
+      <H1 doc="案件">案件</H1>
       <div className="toolbar">
         <div className="cz-field"><label htmlFor="q">搜尋案名或案號</label><input id="q" type="search" value={q} spellCheck={false} autoCapitalize="none" onChange={(e) => setQ(e.target.value)} /></div>
         <label className="check">

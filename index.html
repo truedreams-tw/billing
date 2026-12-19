@@ -3,7 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>請收款系統</title>
+<title>請收款系統｜晨禎營造</title>
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17191c" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="assets/chenzhen-mark.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap">
 <script>
@@ -16,7 +20,7 @@ document.documentElement.setAttribute('data-theme',d?'dark':'light')})();
 <div id="root"><p class="cz-load--wait" style="padding:32px">正在載入請收款系統…</p></div>
 <noscript>請開啟瀏覽器的 JavaScript 才能使用本系統。</noscript>
 <script>
-window.addEventListener('error',function(e){var r=document.getElementById('root');if(r&&!r.dataset.ok){r.innerHTML='<div class="cz-load" style="padding:32px"><h2>系統無法啟動</h2><p>'+String(e.message).replace(/[<>&]/g,'')+'</p><button class="cz-btn cz-btn--primary" onclick="location.reload()">重新載入</button></div>'}});
+window.addEventListener('error',function(e){var r=document.getElementById('root');if(r&&!r.dataset.ok){r.innerHTML='<div class="cz-load" style="padding:32px"><h2>系統無法啟動</h2><p>'+String(e.message).replace(/[<>&]/g,'')+'</p><button class="cz-btn cz-btn--primary" id="boot-reload">重新載入</button></div>';var b=document.getElementById('boot-reload');if(b)b.addEventListener('click',function(){location.reload()})}});
 </script>
 <script type="module" src="./src/main.jsx"></script>
 </body>

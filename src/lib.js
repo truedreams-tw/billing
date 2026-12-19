@@ -13,6 +13,8 @@ export function fetchWithTimeout(url, opt, ms) {
   return fetch(url, { ...opt, signal: opt.signal || ctl.signal }).finally(() => clearTimeout(t))
 }
 
+export const SERVER_ERR = '伺服器暫時無法回應，請稍後再試；若一直出現請洽管理者'
+
 export function errText(e) {
   if (!e) return ''
   const m = e.message || String(e)
