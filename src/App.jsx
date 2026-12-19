@@ -6,6 +6,7 @@ import Cases from './pages/Cases.jsx'
 import CaseDetail from './pages/CaseDetail.jsx'
 import Weekly from './pages/Weekly.jsx'
 import Admin from './pages/Admin.jsx'
+import Overview from './pages/Overview.jsx'
 import SitePage from './pages/SitePage.jsx'
 import SetPassword from './pages/SetPassword.jsx'
 
@@ -47,7 +48,7 @@ function Authed({ path, params }) {
   if (perr) return <div className="wrap"><p className="err">{perr}</p><button className="cz-btn" onClick={() => sb.auth.signOut()}>登出</button></div>
   if (!profile) return <div className="wrap"><Loading what="帳號資料" /></div>
   const isAdmin = profile.role === 'admin'
-  const nav = [['/', '我的待辦'], ['/cases', '案件'], ['/weekly', '週表'], ...(isAdmin ? [['/admin', '管理']] : [])]
+  const nav = [['/', '我的待辦'], ['/cases', '案件'], ['/weekly', '週表'], ...(isAdmin ? [['/overview', '總覽'], ['/admin', '管理']] : [])]
   const cur = path.startsWith('/case/') ? '/cases' : path
   let page
   if (path === '/' || path === '') page = <Todo profile={profile} />
@@ -55,6 +56,7 @@ function Authed({ path, params }) {
   else if (path.startsWith('/case/')) page = <CaseDetail id={decodeURIComponent(path.slice(6))} profile={profile} focus={params.get('item')} />
   else if (path === '/weekly') page = <Weekly params={params} />
   else if (path === '/admin' && isAdmin) page = <Admin params={params} />
+  else if (path === '/overview' && isAdmin) page = <Overview params={params} />
   else page = <p>找不到這個頁面。<a href="#/">回到我的待辦</a></p>
   return (
     <>

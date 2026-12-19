@@ -195,3 +195,13 @@ dialog.ask .cz-actions{margin:0}
   .case-list a:hover{color:var(--link)}
   tr.click:hover td.lead a,tr.click:hover td.lead .linkbtn{color:var(--link);text-decoration:underline}
 }
+
+/* ---------- 總覽：長條 ---------- */
+.cz-table td.bars{min-width:220px;width:30%}
+.bar{height:8px;background:var(--surface-muted);margin:3px 0}
+.bar u{display:block;height:8px;background:var(--link)}
+.bars .bar+.bar u{background:var(--brand-teal-dark)}
+.legend{display:flex;align-items:center;gap:6px}
+.sw{display:inline-block;width:12px;height:8px}
+.sw-b{background:var(--link)}
+.sw-r{background:var(--brand-teal-dark);margin-left:12px}
