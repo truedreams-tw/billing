@@ -1,7 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
 
-export const SUPABASE_URL = 'https://urzdvqychatmxxevxspj.supabase.co'
-export const SUPABASE_KEY = 'sb_publishable_1k8JWk2Wk9Lp36ZnEiWqUg_JxsdwpBX'
+// 顧問／測試環境可用 .env.local 的 VITE_SUPABASE_URL、VITE_SUPABASE_KEY 改連自己的 Supabase 專案
+export const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://urzdvqychatmxxevxspj.supabase.co'
+export const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_KEY || 'sb_publishable_1k8JWk2Wk9Lp36ZnEiWqUg_JxsdwpBX'
 export const USER_DOMAIN = 'billing.truedreams.tw'
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   global: { fetch: (url, opt = {}) => fetchWithTimeout(url, opt, 15000) },
