@@ -33,11 +33,11 @@ function Item({ it, token, name, onDone }) {
       {sent ? <p className="ok">{sent}</p> : (
         <>
           <div className="seg" role="group" aria-label="目前狀況">
-            {[['照預估', '照預估日期'], ['改日期', '日期要改'], ['可請款', '已完成，可以請款']].map(([k, t]) => (
+            {(it.forecast_date ? [['照預估', '照預估日期'], ['改日期', '日期要改'], ['可請款', '已完成，可以請款']] : [['改日期', '填寫預估日期'], ['可請款', '已完成，可以請款']]).map(([k, t]) => (
               <button key={k} type="button" className="cz-btn" aria-pressed={status === k} onClick={() => { setStatus(k); if (k === '可請款') setDate(todayISO()) }}>{t}</button>
             ))}
           </div>
-          {status === '改日期' && <DateField label="新的預估請款日" value={date} onChange={setDate} />}
+          {status === '改日期' && <DateField label="預估請款日" value={date} onChange={setDate} />}
           {status === '可請款' && <DateField label="完成日期" value={date} onChange={setDate} />}
           {status && status !== '照預估' && <TextField label="原因或說明（選填）" value={reason} onChange={setReason} />}
           {err && <p className="err" role="alert">{err}</p>}

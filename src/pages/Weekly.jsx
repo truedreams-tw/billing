@@ -5,7 +5,7 @@ import { Loading, LoadError, useLoad, DateField } from '../ui.jsx'
 
 async function load() {
   const items = await fetchAll(() => sb.from('v_items')
-    .select('id,case_id,case_name,company,unit,block_title,name,forecast_date,bill_date,invoice_date,invoice_amount,calc_amount,received,status,counts_revenue,closed')
+    .select('id,case_id,case_name,company,unit,block_title,name,forecast_date,bill_date,invoice_date,invoice_amount,calc_amount,received,status,counts_revenue,closed,pz_shadow')
     .order('case_id').order('block_seq').order('seq'))
   const receipts = await fetchAll(() => sb.from('receipts').select('id,item_id,receipt_date,amount').order('receipt_date'))
   const { data: s } = await sb.from('settings').select('*')
@@ -37,9 +37,9 @@ export default function Weekly() {
   const byId = Object.fromEntries(items.map((i) => [i.id, i]))
   const inW = (d) => d && d >= mon && d <= sun
 
-  const billed = items.filter((i) => inW(i.bill_date))
-  const recv = receipts.filter((r) => inW(r.receipt_date) && byId[r.item_id]).map((r) => ({ ...r, i: byId[r.item_id] }))
-  const upcoming = items.filter((i) => !i.closed && !i.bill_date && i.forecast_date && i.forecast_date <= in4w)
+  const billed = items.filter((i) => !i.pz_shadow && inW(i.bill_date))
+  const recv = receipts.filter((r) => inW(r.receipt_date) && byId[r.item_id] && !byId[r.item_id].pz_shadow).map((r) => ({ ...r, i: byId[r.item_id] }))
+  const upcoming = items.filter((i) => !i.pz_shadow && !i.closed && !i.bill_date && i.forecast_date && i.forecast_date <= in4w)
     .sort((a, b) => a.forecast_date.localeCompare(b.forecast_date))
 
   // 月統計（依營業額日期基準）
@@ -75,6 +75,7 @@ export default function Weekly() {
         <button type="button" className="cz-btn" onClick={() => setDay(addDays(mon, 7))}>下一週</button>
         <button type="button" className="cz-btn cz-btn--primary" onClick={exportX}>匯出 Excel</button>
       </div>
+      <p className="muted">平轉案只列營業額採用的那一組（土建＋平轉或原機電），避免重複計算。</p>
       <h2>本週請款（{R1.length} 筆）</h2>
       {R1.length ? <T head={H1} rows={R1} total={['合計', '', '', '', sum(R1, 4)]} /> : <p className="muted">本週沒有請款。</p>}
       <h2>本週收款（{R2.length} 筆）</h2>

@@ -74,7 +74,7 @@ export default function CaseDetail({ id, profile, focus }) {
                               <td className="num">{money(i.calc_amount)}</td>
                               <td>{fmtDate(i.forecast_date)}</td>
                               <td>{fmtDate(i.bill_date)}</td>
-                              <td className="num">{money(i.invoice_amount)}</td>
+                              <td className="num">{i.bill_date ? money(i.invoice_amount) : ''}</td>
                               <td>{rs.map((r) => <div key={r.id}>{fmtDate(r.receipt_date)}</div>)}</td>
                               <td className="num">{i.received ? money(i.received) : ''}</td>
                               <td><StatusTag s={i.status} overdue={overdue} /></td>
