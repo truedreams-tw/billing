@@ -3,7 +3,7 @@ import { Loading, LoadError, useLoad, StatusTag, H1 } from '../ui.jsx'
 
 async function load() {
   const items = await fetchAll(() => sb.from('v_items')
-    .select('id,case_id,case_name,unit,block_title,name,forecast_date,bill_date,invoice_amount,calc_amount,received,status,pz_shadow')
+    .select('id,case_id,case_name,unit,block_title,name,forecast_date,bill_date,invoice_amount,calc_amount,received,status,pz_shadow,excluded,block_kind')
     .eq('closed', false).order('case_id').order('block_seq').order('seq'))
   const since = addDays(todayISO(), -14)
   const { data: reports, error } = await sb.from('site_reports').select('id,item_id,status,old_date,new_date,reason,reporter_name,created_at')
@@ -54,9 +54,9 @@ export default function Todo({ profile }) {
   const today = todayISO()
   const soon = addDays(today, 14)
   const live = items.filter((r) => !r.pz_shadow)
-  const due = live.filter((r) => !r.bill_date && r.forecast_date && r.forecast_date <= soon)
+  const due = live.filter((r) => !r.excluded && !r.bill_date && r.forecast_date && r.forecast_date <= soon)
     .sort((a, b) => a.forecast_date.localeCompare(b.forecast_date))
-  const unpaid = live.filter((r) => r.bill_date && r.status !== '已收齊' && r.bill_date <= addDays(today, -30))
+  const unpaid = live.filter((r) => !r.excluded && r.bill_date && r.status !== '已收齊' && r.bill_date <= addDays(today, -30))
     .sort((a, b) => a.bill_date.localeCompare(b.bill_date))
   const byId = Object.fromEntries(items.map((r) => [r.id, r]))
   const rep = reports.filter((x) => byId[x.item_id]).map((x) => ({ ...byId[x.item_id], rep: x, id: `${x.id}`, _item: x.item_id }))

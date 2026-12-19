@@ -6,7 +6,7 @@ import { Loading, LoadError, useLoad, H1 } from '../ui.jsx'
 // 管理者總覽：年度請款／收款、每月趨勢、未收帳款帳齡、逾期未請
 async function load() {
   const items = await fetchAll(() => sb.from('v_items')
-    .select('id,case_id,case_name,company,unit,bill_date,invoice_date,invoice_amount,calc_amount,forecast_date,received,status,counts_revenue,closed,pz_shadow')
+    .select('id,case_id,case_name,company,unit,bill_date,invoice_date,invoice_amount,calc_amount,forecast_date,received,status,counts_revenue,closed,pz_shadow,excluded')
     .order('id'))
   const receipts = await fetchAll(() => sb.from('receipts').select('id,item_id,receipt_date,amount').order('id'))
   const { data: s } = await sb.from('settings').select('*')
@@ -56,7 +56,7 @@ export default function Overview({ params }) {
   const maxM = Math.max(1, ...mRows.map((r) => Math.max(r.b, r.r)))
 
   // 未收帳款帳齡（不含平轉未採用組，避免重複）
-  const open = items.filter((i) => !i.pz_shadow && i.bill_date && i.status !== '已收齊')
+  const open = items.filter((i) => !i.pz_shadow && !i.excluded && i.bill_date && i.status !== '已收齊')
     .map((i) => ({ ...i, owe: Number(i.invoice_amount || 0) - Number(i.received || 0), age: days(i.bill_date, today) }))
     .filter((i) => i.owe > 1)
   const owe = open.reduce((s, i) => s + i.owe, 0)
@@ -67,8 +67,8 @@ export default function Overview({ params }) {
   for (const i of open) { const k = i.case_id; byCase[k] = byCase[k] || { name: i.case_name, id: k, owe: 0, n: 0, old: 0 }; byCase[k].owe += i.owe; byCase[k].n += 1; byCase[k].old = Math.max(byCase[k].old, i.age) }
   const topCases = Object.values(byCase).sort((a, b) => b.owe - a.owe).slice(0, 10)
   // 逾期未請
-  const late = items.filter((i) => !i.pz_shadow && !i.closed && !i.bill_date && i.forecast_date && i.forecast_date < today)
-  const soon = items.filter((i) => !i.pz_shadow && !i.closed && !i.bill_date && i.forecast_date && i.forecast_date >= today && i.forecast_date <= addDays(today, 30))
+  const late = items.filter((i) => !i.pz_shadow && !i.excluded && !i.closed && !i.bill_date && i.forecast_date && i.forecast_date < today)
+  const soon = items.filter((i) => !i.pz_shadow && !i.excluded && !i.closed && !i.bill_date && i.forecast_date && i.forecast_date >= today && i.forecast_date <= addDays(today, 30))
   const sumEst = (xs) => xs.reduce((s, i) => s + Number(i.invoice_amount ?? i.calc_amount ?? 0), 0)
 
   const exportX = () => {

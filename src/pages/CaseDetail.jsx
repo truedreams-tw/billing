@@ -17,7 +17,8 @@ async function load(id) {
 // 請款進度只看主約＋補充合約（追加減）＋平轉；「其它」「附約」另列
 const PROGRESS_KINDS = ['主約', '追加減', '平轉']
 const UNIT_ICON = { 土建: '🏗️', 機電: '⚡' }
-const settled = (i) => i.bill_date && Number(i.received || 0) >= Number(i.invoice_amount || 0) - 1 && Number(i.invoice_amount || 0) > 0
+const isOther = (i) => i.block_kind === '其它'
+const settled = (i) => i.excluded || (i.bill_date && Number(i.received || 0) >= Number(i.invoice_amount || 0) - 1 && Number(i.invoice_amount || 0) > 0)
 
 export default function CaseDetail({ id, profile, focus, params }) {
   const [st, reload] = useLoad(() => load(id), [id])
@@ -26,6 +27,8 @@ export default function CaseDetail({ id, profile, focus, params }) {
   const [hide, setHide0] = useState(() => params?.get('hide') === '1')
   const [sel, setSel] = useState(() => new Set())
   const [batch, setBatch] = useState('')
+  const [askEl, ask] = useAsk()
+  const [bErr, setBErr] = useState('')
   const isAdmin = profile.role === 'admin'
   const canEdit = isAdmin || profile.role === 'staff'
   useEffect(() => {
@@ -48,6 +51,15 @@ export default function CaseDetail({ id, profile, focus, params }) {
   const selItems = items.filter((i) => sel.has(i.id))
   const canBill = selItems.length > 0 && selItems.every((i) => !i.bill_date)
   const canRecv = selItems.length > 0 && selItems.every((i) => i.bill_date && !settled(i))
+  const setExcluded = async (v) => {
+    const ok = await ask(v
+      ? { title: `把 ${selItems.length} 個項目設為「不列入」？`, body: '這些項目不再出現在待辦、未收帳款、帳齡和週表的請款中，已請款的營業額不受影響。之後可以再恢復。', ok: '設為不列入' }
+      : { title: `恢復 ${selItems.length} 個項目列入計算？`, body: '恢復後會重新出現在待辦與未收帳款中。', ok: '恢復列入', safe: true })
+    if (!ok) return
+    const { error } = await sb.from('items').update({ excluded: v }).in('id', selItems.map((i) => i.id))
+    if (error) { setBErr(errText(error)); return }
+    setBErr(''); setSel(new Set()); reload()
+  }
 
   const bs = blocks.filter((b) => (b.unit || units[0]) === unit)
   const prog = bs.filter((b) => b.counts_revenue && PROGRESS_KINDS.includes(b.kind))
@@ -75,7 +87,7 @@ export default function CaseDetail({ id, profile, focus, params }) {
           </div>
         )}
         <label className="check sw">
-          <input type="checkbox" role="switch" checked={hide} onChange={(e) => setHide(e.target.checked)} /> 隱藏已收齊的項目{doneCount ? `（${doneCount} 項）` : ''}
+          <input type="checkbox" role="switch" checked={hide} onChange={(e) => setHide(e.target.checked)} /> 隱藏已收齊／不列入的項目{doneCount ? `（${doneCount} 項）` : ''}
         </label>
       </div>
       <section key={unit}>
@@ -112,13 +124,13 @@ export default function CaseDetail({ id, profile, focus, params }) {
                   <tbody>
                     {bi.map((i) => {
                       const rs = receipts.filter((r) => r.item_id === i.id)
-                      const overdue = !i.bill_date && i.forecast_date && i.forecast_date < today
+                      const overdue = !i.excluded && !i.bill_date && i.forecast_date && i.forecast_date < today
                       const e = (v) => (v === '' || v == null ? ' empty' : '')
                       return (
                         <tr key={i.id} className={`${canEdit ? 'click' : ''}${sel.has(i.id) ? ' picked' : ''}`} onClick={() => canEdit && setEdit(i)}>
                           {canEdit && <td className="ck o0" onClick={(ev) => ev.stopPropagation()}><input type="checkbox" aria-label={`勾選 ${i.name}`} checked={sel.has(i.id)} onChange={() => toggle(i.id)} /></td>}
-                          <td className="wrap-txt lead o1">{canEdit ? <button type="button" className="linkbtn" onClick={(ev) => { ev.stopPropagation(); setEdit(i) }}>{i.name}</button> : i.name}{i.note && <div className="muted">{i.note}</div>}</td>
-                          <td className={`num half o6${e(i.ratio)}`} data-l="比例">{i.ratio != null ? pct(i.ratio) : ''}</td>
+                          <td className="wrap-txt lead o1">{canEdit ? <button type="button" className="linkbtn" onClick={(ev) => { ev.stopPropagation(); setEdit(i) }}>{i.name}</button> : i.name}{i.note && <div className="muted">{i.note}</div>}{i.excluded && <div className="muted">不列入計算{i.excluded_note ? `：${i.excluded_note}` : ''}</div>}</td>
+                          <td className={`num half o6${isOther(i) ? ' empty' : e(i.ratio)}`} data-l="比例">{!isOther(i) && i.ratio != null ? pct(i.ratio) : ''}</td>
                           <td className={`num half o3${e(i.calc_amount)}`} data-l="金額">{money(i.calc_amount)}</td>
                           <td className={`dt half o4${e(i.forecast_date)}`} data-l="預估請款">{fmtDate(i.forecast_date)}</td>
                           <td className={`dt half o4${e(i.bill_date)}`} data-l="請款日">{fmtDate(i.bill_date)}</td>
@@ -141,10 +153,13 @@ export default function CaseDetail({ id, profile, focus, params }) {
           <span>已勾選 {sel.size} 項</span>
           <button type="button" className="cz-btn cz-btn--primary" disabled={!canBill} onClick={() => setBatch('bill')}>批次請款</button>
           <button type="button" className="cz-btn" disabled={!canRecv} onClick={() => setBatch('recv')}>批次收款</button>
+          {isAdmin && <button type="button" className="cz-btn" onClick={() => setExcluded(!selItems.every((i) => i.excluded))}>{selItems.every((i) => i.excluded) ? '恢復列入' : '設為不列入'}</button>}
           <button type="button" className="cz-btn" onClick={() => setSel(new Set())}>取消勾選</button>
+          {bErr && <span className="err" role="alert">{bErr}</span>}
           {!canBill && !canRecv && <span className="muted">請款要勾還沒請款的項目；收款要勾已請款、還沒收齊的項目</span>}
         </div>
       )}
+      {askEl}
       {batch && <BatchDialog mode={batch} items={selItems} onClose={() => setBatch('')} onSaved={() => { setBatch(''); setSel(new Set()); reload() }} />}
       {edit && <EntryDialog item={edit} receipts={receipts.filter((r) => r.item_id === edit.id)} isAdmin={isAdmin} onClose={close} onSaved={() => { close(); reload() }} />}
     </>
@@ -168,7 +183,7 @@ function BatchDialog({ mode, items, onClose, onSaved }) {
     if (!d) return setErr(bill ? '請填請款日' : '請填收款日')
     if (items.some((i) => amt[i.id] == null || amt[i.id] === undefined)) return setErr('每個項目都要有金額')
     if (bill) {
-      const need = items.find((i) => Math.abs(Number(amt[i.id]) - Number(i.calc_amount || 0)) > 100 && !(why[i.id] || '').trim())
+      const need = items.find((i) => !isOther(i) && Math.abs(Number(amt[i.id]) - Number(i.calc_amount || 0)) > 100 && !(why[i.id] || '').trim())
       if (need) return setErr(`「${need.name}」發票金額與計算金額差超過 100 元，請填差額原因`)
     } else if (items.some((i) => d < i.bill_date)) return setErr('收款日不可早於請款日')
     setBusy(true)
@@ -203,8 +218,8 @@ function BatchDialog({ mode, items, onClose, onSaved }) {
         return (
           <div key={i.id} className="batch-row">
             <MoneyField label={`${i.block_title}｜${i.name}`} value={amt[i.id]} onChange={(v) => setAmt((x) => ({ ...x, [i.id]: v }))}
-              hint={bill ? (diff ? `與計算金額 ${money(i.calc_amount)} 差 ${money(diff)}` : `計算金額 ${money(i.calc_amount)}`) : `尚未收 ${money(Number(i.invoice_amount || 0) - Number(i.received || 0))}`} />
-            {bill && Math.abs(diff) > 100 && <TextField label="差額原因（必填）" value={why[i.id]} onChange={(v) => setWhy((x) => ({ ...x, [i.id]: v }))} />}
+              hint={bill ? (isOther(i) ? '其它款項，依實際金額填寫' : diff ? `與計算金額 ${money(i.calc_amount)} 差 ${money(diff)}` : `計算金額 ${money(i.calc_amount)}`) : `尚未收 ${money(Number(i.invoice_amount || 0) - Number(i.received || 0))}`} />
+            {bill && !isOther(i) && Math.abs(diff) > 100 && <TextField label="差額原因（必填）" value={why[i.id]} onChange={(v) => setWhy((x) => ({ ...x, [i.id]: v }))} />}
           </div>
         )
       })}
@@ -320,7 +335,8 @@ function EntryDialog({ item, receipts, isAdmin, onClose, onSaved }) {
   const calc = Number(item.calc_amount || 0)
   const inv = f.invoice_amount
   const diff = inv != null && inv !== undefined ? Number(inv) - calc : 0
-  const needReason = Math.abs(diff) > 100
+  const other = isOther(item)
+  const needReason = !other && Math.abs(diff) > 100
   const rsum = rs.filter((r) => !r._del).reduce((s, r) => s + Number(r.amount || 0), 0)
   const dirty = JSON.stringify(f) !== JSON.stringify(init) || rs.some((r) => r._del || r._dirty || !r.id)
 
@@ -373,14 +389,14 @@ function EntryDialog({ item, receipts, isAdmin, onClose, onSaved }) {
         {isAdmin ? <DateField label="預估請款日" value={f.forecast_date} onChange={set('forecast_date')} hint="依內控進度表；工地回報也會更新" /> :
           <div className="cz-field"><span className="lbl">預估請款日</span><p className="fc-v">{fmtDate(f.forecast_date) || '未填'}</p><p className="cz-hint">由管理者或工地回報更新</p></div>}
       </div>
-      <p className="muted">{item.block_title}・比例 {item.ratio != null ? pct(item.ratio) : '-'}・計算金額 {money(calc)} 元{item.amount_locked ? '（固定金額）' : ''}</p>
+      <p className="muted">{other ? `${item.block_title}・其它款項，不依比例計算${calc ? `・登錄金額 ${money(calc)} 元` : ''}` : `${item.block_title}・比例 ${item.ratio != null ? pct(item.ratio) : '-'}・計算金額 ${money(calc)} 元${item.amount_locked ? '（固定金額）' : ''}`}</p>
       <div className="grid2">
         <DateField label="請款日" value={f.bill_date} onChange={(v) => setF((x) => ({ ...x, bill_date: v, invoice_date: x.invoice_date && x.invoice_date !== x.bill_date ? x.invoice_date : v }))} hint="可直接打 12/6" />
         <MoneyField label="發票金額（含稅）" value={f.invoice_amount} onChange={set('invoice_amount')}
           error={f.invoice_amount === undefined ? '請輸入數字' : errAt === 'invoice_amount' ? '請填發票金額' : ''}
-          hint={inv == null ? `建議 ${money(calc)}` : diff ? `與計算金額差 ${money(diff)} 元` : '與計算金額相同'} />
+          hint={other ? '依實際開立金額填寫' : inv == null ? `建議 ${money(calc)}` : diff ? `與計算金額差 ${money(diff)} 元` : '與計算金額相同'} />
       </div>
-      {inv == null && <p><button type="button" className="cz-btn cz-btn--sm" onClick={() => set('invoice_amount')(Math.round(calc))}>帶入計算金額 {money(calc)}</button></p>}
+      {inv == null && calc > 0 && <p><button type="button" className="cz-btn cz-btn--sm" onClick={() => set('invoice_amount')(Math.round(calc))}>帶入計算金額 {money(calc)}</button></p>}
       {needReason && <TextField label="差額原因（必填）" value={f.diff_reason} onChange={set('diff_reason')} hint="例如：尾數調整、業主扣款" error={errAt === 'diff_reason' ? '請填差額原因' : ''} />}
       <div className="grid2 mt4">
         <DateField label="發票日期" value={f.invoice_date} onChange={set('invoice_date')} hint="預設同請款日，跨年開發票時再改" />

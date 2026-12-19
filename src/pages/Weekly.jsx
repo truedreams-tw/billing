@@ -5,7 +5,7 @@ import { buildWeeklyXlsx } from '../weeklyXlsx.js'
 
 async function load() {
   const items = await fetchAll(() => sb.from('v_items')
-    .select('id,case_id,case_name,company,category,unit,block_id,block_title,block_kind,block_counts_revenue,contract_amount,name,forecast_date,bill_date,invoice_date,invoice_amount,expected_receipt_date,calc_amount,received,status,counts_revenue,closed,pz_shadow')
+    .select('id,case_id,case_name,company,category,unit,block_id,block_title,block_kind,block_counts_revenue,contract_amount,name,forecast_date,bill_date,invoice_date,invoice_amount,expected_receipt_date,calc_amount,received,status,counts_revenue,closed,pz_shadow,excluded')
     .order('case_id').order('block_seq').order('seq'))
   const receipts = await fetchAll(() => sb.from('receipts').select('id,item_id,receipt_date,amount').order('receipt_date'))
   const { data: s } = await sb.from('settings').select('*')
@@ -43,7 +43,7 @@ export default function Weekly({ params }) {
 
   const billed = items.filter((i) => !i.pz_shadow && inW(i.bill_date))
   const recv = receipts.filter((r) => inW(r.receipt_date) && byId[r.item_id] && !byId[r.item_id].pz_shadow).map((r) => ({ ...r, i: byId[r.item_id] }))
-  const upcoming = items.filter((i) => !i.pz_shadow && !i.closed && !i.bill_date && i.forecast_date && i.forecast_date <= in4w)
+  const upcoming = items.filter((i) => !i.pz_shadow && !i.excluded && !i.closed && !i.bill_date && i.forecast_date && i.forecast_date <= in4w)
     .sort((a, b) => a.forecast_date.localeCompare(b.forecast_date))
 
   // 月統計（依營業額日期基準）

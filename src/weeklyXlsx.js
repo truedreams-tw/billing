@@ -48,7 +48,7 @@ function contractRows(items0, receipts, unit, mon, sun, today) {
       left: self ? '-' : b.contract - received, self,
     }
     // 請款中：已請款、還沒收齊，依請款日分批
-    const open = b.items.filter((i) => i.bill_date && Number(i.received || 0) < Number(i.invoice_amount || 0) - 1)
+    const open = b.items.filter((i) => !i.excluded && i.bill_date && Number(i.received || 0) < Number(i.invoice_amount || 0) - 1)
     const byBill = new Map()
     for (const i of open) { if (!byBill.has(i.bill_date)) byBill.set(i.bill_date, []); byBill.get(i.bill_date).push(i) }
     // 本週收款：依收款日分批
@@ -128,7 +128,7 @@ export async function weeklyBuffer({ items: items0, receipts: rec0, targets, bas
       const sumB = (f) => its.filter((i) => revDate(i) && f(revDate(i))).reduce((s, i) => s + Number(i.invoice_amount || 0), 0)
       const lastWeek = sumR((r) => r.receipt_date >= mon && r.receipt_date <= sun)
       const monthRec = sumR((r) => r.receipt_date.startsWith(ym) && r.receipt_date <= sun)
-      const expMonth = its.filter((i) => i.bill_date && i.expected_receipt_date?.startsWith(ym) && Number(i.received || 0) < Number(i.invoice_amount || 0) - 1)
+      const expMonth = its.filter((i) => !i.excluded && i.bill_date && i.expected_receipt_date?.startsWith(ym) && Number(i.received || 0) < Number(i.invoice_amount || 0) - 1)
         .reduce((s, i) => s + Number(i.invoice_amount || 0) - Number(i.received || 0), 0)
       return {
         lastWeek, monthRec, estMonth: monthRec + expMonth, yearRec: sumR((r) => r.receipt_date.startsWith(yr) && r.receipt_date <= sun),
