@@ -88,3 +88,10 @@ export function downloadXlsx(XLSX, sheets, filename) {
   }
   XLSX.writeFile(wb, filename)
 }
+
+// 把畫面狀態寫進網址（不觸發換頁），例如 #/weekly?d=2026-12-15
+export function replaceQuery(path, obj) {
+  const q = new URLSearchParams(Object.entries(obj).filter(([, v]) => v !== '' && v != null && v !== false))
+  const qs = q.toString()
+  history.replaceState(null, '', `#${path}${qs ? `?${qs}` : ''}`)
+}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { sb } from '../lib.js'
+import { sb, replaceQuery } from '../lib.js'
 import { Loading, LoadError, useLoad } from '../ui.jsx'
 
 async function load() {
@@ -7,10 +7,12 @@ async function load() {
   if (error) throw error
   return data
 }
-export default function Cases() {
+export default function Cases({ params }) {
   const [st, reload] = useLoad(load, [])
-  const [q, setQ] = useState('')
-  const [showClosed, setShowClosed] = useState(false)
+  const [q, setQ0] = useState(params?.get('q') || '')
+  const [showClosed, setShowClosed0] = useState(params?.get('closed') === '1')
+  const setQ = (v) => { setQ0(v); replaceQuery('/cases', { q: v, closed: showClosed ? '1' : '' }) }
+  const setShowClosed = (v) => { setShowClosed0(v); replaceQuery('/cases', { q, closed: v ? '1' : '' }) }
   if (st.loading && !st.data) return <Loading what="案件" />
   if (st.error) return <LoadError error={st.error} onRetry={reload} />
   const list = st.data.filter((c) => (showClosed || !c.closed) && (!q || c.name.includes(q) || c.id.toLowerCase().includes(q.toLowerCase())))
@@ -19,8 +21,8 @@ export default function Cases() {
     <>
       <h1>案件</h1>
       <div className="toolbar">
-        <div className="cz-field"><label htmlFor="q">搜尋案名或案號</label><input id="q" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-        <label style={{ display: 'flex', gap: 8, alignItems: 'center', minHeight: 44 }}>
+        <div className="cz-field"><label htmlFor="q">搜尋案名或案號</label><input id="q" type="search" value={q} spellCheck={false} autoCapitalize="none" onChange={(e) => setQ(e.target.value)} /></div>
+        <label className="check">
           <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} /> 顯示已結案
         </label>
       </div>

@@ -100,7 +100,7 @@ export function TextField({ label, value, onChange, multiline, type = 'text', au
 }
 
 // 對話框：手機全螢幕、按鈕列固定在底部；點背景不關閉；有修改時關閉前先確認
-export function Dialog({ title, onClose, children, actions, dirty }) {
+export function Dialog({ title, onClose, children, actions, dirty, small }) {
   const box = useRef(null)
   const closeRef = useRef(onClose)
   const dirtyRef = useRef(dirty)
@@ -129,7 +129,7 @@ export function Dialog({ title, onClose, children, actions, dirty }) {
     }
   }, [])
   return (
-    <div className="dlg-back">
+    <div className={`dlg-back${small ? ' sm' : ''}`}>
       <div className="dlg" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={box} tabIndex={-1}>
         <div className="dlg-hd">
           <h2 id={titleId}>{title}</h2>

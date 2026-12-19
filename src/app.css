@@ -125,3 +125,75 @@ dialog.ask .cz-actions{margin:0}
 }
 .lbl{font-size:14px;line-height:20px;font-weight:700}
 .cz-btn--sm{min-height:44px;padding:0 16px;font-size:14px;line-height:20px}
+
+/* ================= P2 ================= */
+/* 1. 尺寸統一：欄位與主要按鈕 52px，次要按鈕 44px */
+.cz-field input,.cz-field select,.cz-field textarea,.cz-pick__btn,select{min-height:52px}
+.cz-btn{min-height:52px;padding:0 20px;font-size:16px;line-height:24px}
+.cz-btn.cz-btn--sm,.cz-btn--sm{min-height:44px;padding:0 16px;font-size:14px;line-height:20px}
+input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--link)}
+
+/* 2. 斷點：899px 以下手機排法（補上設計系統 640px 的規則） */
+@media (max-width:899px){
+  .cz-actions .cz-btn{flex:1 1 0}
+  .cz-mosaic{grid-template-columns:1fr}
+  .cz-pick__panel{width:100%;max-height:50vh}
+  .wrap{padding:var(--space-4) var(--space-4) var(--space-8)}
+  h1{font-size:24px;line-height:36px;margin-bottom:var(--space-4)}
+  h2{margin:var(--space-8) 0 var(--space-3)}
+  .unit-hd{margin-top:var(--space-8)}
+}
+@media (min-width:900px){
+  .wrap{padding:var(--space-8) var(--space-8) var(--space-16, 64px)}
+}
+
+/* 3. 重點數字與進度條 */
+.cz-focus{margin:0 0 var(--space-6)}
+.unit-focus{margin:var(--space-4) 0 var(--space-2)}
+.meter{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:12px;align-items:center;margin:4px 0}
+.meter i{height:8px;background:var(--surface-muted)}
+.meter u{display:block;height:8px;background:var(--link)}
+.meter b{text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+.meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px var(--space-8);margin-bottom:var(--space-2)}
+.meters .muted{margin:0}
+
+/* 4. 空白區塊一行、案件清單 */
+.none{margin:var(--space-4) 0 0}
+.case-list a{min-height:56px}
+.case-list a>span:first-child{font-weight:700}
+
+/* 5. 工地回報頁 */
+.choice{display:grid;gap:8px;margin:var(--space-3) 0}
+.choice button{justify-content:flex-start;min-height:52px;padding:0 16px;text-align:left}
+.choice button[aria-pressed=true]{background:var(--brand-blue-tint);border:2px solid var(--link);color:var(--brand-blue-dark)}
+.choice button[aria-pressed=true]::before{content:"✓ ";content:"✓ " / ""}
+@media (min-width:900px){.choice{grid-auto-flow:column;grid-auto-columns:max-content}}
+.site-bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:4px var(--space-4);align-items:center;justify-content:space-between;
+  margin:0 calc(-1 * var(--space-4)) var(--space-2);padding:var(--space-2) var(--space-4);background:var(--surface);border-bottom:1px solid var(--line)}
+.site-bar b{font-variant-numeric:tabular-nums}
+.site-done{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-height:56px;border-bottom:1px solid var(--line)}
+.site-done span{min-width:0}
+
+/* 6. hover 只給有滑鼠的裝置；可點的表格列 */
+@media (hover:none){
+  .cz-btn:hover{background:var(--surface)}
+  .cz-btn--primary:hover{background:var(--brand-blue);border-color:var(--brand-blue)}
+  .cz-btn--danger:hover{background:var(--surface)}
+  .cz-btn:disabled:hover{background:var(--surface-muted)}
+  .cz-table tbody tr:hover,.cz-table tbody tr:hover td:first-child{background:var(--surface)}
+  .cz-header nav a:hover{color:var(--ink)}
+  .case-list a:hover{color:var(--ink)}
+}
+@media (hover:hover){
+  .iconbtn:hover{background:var(--surface-muted)}
+}
+tr.click td.lead a,tr.click td.lead .linkbtn{color:var(--ink);font-weight:700;text-decoration:none}
+@media (hover:hover){tr.click:hover td.lead a,tr.click:hover td.lead .linkbtn{color:var(--link);text-decoration:underline}}
+tr.click td.lead a:focus-visible,tr.click td.lead .linkbtn:focus-visible{color:var(--link);text-decoration:underline}
+.seg button[aria-pressed=true]{border-width:2px}
+@media (max-width:899px){
+  .cz-header .hd-nav+.hdr-right{margin-left:auto}
+  .dlg-back.sm{padding:var(--space-4);align-items:center}
+  .dlg-back.sm .dlg{min-height:0;max-height:calc(100dvh - 32px)}
+}
+.site-item .cz-field+.cz-field{margin-top:var(--space-4)}

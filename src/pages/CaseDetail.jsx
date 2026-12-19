@@ -45,13 +45,19 @@ export default function CaseDetail({ id, profile, focus }) {
         const recv = its.reduce((s, i) => s + Number(i.received || 0), 0)
         return (
           <section key={u}>
-            <div className="unit-hd">
-              <h2>{u}</h2>
-              <span>合約 {money(contract)}</span>
-              <span>已請 {money(billed)}（{contract ? pct(billed / contract) : '-'}）</span>
-              <span>已收 {money(recv)}（{contract ? pct(recv / contract) : '-'}）</span>
+            <div className="unit-hd"><h2>{u}</h2></div>
+            <div className="cz-focus unit-focus">
+              <div className="cz-focus__main"><p>合約金額</p><b>{money(contract)}</b></div>
+              <div><p>已請款</p><b>{money(billed)}</b></div>
+              <div><p>已收款</p><b>{money(recv)}</b></div>
             </div>
-            {bs.length === 0 && <p className="muted">沒有{u}區塊。</p>}
+            {contract > 0 && (
+              <div className="meters">
+                <div><p className="muted">請款進度</p><Meter v={billed / contract} label={`${u}請款進度`} /></div>
+                <div><p className="muted">收款進度</p><Meter v={recv / contract} label={`${u}收款進度`} /></div>
+              </div>
+            )}
+            {bs.length === 0 && <p className="muted none">沒有{u}區塊。</p>}
             {bs.map((b) => {
               const bi = items.filter((i) => i.block_id === b.id)
               return (
@@ -93,6 +99,15 @@ export default function CaseDetail({ id, profile, focus }) {
       })}
       {edit && <EntryDialog item={edit} receipts={receipts.filter((r) => r.item_id === edit.id)} isAdmin={isAdmin} onClose={close} onSaved={() => { close(); reload() }} />}
     </>
+  )
+}
+
+function Meter({ v, label }) {
+  const p = Math.max(0, Math.min(1, v || 0))
+  return (
+    <div className="meter" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p * 100)}>
+      <i><u style={{ width: `${p * 100}%` }} /></i><b>{pct(v || 0)}</b>
+    </div>
   )
 }
 

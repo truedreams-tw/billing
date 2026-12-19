@@ -51,10 +51,10 @@ function Authed({ path, params }) {
   const cur = path.startsWith('/case/') ? '/cases' : path
   let page
   if (path === '/' || path === '') page = <Todo profile={profile} />
-  else if (path === '/cases') page = <Cases />
+  else if (path === '/cases') page = <Cases params={params} />
   else if (path.startsWith('/case/')) page = <CaseDetail id={decodeURIComponent(path.slice(6))} profile={profile} focus={params.get('item')} />
-  else if (path === '/weekly') page = <Weekly />
-  else if (path === '/admin' && isAdmin) page = <Admin />
+  else if (path === '/weekly') page = <Weekly params={params} />
+  else if (path === '/admin' && isAdmin) page = <Admin params={params} />
   else page = <p>找不到這個頁面。<a href="#/">回到我的待辦</a></p>
   return (
     <>

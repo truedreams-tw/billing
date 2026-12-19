@@ -14,10 +14,11 @@ async function load() {
 
 function Section({ title, hint, rows, cols, empty }) {
   return (
+    rows.length === 0 ? <p className="ok none">✓ {empty}</p> : (
     <section>
       <h2>{title}（{rows.length}）</h2>
       {hint && <p className="muted">{hint}</p>}
-      {rows.length === 0 ? <p className="muted">{empty}</p> : (
+      {(
         <div className="cz-tablewrap stack">
           <table className="cz-table">
             <thead><tr><th>案件</th><th>土建／機電</th><th>項目</th>{cols.map((c) => <th key={c[0]} className={c[2] ? 'num' : ''}>{c[0]}</th>)}</tr></thead>
@@ -41,6 +42,7 @@ function Section({ title, hint, rows, cols, empty }) {
         </div>
       )}
     </section>
+    )
   )
 }
 
@@ -61,12 +63,17 @@ export default function Todo({ profile }) {
   return (
     <>
       <h1>{profile.name}，你好</h1>
+      <div className="cz-focus">
+        <div className="cz-focus__main"><p>該請款</p><b>{due.length} 筆</b></div>
+        <div><p>預估金額</p><b>{money(due.reduce((s, r) => s + Number(r.invoice_amount ?? r.calc_amount ?? 0), 0))}</b></div>
+        <div><p>超過 30 天未收齊</p><b>{unpaid.length} 筆</b></div>
+      </div>
       <p className="muted">今天 {fmtDate(today)}。點一列可以直接到該案件登打。</p>
-      <Section title="該請款了" hint="預估請款日在兩週內或已過，但還沒有請款日。" rows={due} empty="目前沒有快到期的請款。"
+      <Section title="該請款了" hint="預估請款日在兩週內或已過，但還沒有請款日。" rows={due} empty="沒有兩週內要請的款"
         cols={[['預估請款日', (r) => <>{fmtDate(r.forecast_date)} {r.forecast_date < today && <span className="cz-tag cz-tag--danger">逾期</span>}</>], ['預估金額', (r) => money(r.invoice_amount ?? r.calc_amount), true]]} />
-      <Section title="請款超過 30 天未收齊" rows={unpaid} empty="沒有超過 30 天未收的請款。"
+      <Section title="請款超過 30 天未收齊" rows={unpaid} empty="沒有超過 30 天未收的請款"
         cols={[['請款日', (r) => fmtDate(r.bill_date)], ['發票金額', (r) => money(r.invoice_amount), true], ['已收', (r) => money(r.received), true], ['狀態', (r) => <StatusTag s={r.status} />]]} />
-      <Section title="近兩週工地回報" rows={rep} empty="近兩週沒有工地回報。"
+      <Section title="近兩週工地回報" rows={rep} empty="近兩週沒有新的工地回報"
         cols={[['回報', (r) => r.rep.status], ['原預估', (r) => fmtDate(r.rep.old_date)], ['新日期', (r) => fmtDate(r.rep.new_date)], ['說明', (r) => `${r.rep.reason || ''}（${r.rep.reporter_name}，${fmtDate(r.rep.created_at.slice(0, 10))}）`, false, true]]} />
     </>
   )

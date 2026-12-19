@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import * as XLSX from 'xlsx'
-import { sb, fetchAll, money, fmtDate, todayISO, addDays, mondayOf, downloadXlsx } from '../lib.js'
+import { sb, fetchAll, money, fmtDate, todayISO, addDays, mondayOf, downloadXlsx, replaceQuery } from '../lib.js'
 import { Loading, LoadError, useLoad, DateField } from '../ui.jsx'
 
 async function load() {
@@ -26,9 +26,10 @@ const T = ({ head, rows, total }) => (
   </div>
 )
 
-export default function Weekly() {
+export default function Weekly({ params }) {
   const [st, reload] = useLoad(load, [])
-  const [day, setDay] = useState(todayISO())
+  const [day, setDay0] = useState(() => (/^\d{4}-\d{2}-\d{2}$/.test(params?.get('d') || '') ? params.get('d') : todayISO()))
+  const setDay = (v) => { setDay0(v); replaceQuery('/weekly', { d: mondayOf(v) }) }
   if (st.loading && !st.data) return <Loading what="週表資料" />
   if (st.error) return <LoadError error={st.error} onRetry={reload} />
   const { items, receipts, basis } = st.data
@@ -75,6 +76,11 @@ export default function Weekly() {
         <button type="button" className="cz-btn" onClick={() => setDay(addDays(mon, -7))}>上一週</button>
         <button type="button" className="cz-btn" onClick={() => setDay(addDays(mon, 7))}>下一週</button>
         <button type="button" className="cz-btn cz-btn--primary" onClick={exportX}>匯出 Excel</button>
+      </div>
+      <div className="cz-focus">
+        <div className="cz-focus__main"><p>本週請款</p><b>{money(sum(R1, 4))}</b></div>
+        <div><p>本週收款</p><b>{money(sum(R2, 4))}</b></div>
+        <div><p>未來四週預估請款</p><b>{money(sum(R3, 4))}</b></div>
       </div>
       <p className="muted">平轉案只列營業額採用的那一組（土建＋平轉或原機電），避免重複計算。</p>
       <h2>本週請款（{R1.length} 筆）</h2>

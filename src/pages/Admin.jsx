@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { sb, SUPABASE_URL, SUPABASE_KEY, errText, fmtDate } from '../lib.js'
+import { sb, SUPABASE_URL, SUPABASE_KEY, errText, fmtDate, replaceQuery } from '../lib.js'
 import { Loading, LoadError, useLoad, Dialog, useAsk, CopyButton } from '../ui.jsx'
 
 const base = () => location.origin + location.pathname
@@ -29,8 +29,9 @@ function CopyBox({ label, text }) {
   )
 }
 
-export default function Admin() {
-  const [tab, setTab] = useState('users')
+export default function Admin({ params }) {
+  const [tab, setTab0] = useState(() => (['users', 'links', 'settings'].includes(params?.get('tab')) ? params.get('tab') : 'users'))
+  const setTab = (k) => { setTab0(k); replaceQuery('/admin', { tab: k === 'users' ? '' : k }) }
   const tabs = [['users', '帳號'], ['links', '工地回報連結'], ['settings', '設定']]
   return (
     <>
