@@ -235,3 +235,6 @@ dialog.ask .cz-actions{margin:0}
   .batch-bar{bottom:64px}
   .unit-sw{width:100%}.unit-sw .cz-btn{flex:1;min-width:0}
 }
+
+.excl summary{display:inline-flex;list-style:none;margin:var(--space-2) 0}
+.excl summary::-webkit-details-marker{display:none}
