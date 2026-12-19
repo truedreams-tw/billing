@@ -1,16 +1,17 @@
 import { useState } from 'react'
-import * as XLSX from 'xlsx'
-import { sb, fetchAll, money, fmtDate, todayISO, addDays, mondayOf, downloadXlsx, replaceQuery } from '../lib.js'
+import { sb, fetchAll, money, fmtDate, todayISO, addDays, mondayOf, replaceQuery } from '../lib.js'
 import { Loading, LoadError, useLoad, DateField, H1 as PageTitle } from '../ui.jsx'
+import { buildWeeklyXlsx } from '../weeklyXlsx.js'
 
 async function load() {
   const items = await fetchAll(() => sb.from('v_items')
-    .select('id,case_id,case_name,company,unit,block_title,name,forecast_date,bill_date,invoice_date,invoice_amount,calc_amount,received,status,counts_revenue,closed,pz_shadow')
+    .select('id,case_id,case_name,company,category,unit,block_id,block_title,block_kind,block_counts_revenue,contract_amount,name,forecast_date,bill_date,invoice_date,invoice_amount,expected_receipt_date,calc_amount,received,status,counts_revenue,closed,pz_shadow')
     .order('case_id').order('block_seq').order('seq'))
   const receipts = await fetchAll(() => sb.from('receipts').select('id,item_id,receipt_date,amount').order('receipt_date'))
   const { data: s } = await sb.from('settings').select('*')
   const basis = (s || []).find((x) => x.key === 'revenue_date_basis')?.value || '請款日'
-  return { items, receipts, basis }
+  const { data: targets } = await sb.from('annual_targets').select('*')
+  return { items, receipts, basis, targets: targets || [] }
 }
 
 const cellCls = (h, v) => [h.num ? 'num' : '', h.wrap ? 'wrap-txt' : 'half', h.lead ? 'lead' : '', v === '' || v == null ? 'empty' : ''].join(' ')
@@ -29,10 +30,11 @@ const T = ({ head, rows, total }) => (
 export default function Weekly({ params }) {
   const [st, reload] = useLoad(load, [])
   const [day, setDay0] = useState(() => (/^\d{4}-\d{2}-\d{2}$/.test(params?.get('d') || '') ? params.get('d') : todayISO()))
+  const [busyX, setBusyX] = useState(false)
   const setDay = (v) => { setDay0(v); replaceQuery('/weekly', { d: mondayOf(v) }) }
   if (st.loading && !st.data) return <Loading what="週表資料" />
   if (st.error) return <LoadError error={st.error} onRetry={reload} />
-  const { items, receipts, basis } = st.data
+  const { items, receipts, basis, targets } = st.data
   const mon = mondayOf(day || todayISO())
   const sun = addDays(mon, 6)
   const in4w = addDays(sun, 28)
@@ -61,12 +63,9 @@ export default function Weekly({ params }) {
   const R3 = upcoming.map((i) => [i.case_name, i.unit, `${i.block_title}｜${i.name}`, fmtDate(i.forecast_date) + (i.forecast_date < todayISO() ? '（逾期）' : ''), Number(i.invoice_amount ?? i.calc_amount ?? 0)])
   const sum = (rows, k) => rows.reduce((s, r) => s + r[k], 0)
 
-  const exportX = () => {
-    const sh = (h, rows) => [h.map((x) => x.t), ...rows]
-    downloadXlsx(XLSX, [
-      ['本週請款', sh(H1, R1)], ['本週收款', sh(H2, R2)], ['未來四週預估請款', sh(H3, R3)],
-      [`${ym} 月統計`, [['', `請款（依${basis}）`, '收款'], ...monthRows]],
-    ], `業主請款追蹤表-${mon.slice(2).replaceAll('-', '')}.xlsx`)
+  const exportX = async () => {
+    setBusyX(true)
+    try { await buildWeeklyXlsx({ items, receipts, targets, basis, mon, sun, today: todayISO() }) } finally { setBusyX(false) }
   }
   return (
     <>
@@ -75,7 +74,7 @@ export default function Weekly({ params }) {
         <DateField label="選擇週內任一天" value={day} onChange={(v) => v && setDay(v)} />
         <button type="button" className="cz-btn" onClick={() => setDay(addDays(mon, -7))}>上一週</button>
         <button type="button" className="cz-btn" onClick={() => setDay(addDays(mon, 7))}>下一週</button>
-        <button type="button" className="cz-btn cz-btn--primary" onClick={exportX}>匯出 Excel</button>
+        <button type="button" className="cz-btn cz-btn--primary" disabled={busyX} onClick={exportX}>{busyX ? '產生中…' : '匯出 Excel'}</button>
       </div>
       <div className="cz-focus">
         <div className="cz-focus__main"><p>本週請款</p><b>{money(sum(R1, 4))}</b></div>

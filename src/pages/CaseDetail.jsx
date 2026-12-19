@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { sb, fetchAll, money, pct, fmtDate, todayISO, errText } from '../lib.js'
+import { sb, fetchAll, money, pct, fmtDate, todayISO, errText, replaceQuery } from '../lib.js'
 import { Loading, LoadError, useLoad, StatusTag, DateField, MoneyField, TextField, Dialog, useAsk, H1 } from '../ui.jsx'
 
 async function load(id) {
@@ -14,9 +14,18 @@ async function load(id) {
   return { c, blocks, items, receipts }
 }
 
-export default function CaseDetail({ id, profile, focus }) {
+// 請款進度只看主約＋補充合約（追加減）＋平轉；「其它」「附約」另列
+const PROGRESS_KINDS = ['主約', '追加減', '平轉']
+const UNIT_ICON = { 土建: '🏗️', 機電: '⚡' }
+const settled = (i) => i.bill_date && Number(i.received || 0) >= Number(i.invoice_amount || 0) - 1 && Number(i.invoice_amount || 0) > 0
+
+export default function CaseDetail({ id, profile, focus, params }) {
   const [st, reload] = useLoad(() => load(id), [id])
   const [edit, setEdit] = useState(null)
+  const [unit0, setUnit0] = useState(() => params?.get('u') || '')
+  const [hide, setHide0] = useState(() => params?.get('hide') === '1')
+  const [sel, setSel] = useState(() => new Set())
+  const [batch, setBatch] = useState('')
   const isAdmin = profile.role === 'admin'
   const canEdit = isAdmin || profile.role === 'staff'
   useEffect(() => {
@@ -30,75 +39,178 @@ export default function CaseDetail({ id, profile, focus }) {
   const { c, blocks, items, receipts } = st.data
   const today = todayISO()
   const units = c.mode === '合併' ? ['土建', '機電'] : [c.mode]
-  const close = () => { setEdit(null); if (focus) history.replaceState(null, '', `#/case/${encodeURIComponent(id)}`) }
+  const unit = units.includes(unit0) ? unit0 : units[0]
+  const path = `/case/${encodeURIComponent(id)}`
+  const setUnit = (u) => { setUnit0(u); setSel(new Set()); replaceQuery(path, { u: u === units[0] ? '' : u, hide: hide ? 1 : '' }) }
+  const setHide = (v) => { setHide0(v); replaceQuery(path, { u: unit === units[0] ? '' : unit, hide: v ? 1 : '' }) }
+  const close = () => { setEdit(null); if (focus) replaceQuery(path, { u: unit === units[0] ? '' : unit, hide: hide ? 1 : '' }) }
+  const toggle = (iid) => setSel((x) => { const n = new Set(x); if (n.has(iid)) n.delete(iid); else n.add(iid); return n })
+  const selItems = items.filter((i) => sel.has(i.id))
+  const canBill = selItems.length > 0 && selItems.every((i) => !i.bill_date)
+  const canRecv = selItems.length > 0 && selItems.every((i) => i.bill_date && !settled(i))
+
+  const bs = blocks.filter((b) => (b.unit || units[0]) === unit)
+  const prog = bs.filter((b) => b.counts_revenue && PROGRESS_KINDS.includes(b.kind))
+  const progIds = new Set(prog.map((b) => b.id))
+  const pits = items.filter((i) => progIds.has(i.block_id))
+  const contract = prog.reduce((s, b) => s + Number(b.contract_amount || 0), 0)
+  const billed = pits.filter((i) => i.bill_date).reduce((s, i) => s + Number(i.invoice_amount || 0), 0)
+  const recv = pits.reduce((s, i) => s + Number(i.received || 0), 0)
+  const others = bs.filter((b) => !progIds.has(b.id))
+  const doneCount = items.filter((i) => bs.some((b) => b.id === i.block_id) && settled(i)).length
   return (
     <>
       <p><a href="#/cases">← 全部案件</a></p>
       <H1 doc={c.name}>{c.name} <span className="muted">{c.id}・{c.company}・{c.category !== '一般' ? `${c.category}・` : ''}{c.mode}{c.closed ? '・已結案' : ''}</span></H1>
       {c.payment_terms && <p className="muted">付款條件：{c.payment_terms}</p>}
       {isAdmin && <CaseSettings c={c} onSaved={reload} />}
-      {units.map((u) => {
-        const bs = blocks.filter((b) => (b.unit || units[0]) === u)
-        const its = items.filter((i) => bs.some((b) => b.id === i.block_id))
-        const contract = bs.filter((b) => b.counts_revenue).reduce((s, b) => s + Number(b.contract_amount || 0), 0)
-        const billed = its.filter((i) => i.bill_date).reduce((s, i) => s + Number(i.invoice_amount || 0), 0)
-        const recv = its.reduce((s, i) => s + Number(i.received || 0), 0)
-        return (
-          <section key={u}>
-            <div className="unit-hd"><h2>{u}</h2></div>
-            <div className="cz-focus unit-focus">
-              <div className="cz-focus__main"><p>合約金額</p><b>{money(contract)}</b></div>
-              <div><p>已請款</p><b>{money(billed)}</b></div>
-              <div><p>已收款</p><b>{money(recv)}</b></div>
-            </div>
-            {contract > 0 && (
-              <div className="meters">
-                <div><p className="muted">請款進度</p><Meter v={billed / contract} label={`${u}請款進度`} /></div>
-                <div><p className="muted">收款進度</p><Meter v={recv / contract} label={`${u}收款進度`} /></div>
+      <div className="case-bar">
+        {units.length > 1 && (
+          <div className="unit-sw" role="group" aria-label="切換土建／機電">
+            {units.map((u) => (
+              <button key={u} type="button" className="cz-btn" aria-pressed={u === unit} onClick={() => setUnit(u)}>
+                <span aria-hidden="true">{UNIT_ICON[u]}</span> {u}
+              </button>
+            ))}
+          </div>
+        )}
+        <label className="check sw">
+          <input type="checkbox" role="switch" checked={hide} onChange={(e) => setHide(e.target.checked)} /> 隱藏已收齊的項目{doneCount ? `（${doneCount} 項）` : ''}
+        </label>
+      </div>
+      <section key={unit}>
+        <div className="unit-hd"><h2><span aria-hidden="true">{UNIT_ICON[unit]} </span>{unit}</h2></div>
+        <div className="cz-focus unit-focus">
+          <div className="cz-focus__main"><p>合約金額（主約＋補充合約）</p><b>{money(contract)}</b></div>
+          <div><p>已請款</p><b>{money(billed)}</b></div>
+          <div><p>已收款</p><b>{money(recv)}</b></div>
+        </div>
+        {contract > 0 && (
+          <div className="meters">
+            <div><p className="muted">請款進度</p><Meter v={billed / contract} label={`${unit}請款進度`} /></div>
+            <div><p className="muted">收款進度</p><Meter v={recv / contract} label={`${unit}收款進度`} /></div>
+          </div>
+        )}
+        {others.length > 0 && <p className="muted">進度只算主約與補充合約；{others.map((b) => b.title).join('、')}另列在下方，不計入。</p>}
+        {bs.length === 0 && <p className="muted none">沒有{unit}區塊。</p>}
+        {bs.map((b) => {
+          const all = items.filter((i) => i.block_id === b.id)
+          const bi = hide ? all.filter((i) => !settled(i)) : all
+          const bBilled = all.filter((i) => i.bill_date).reduce((s, i) => s + Number(i.invoice_amount || 0), 0)
+          const bRecv = all.reduce((s, i) => s + Number(i.received || 0), 0)
+          const bc = Number(b.contract_amount || 0)
+          return (
+            <div className="blk" key={b.id}>
+              <div className="blk-hd">
+                <h3>{b.title}</h3>
+                <span className="muted">{b.kind}・合約 {money(b.contract_amount)}{bc ? `・已請 ${pct(bBilled / bc)}・已收 ${pct(bRecv / bc)}` : ''}{b.tax_type ? `・${b.tax_type}` : ''}{!b.counts_revenue ? '・不計營業額' : ''}</span>
               </div>
-            )}
-            {bs.length === 0 && <p className="muted none">沒有{u}區塊。</p>}
-            {bs.map((b) => {
-              const bi = items.filter((i) => i.block_id === b.id)
-              return (
-                <div className="blk" key={b.id}>
-                  <div className="blk-hd">
-                    <h3>{b.title}</h3>
-                    <span className="muted">{b.kind}・合約 {money(b.contract_amount)}{b.tax_type ? `・${b.tax_type}` : ''}{!b.counts_revenue ? '・不計營業額' : ''}</span>
-                  </div>
-                  <div className="cz-tablewrap stack">
-                    <table className="cz-table items-t">
-                      <thead><tr><th>項目</th><th className="num">比例</th><th className="num">金額</th><th>預估請款</th><th>請款日</th><th className="num">發票金額</th><th>收款日</th><th className="num">已收</th><th>狀態</th></tr></thead>
-                      <tbody>
-                        {bi.map((i) => {
-                          const rs = receipts.filter((r) => r.item_id === i.id)
-                          const overdue = !i.bill_date && i.forecast_date && i.forecast_date < today
-                          const e = (v) => (v === '' || v == null ? ' empty' : '')
-                          return (
-                            <tr key={i.id} className={canEdit ? 'click' : ''} onClick={() => canEdit && setEdit(i)}>
-                              <td className="wrap-txt lead o1">{canEdit ? <button type="button" className="linkbtn" onClick={(ev) => { ev.stopPropagation(); setEdit(i) }}>{i.name}</button> : i.name}{i.note && <div className="muted">{i.note}</div>}</td>
-                              <td className={`num half o6${e(i.ratio)}`} data-l="比例">{i.ratio != null ? pct(i.ratio) : ''}</td>
-                              <td className={`num half o3${e(i.calc_amount)}`} data-l="金額">{money(i.calc_amount)}</td>
-                              <td className={`half o4${e(i.forecast_date)}`} data-l="預估請款">{fmtDate(i.forecast_date)}</td>
-                              <td className={`half o4${e(i.bill_date)}`} data-l="請款日">{fmtDate(i.bill_date)}</td>
-                              <td className={`num half o3${i.bill_date ? '' : ' empty'}`} data-l="發票金額">{i.bill_date ? money(i.invoice_amount) : ''}</td>
-                              <td className={`half o5${rs.length ? '' : ' empty'}`} data-l="收款日">{rs.map((r) => <div key={r.id}>{fmtDate(r.receipt_date)}</div>)}</td>
-                              <td className={`num half o5${i.received ? '' : ' empty'}`} data-l="已收">{i.received ? money(i.received) : ''}</td>
-                              <td className="o2"><StatusTag s={i.status} overdue={overdue} /></td>
-                            </tr>
-                          )
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )
-            })}
-          </section>
-        )
-      })}
+              {bi.length === 0 ? <p className="muted none">✓ 這個區塊的項目都已收齊。</p> : (
+              <div className="cz-tablewrap stack">
+                <table className="cz-table items-t">
+                  <thead><tr>{canEdit && <th className="ck"><span className="sr-only">勾選</span></th>}<th className="lead">項目</th><th>比例</th><th>金額</th><th>預估請款</th><th>請款日</th><th>發票金額</th><th>收款日</th><th>已收</th><th>狀態</th></tr></thead>
+                  <tbody>
+                    {bi.map((i) => {
+                      const rs = receipts.filter((r) => r.item_id === i.id)
+                      const overdue = !i.bill_date && i.forecast_date && i.forecast_date < today
+                      const e = (v) => (v === '' || v == null ? ' empty' : '')
+                      return (
+                        <tr key={i.id} className={`${canEdit ? 'click' : ''}${sel.has(i.id) ? ' picked' : ''}`} onClick={() => canEdit && setEdit(i)}>
+                          {canEdit && <td className="ck o0" onClick={(ev) => ev.stopPropagation()}><input type="checkbox" aria-label={`勾選 ${i.name}`} checked={sel.has(i.id)} onChange={() => toggle(i.id)} /></td>}
+                          <td className="wrap-txt lead o1">{canEdit ? <button type="button" className="linkbtn" onClick={(ev) => { ev.stopPropagation(); setEdit(i) }}>{i.name}</button> : i.name}{i.note && <div className="muted">{i.note}</div>}</td>
+                          <td className={`num half o6${e(i.ratio)}`} data-l="比例">{i.ratio != null ? pct(i.ratio) : ''}</td>
+                          <td className={`num half o3${e(i.calc_amount)}`} data-l="金額">{money(i.calc_amount)}</td>
+                          <td className={`dt half o4${e(i.forecast_date)}`} data-l="預估請款">{fmtDate(i.forecast_date)}</td>
+                          <td className={`dt half o4${e(i.bill_date)}`} data-l="請款日">{fmtDate(i.bill_date)}</td>
+                          <td className={`num half o3${i.bill_date ? '' : ' empty'}`} data-l="發票金額">{i.bill_date ? money(i.invoice_amount) : ''}</td>
+                          <td className={`dt half o5${rs.length ? '' : ' empty'}`} data-l="收款日">{rs.map((r) => <div key={r.id}>{fmtDate(r.receipt_date)}</div>)}</td>
+                          <td className={`num half o5${i.received ? '' : ' empty'}`} data-l="已收">{i.received ? money(i.received) : ''}</td>
+                          <td className="dt o2"><StatusTag s={i.status} overdue={overdue} /></td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>)}
+            </div>
+          )
+        })}
+      </section>
+      {canEdit && sel.size > 0 && (
+        <div className="batch-bar" role="region" aria-label="批次處理">
+          <span>已勾選 {sel.size} 項</span>
+          <button type="button" className="cz-btn cz-btn--primary" disabled={!canBill} onClick={() => setBatch('bill')}>批次請款</button>
+          <button type="button" className="cz-btn" disabled={!canRecv} onClick={() => setBatch('recv')}>批次收款</button>
+          <button type="button" className="cz-btn" onClick={() => setSel(new Set())}>取消勾選</button>
+          {!canBill && !canRecv && <span className="muted">請款要勾還沒請款的項目；收款要勾已請款、還沒收齊的項目</span>}
+        </div>
+      )}
+      {batch && <BatchDialog mode={batch} items={selItems} onClose={() => setBatch('')} onSaved={() => { setBatch(''); setSel(new Set()); reload() }} />}
       {edit && <EntryDialog item={edit} receipts={receipts.filter((r) => r.item_id === edit.id)} isAdmin={isAdmin} onClose={close} onSaved={() => { close(); reload() }} />}
     </>
+  )
+}
+
+// 批次請款：同一天、同一張發票（或分開發票號碼）請多個項目；批次收款：同一天收多項
+function BatchDialog({ mode, items, onClose, onSaved }) {
+  const bill = mode === 'bill'
+  const [d, setD] = useState(todayISO())
+  const [invDate, setInvDate] = useState(null)
+  const [invNo, setInvNo] = useState('')
+  const [exp, setExp] = useState(null)
+  const [amt, setAmt] = useState(() => Object.fromEntries(items.map((i) => [i.id, bill ? Math.round(Number(i.calc_amount || 0)) : Math.max(0, Number(i.invoice_amount || 0) - Number(i.received || 0))])))
+  const [why, setWhy] = useState({})
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const total = items.reduce((s, i) => s + Number(amt[i.id] || 0), 0)
+  const save = async () => {
+    setErr('')
+    if (!d) return setErr(bill ? '請填請款日' : '請填收款日')
+    if (items.some((i) => amt[i.id] == null || amt[i.id] === undefined)) return setErr('每個項目都要有金額')
+    if (bill) {
+      const need = items.find((i) => Math.abs(Number(amt[i.id]) - Number(i.calc_amount || 0)) > 100 && !(why[i.id] || '').trim())
+      if (need) return setErr(`「${need.name}」發票金額與計算金額差超過 100 元，請填差額原因`)
+    } else if (items.some((i) => d < i.bill_date)) return setErr('收款日不可早於請款日')
+    setBusy(true)
+    try {
+      for (const i of items) {
+        if (bill) {
+          const { error } = await sb.from('items').update({ bill_date: d, invoice_date: invDate || d, invoice_no: invNo || null, expected_receipt_date: exp, invoice_amount: amt[i.id], diff_reason: why[i.id] || null }).eq('id', i.id)
+          if (error) throw error
+        } else if (Number(amt[i.id]) > 0) {
+          const { error } = await sb.from('receipts').insert({ item_id: i.id, receipt_date: d, amount: amt[i.id] })
+          if (error) throw error
+        }
+      }
+      onSaved()
+    } catch (e) { setErr(`${errText(e)}（之前的項目可能已存好，請重新整理確認）`) } finally { setBusy(false) }
+  }
+  return (
+    <Dialog title={`${bill ? '批次請款' : '批次收款'}（${items.length} 項）`} onClose={onClose} dirty
+      actions={(close) => <>
+        <button type="button" className="cz-btn" onClick={close}>取消</button>
+        <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={save}>{busy ? '儲存中…' : `儲存 ${items.length} 項`}</button>
+      </>}>
+      <div className="grid2">
+        <DateField label={bill ? '請款日' : '收款日'} value={d} onChange={setD} hint="可直接打 12/6" />
+        {bill && <DateField label="發票日期" value={invDate} onChange={setInvDate} hint="空白＝同請款日" />}
+        {bill && <TextField label="發票號碼" value={invNo} onChange={setInvNo} plain />}
+        {bill && <DateField label="預計收款日" value={exp} onChange={setExp} />}
+      </div>
+      <h3>{bill ? '各項發票金額' : '各項收款金額'}</h3>
+      {items.map((i) => {
+        const diff = bill ? Number(amt[i.id] || 0) - Number(i.calc_amount || 0) : 0
+        return (
+          <div key={i.id} className="batch-row">
+            <MoneyField label={`${i.block_title}｜${i.name}`} value={amt[i.id]} onChange={(v) => setAmt((x) => ({ ...x, [i.id]: v }))}
+              hint={bill ? (diff ? `與計算金額 ${money(i.calc_amount)} 差 ${money(diff)}` : `計算金額 ${money(i.calc_amount)}`) : `尚未收 ${money(Number(i.invoice_amount || 0) - Number(i.received || 0))}`} />
+            {bill && Math.abs(diff) > 100 && <TextField label="差額原因（必填）" value={why[i.id]} onChange={(v) => setWhy((x) => ({ ...x, [i.id]: v }))} />}
+          </div>
+        )
+      })}
+      <p className="muted" role="status">合計 {money(total)}</p>
+      {err && <p className="err" role="alert">{err}</p>}
+    </Dialog>
   )
 }
 
@@ -120,7 +232,7 @@ function CaseSettings({ c, onSaved }) {
   const save = async () => {
     setBusy(true); setErr('')
     const { error } = await sb.from('cases').update({
-      site_manager: f.site_manager, site_email: f.site_email, payment_terms: f.payment_terms, note: f.note,
+      site_manager: f.site_manager, site_email: f.site_email, payment_terms: f.payment_terms,
       closed: f.closed, mep_revenue_basis: f.mep_revenue_basis, owner_name: f.owner_name,
     }).eq('id', c.id)
     setBusy(false)
@@ -136,8 +248,8 @@ function CaseSettings({ c, onSaved }) {
       </>}>
       <div className="grid2">
         <TextField label="業主" value={f.owner_name} onChange={(v) => setF({ ...f, owner_name: v })} />
-        <TextField label="工地主任" value={f.site_manager} onChange={(v) => setF({ ...f, site_manager: v })} />
-        <TextField label="工地 Email" type="email" plain value={f.site_email} onChange={(v) => setF({ ...f, site_email: v })} />
+        <ManagerPick c={c} value={f.site_manager} onPick={(name, email) => setF({ ...f, site_manager: name, site_email: email ?? f.site_email })} />
+        <TextField label="工地主任 Email（寄工地回報連結用）" type="email" plain value={f.site_email} onChange={(v) => setF({ ...f, site_email: v })} hint="從通訊錄選人會自動帶入" />
         {c.mep_revenue_basis && (
           <div className="cz-field"><label htmlFor="mrb">機電營業額依</label>
             <select id="mrb" value={f.mep_revenue_basis} onChange={(e) => setF({ ...f, mep_revenue_basis: e.target.value })}>
@@ -147,12 +259,46 @@ function CaseSettings({ c, onSaved }) {
         )}
       </div>
       <TextField label="付款條件" multiline value={f.payment_terms} onChange={(v) => setF({ ...f, payment_terms: v })} />
-      <TextField label="備註" multiline value={f.note} onChange={(v) => setF({ ...f, note: v })} />
       <label className="check">
         <input type="checkbox" checked={!!f.closed} onChange={(e) => setF({ ...f, closed: e.target.checked })} /> 已結案
       </label>
       {err && <p className="err" role="alert">{err}</p>}
     </Dialog>
+  )
+}
+
+// 工地主任：從通訊錄挑人，Email＝帳號@truedreams.com.tw；部門或職稱含案名的人排前面
+const MAIL_DOMAIN = 'truedreams.com.tw'
+function ManagerPick({ c, value, onPick }) {
+  const [q, setQ] = useState(value || '')
+  const [dir, setDir] = useState(null)
+  const [open, setOpen] = useState(false)
+  useEffect(() => { setQ(value || '') }, [value])
+  useEffect(() => {
+    let on = true
+    fetchAll(() => sb.from('directory').select('username,name,dept,title,area').order('name')).then((d) => on && setDir(d)).catch(() => on && setDir([]))
+    return () => { on = false }
+  }, [])
+  const key = c.name.replace(/[()（）].*$/, '').slice(0, 2)
+  const hits = (dir || []).filter((p) => !q || p.name.includes(q) || p.username.includes(q.toLowerCase()))
+    .map((p) => ({ ...p, score: (`${p.dept || ''}${p.area || ''}`.includes(key) ? 2 : 0) + (/主任|工地/.test(`${p.title || ''}${p.dept || ''}`) ? 1 : 0) }))
+    .sort((a, b) => b.score - a.score).slice(0, 8)
+  return (
+    <div className="cz-field pick">
+      <label htmlFor="mgr">工地主任</label>
+      <input id="mgr" value={q} autoComplete="off" spellCheck={false} placeholder="打姓名或帳號搜尋通訊錄"
+        onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onChange={(e) => { setQ(e.target.value); setOpen(true); onPick(e.target.value, undefined) }} />
+      {open && hits.length > 0 && (
+        <ul className="pick-list" role="listbox">
+          {hits.map((p) => (
+            <li key={p.username}><button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { setQ(p.name); setOpen(false); onPick(p.name, `${p.username}@${MAIL_DOMAIN}`) }}>
+              <b>{p.name}</b> <span className="muted">{[p.dept, p.title].filter(Boolean).join('・')}</span>
+            </button></li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 
@@ -223,6 +369,10 @@ function EntryDialog({ item, receipts, isAdmin, onClose, onSaved }) {
         <button type="button" className="cz-btn" onClick={close}>取消</button>
         <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={save}>{busy ? '儲存中…' : '儲存'}</button>
       </>}>
+      <div className="fc-top">
+        {isAdmin ? <DateField label="預估請款日" value={f.forecast_date} onChange={set('forecast_date')} hint="依內控進度表；工地回報也會更新" /> :
+          <div className="cz-field"><span className="lbl">預估請款日</span><p className="fc-v">{fmtDate(f.forecast_date) || '未填'}</p><p className="cz-hint">由管理者或工地回報更新</p></div>}
+      </div>
       <p className="muted">{item.block_title}・比例 {item.ratio != null ? pct(item.ratio) : '-'}・計算金額 {money(calc)} 元{item.amount_locked ? '（固定金額）' : ''}</p>
       <div className="grid2">
         <DateField label="請款日" value={f.bill_date} onChange={(v) => setF((x) => ({ ...x, bill_date: v, invoice_date: x.invoice_date && x.invoice_date !== x.bill_date ? x.invoice_date : v }))} hint="可直接打 12/6" />
@@ -236,8 +386,6 @@ function EntryDialog({ item, receipts, isAdmin, onClose, onSaved }) {
         <DateField label="發票日期" value={f.invoice_date} onChange={set('invoice_date')} hint="預設同請款日，跨年開發票時再改" />
         <TextField label="發票號碼" value={f.invoice_no} onChange={set('invoice_no')} plain />
         <DateField label="預計收款日" value={f.expected_receipt_date} onChange={set('expected_receipt_date')} />
-        {isAdmin ? <DateField label="預估請款日" value={f.forecast_date} onChange={set('forecast_date')} /> :
-          <div className="cz-field"><span className="lbl">預估請款日</span><p>{fmtDate(f.forecast_date) || '未填'}</p><p className="cz-hint">由管理者或工地回報更新</p></div>}
       </div>
       <h3>收款</h3>
       {rs.map((r, idx) => !r._del && (

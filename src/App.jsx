@@ -53,7 +53,7 @@ function Authed({ path, params }) {
   let page
   if (path === '/' || path === '') page = <Todo profile={profile} />
   else if (path === '/cases') page = <Cases params={params} />
-  else if (path.startsWith('/case/')) page = <CaseDetail id={decodeURIComponent(path.slice(6))} profile={profile} focus={params.get('item')} />
+  else if (path.startsWith('/case/')) page = <CaseDetail id={decodeURIComponent(path.slice(6))} profile={profile} focus={params.get('item')} params={params} />
   else if (path === '/weekly') page = <Weekly params={params} />
   else if (path === '/admin' && isAdmin) page = <Admin params={params} />
   else if (path === '/overview' && isAdmin) page = <Overview params={params} />

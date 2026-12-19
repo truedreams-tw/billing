@@ -2,6 +2,10 @@ import { useState } from 'react'
 import { sb, replaceQuery } from '../lib.js'
 import { Loading, LoadError, useLoad, H1 } from '../ui.jsx'
 
+// 依代號數字大到小（AA137 在 AA98 前）；沒有數字的（舊案、修繕）排最後
+const codeNum = (id) => { const m = /^[A-Z]+(\d+)/.exec(id); return m ? Number(m[1]) : -1 }
+const byCode = (a, b) => codeNum(b.id) - codeNum(a.id) || a.id.localeCompare(b.id)
+
 async function load() {
   const { data, error } = await sb.from('cases').select('id,name,company,mode,category,closed').order('sort').order('id')
   if (error) throw error
@@ -16,7 +20,7 @@ export default function Cases({ params }) {
   if (st.loading && !st.data) return <Loading what="案件" />
   if (st.error) return <LoadError error={st.error} onRetry={reload} />
   const list = st.data.filter((c) => (showClosed || !c.closed) && (!q || c.name.includes(q) || c.id.toLowerCase().includes(q.toLowerCase())))
-  const groups = ['晨禎', '晨睿', '晨祥', '晨詮'].map((co) => [co, list.filter((c) => c.company === co)]).filter((g) => g[1].length)
+  const groups = ['晨禎', '晨睿', '晨祥', '晨詮'].map((co) => [co, list.filter((c) => c.company === co).sort(byCode)]).filter((g) => g[1].length)
   return (
     <>
       <H1 doc="案件">案件</H1>

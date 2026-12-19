@@ -75,6 +75,13 @@ input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--link)}
 
 /* ---------- 表格 ---------- */
 .cz-table th.num{text-align:right}
+/* 案件明細：標題一律置中，項目靠左；數字靠右、日期與狀態置中 */
+.items-t th{text-align:center;vertical-align:bottom}
+.items-t th.lead{text-align:left}
+.items-t td.dt{text-align:center}
+.items-t th.ck,.items-t td.ck{width:44px;text-align:center}
+.items-t tr.picked td{background:var(--brand-blue-tint)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .cz-table td.wrap-txt{white-space:normal;min-width:180px}
 .sum td{font-weight:700;background:var(--surface-muted)}
 tr.click{cursor:pointer}
@@ -200,8 +207,31 @@ dialog.ask .cz-actions{margin:0}
 .cz-table td.bars{min-width:220px;width:30%}
 .bar{height:8px;background:var(--surface-muted);margin:3px 0}
 .bar u{display:block;height:8px;background:var(--link)}
-.bars .bar+.bar u{background:var(--brand-teal-dark)}
+.bars .bar+.bar u{background:var(--warning)}
 .legend{display:flex;align-items:center;gap:6px}
 .sw{display:inline-block;width:12px;height:8px}
 .sw-b{background:var(--link)}
-.sw-r{background:var(--brand-teal-dark);margin-left:12px}
+.sw-r{background:var(--warning);margin-left:12px}
+
+/* 案件頁：土建／機電切換、隱藏已收齊、批次列 */
+.case-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-4) var(--space-8);margin-top:var(--space-6)}
+.unit-sw{display:inline-flex;border:1px solid var(--control);border-radius:var(--radius-control);overflow:hidden}
+.unit-sw .cz-btn{border:0;border-radius:0;min-width:120px;font-weight:700}
+.unit-sw .cz-btn+.cz-btn{border-left:1px solid var(--control)}
+.unit-sw .cz-btn[aria-pressed=true]{background:var(--link);color:#fff}
+.check.sw{display:inline-flex;align-items:center;gap:8px;min-height:44px;flex:none;white-space:nowrap}
+.batch-bar{position:sticky;bottom:0;z-index:15;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4);padding:12px 16px;margin-top:var(--space-6);background:var(--surface);border-top:2px solid var(--link);box-shadow:0 -4px 12px rgba(0,0,0,.08)}
+.batch-bar>span:first-child{font-weight:700}
+.batch-row{border-bottom:1px solid var(--line);padding-bottom:var(--space-2);margin-bottom:var(--space-2)}
+.fc-top{padding:12px 16px;margin-bottom:var(--space-4);background:var(--brand-blue-tint);border-left:4px solid var(--link)}
+.fc-top .cz-field{margin:0}
+.fc-v{font-size:20px;font-weight:700;margin:0}
+.pick{position:relative}
+.pick-list{position:absolute;left:0;right:0;top:100%;z-index:30;margin:0;padding:0;list-style:none;background:var(--surface);border:1px solid var(--control);max-height:320px;overflow:auto}
+.pick-list button{display:block;width:100%;min-height:44px;padding:8px 12px;text-align:left;border:0;background:none;color:var(--ink);cursor:pointer}
+.pick-list button:hover,.pick-list button:focus{background:var(--brand-blue-tint)}
+@media (max-width:899px){
+  .items-t td.o0{order:0;grid-column:1/-1}
+  .batch-bar{bottom:64px}
+  .unit-sw{width:100%}.unit-sw .cz-btn{flex:1;min-width:0}
+}
