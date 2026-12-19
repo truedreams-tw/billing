@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, errText, fmtDate, todayISO } from '../lib.js'
-import { Loading, LoadError, useLoad, DateField, TextField, ThemeSwitch } from '../ui.jsx'
+import { Loading, LoadError, useLoad, DateField, TextField, AppHeader } from '../ui.jsx'
 
 async function load(token) {
   const { data, error } = await sb.rpc('site_items', { p_token: token })
@@ -68,8 +68,8 @@ export default function SitePage({ token }) {
   )
   return (
     <>
-      <header className="cz-header"><span className="brand">晨禎營造｜工地請款回報</span><div className="hdr-right" style={{ marginLeft: 'auto' }}><ThemeSwitch /></div></header>
-      <main className="wrap" style={{ maxWidth: 760 }}>{body}</main>
+      <AppHeader name="工地請款回報" />
+      <main className="wrap mid">{body}</main>
     </>
   )
 }

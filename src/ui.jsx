@@ -85,33 +85,150 @@ export function MoneyField({ label, value, onChange, hint, error }) {
   )
 }
 
-export function TextField({ label, value, onChange, multiline, type = 'text', autoComplete, hint }) {
+export function TextField({ label, value, onChange, multiline, type = 'text', autoComplete, hint, error, plain, inputRef }) {
   const id = useRef(newId()).current
   return (
     <div className="cz-field">
       <label htmlFor={id}>{label}</label>
       {multiline
-        ? <textarea id={id} value={value || ''} onChange={(e) => onChange(e.target.value)} />
-        : <input id={id} type={type} autoComplete={autoComplete} value={value || ''} onChange={(e) => onChange(e.target.value)} />}
-      {hint && <p className="cz-hint">{hint}</p>}
+        ? <textarea id={id} ref={inputRef} value={value || ''} aria-invalid={!!error} onChange={(e) => onChange(e.target.value)} />
+        : <input id={id} ref={inputRef} type={type} autoComplete={autoComplete} value={value || ''} aria-invalid={!!error}
+            {...(plain ? { spellCheck: false, autoCapitalize: 'none', autoCorrect: 'off' } : {})} onChange={(e) => onChange(e.target.value)} />}
+      {error ? <p className="cz-error">{error}</p> : hint ? <p className="cz-hint">{hint}</p> : null}
     </div>
   )
 }
 
-export function Dialog({ title, onClose, children }) {
+// 對話框：手機全螢幕、按鈕列固定在底部；點背景不關閉；有修改時關閉前先確認
+export function Dialog({ title, onClose, children, actions, dirty }) {
+  const box = useRef(null)
+  const closeRef = useRef(onClose)
+  const dirtyRef = useRef(dirty)
+  closeRef.current = onClose
+  dirtyRef.current = dirty
+  const [askEl, ask] = useAsk()
+  const titleId = useRef(newId()).current
+  const requestClose = async () => {
+    if (dirtyRef.current && !(await ask({ title: '放棄這次的修改？', body: '剛才填的內容不會儲存。', ok: '放棄修改' }))) return
+    closeRef.current()
+  }
+  const reqRef = useRef(requestClose)
+  reqRef.current = requestClose
   useEffect(() => {
-    const k = (e) => e.key === 'Escape' && onClose()
+    const opener = document.activeElement
+    document.body.classList.add('dlg-open')
+    const first = box.current?.querySelector('.dlg-body input:not([tabindex="-1"]), .dlg-body select, .dlg-body textarea, .dlg-body button')
+    if (first && window.matchMedia('(min-width: 900px)').matches) first.focus()
+    else box.current?.focus()
+    const k = (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { e.preventDefault(); reqRef.current() } }
     window.addEventListener('keydown', k)
-    return () => window.removeEventListener('keydown', k)
-  }, [onClose])
+    return () => {
+      window.removeEventListener('keydown', k)
+      document.body.classList.remove('dlg-open')
+      if (opener && opener.focus && document.contains(opener)) opener.focus()
+    }
+  }, [])
   return (
-    <div className="dlg-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dlg" role="dialog" aria-modal="true" aria-label={title}>
-        <h2>{title}</h2>
-        {children}
+    <div className="dlg-back">
+      <div className="dlg" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={box} tabIndex={-1}>
+        <div className="dlg-hd">
+          <h2 id={titleId}>{title}</h2>
+          <button type="button" className="iconbtn" aria-label="關閉" onClick={requestClose}>
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+        <div className="dlg-body">{children}</div>
+        {actions && <div className="cz-actions">{typeof actions === 'function' ? actions(requestClose) : actions}</div>}
       </div>
+      {askEl}
     </div>
   )
+}
+
+// 確認視窗（原生 dialog）：const [askEl, ask] = useAsk(); if (await ask({title, body, ok})) …
+export function useAsk() {
+  const [st, setSt] = useState(null)
+  const ref = useRef(null)
+  useEffect(() => { if (st && ref.current && !ref.current.open) ref.current.showModal() }, [st])
+  const ask = (o) => new Promise((res) => setSt({ ...o, res }))
+  const done = (v) => { if (ref.current?.open) ref.current.close(); st?.res(v); setSt(null) }
+  const el = st && (
+    <dialog ref={ref} className="ask" aria-labelledby="ask-t" aria-describedby="ask-b" onCancel={(e) => { e.preventDefault(); done(false) }}>
+      <h2 id="ask-t">{st.title}</h2>
+      <p id="ask-b">{st.body}</p>
+      <div className="cz-actions">
+        <button type="button" className="cz-btn" onClick={() => done(false)}>取消</button>
+        <button type="button" className={`cz-btn ${st.safe ? 'cz-btn--primary' : 'cz-btn--danger'}`} onClick={() => done(true)}>{st.ok}</button>
+      </div>
+    </dialog>
+  )
+  return [el, ask]
+}
+
+// 複製按鈕：按下後顯示「已複製」2 秒
+export function CopyButton({ text, label = '複製', className = 'cz-btn' }) {
+  const [done, setDone] = useState(false)
+  useEffect(() => { if (!done) return; const t = setTimeout(() => setDone(false), 2000); return () => clearTimeout(t) }, [done])
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(text) } catch {
+      const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove()
+    }
+    setDone(true)
+  }
+  return <button type="button" className={className} onClick={copy}><span role="status">{done ? '已複製' : label}</span></button>
+}
+
+// 頁首：Logo、主選單（手機在底部）、帳號選單、顯示模式
+export function AppHeader({ nav = [], cur, user, onLogout, name = '請收款系統' }) {
+  return (
+    <header className="cz-header">
+      <a className="hd-brand" href="#/">
+        <img src="assets/chenzhen-logo.svg" alt="晨禎營造" width="229" height="32" />
+        <span className="hd-name">{name}</span>
+      </a>
+      {nav.length > 0 && (
+        <nav className="hd-nav" aria-label="主選單" style={{ '--nav-n': nav.length }}>
+          {nav.map(([h, t]) => <a key={h} href={`#${h}`} aria-current={cur === h ? 'page' : undefined}>{t}</a>)}
+        </nav>
+      )}
+      <div className="hdr-right">
+        {user && <AccountMenu user={user} onLogout={onLogout} />}
+        <ThemeSwitch />
+      </div>
+    </header>
+  )
+}
+
+const ROLE_NAME = { admin: '管理者', staff: '登打人員', viewer: '只能查看' }
+function AccountMenu({ user, onLogout }) {
+  const [open, setOpen, wrap, btn] = usePopover()
+  return (
+    <div className="rel" ref={wrap}>
+      <button type="button" ref={btn} className="linkbtn acct-btn" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>帳號</button>
+      {open && (
+        <div className="pop acct-menu">
+          <p>{user.name}<br /><span className="muted">{user.username}・{ROLE_NAME[user.role] || user.role}</span></p>
+          <button type="button" className="linkbtn" onClick={onLogout}>登出</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// 彈出選單：點外面或按 Esc 關閉，關閉後焦點回到按鈕
+export function usePopover() {
+  const [open, setOpen] = useState(false)
+  const wrap = useRef(null)
+  const btn = useRef(null)
+  useEffect(() => {
+    if (!open) return
+    const down = (e) => { if (wrap.current && !wrap.current.contains(e.target)) setOpen(false) }
+    const key = (e) => { if (e.key === 'Escape') { setOpen(false); btn.current?.focus() } }
+    document.addEventListener('pointerdown', down)
+    document.addEventListener('keydown', key)
+    return () => { document.removeEventListener('pointerdown', down); document.removeEventListener('keydown', key) }
+  }, [open])
+  return [open, setOpen, wrap, btn]
 }
 
 const TAG = { 未請款: '', 已請款未收: 'cz-tag--warning', 部分收款: 'cz-tag--info', 已收齊: 'cz-tag--done' }
@@ -130,7 +247,7 @@ function applyTheme(m) {
 }
 export function ThemeSwitch() {
   const [mode, setMode] = useState(() => { try { return localStorage.getItem('cz-theme') || 'system' } catch { return 'system' } })
-  const [open, setOpen] = useState(false)
+  const [open, setOpen, wrap, btn] = usePopover()
   useEffect(() => {
     applyTheme(mode)
     if (mode !== 'system') return
@@ -141,12 +258,12 @@ export function ThemeSwitch() {
   }, [mode])
   const cur = MODES.find((m) => m[0] === mode)
   return (
-    <div className="rel">
-      <button type="button" className="iconbtn" aria-label={`顯示模式：${cur[1]}`} aria-expanded={open} onClick={() => setOpen(!open)}><Icon>{cur[2]}</Icon></button>
+    <div className="rel" ref={wrap}>
+      <button type="button" ref={btn} className="iconbtn" aria-label={`顯示模式：${cur[1]}`} aria-expanded={open} onClick={() => setOpen(!open)}><Icon>{cur[2]}</Icon></button>
       {open && (
         <div className="pop cz-modes" role="group" aria-label="顯示模式">
           {MODES.map(([k, name, ic]) => (
-            <button key={k} type="button" aria-pressed={k === mode} onClick={() => { setMode(k); setOpen(false); try { localStorage.setItem('cz-theme', k) } catch { /* 無法儲存時仍可切換 */ } }}>
+            <button key={k} type="button" aria-pressed={k === mode} onClick={() => { setMode(k); setOpen(false); btn.current?.focus(); try { localStorage.setItem('cz-theme', k) } catch { /* 無法儲存時仍可切換 */ } }}>
               <Icon>{ic}</Icon>{name}
             </button>
           ))}

@@ -13,13 +13,14 @@ async function load() {
   return { items, receipts, basis }
 }
 
+const cellCls = (h, v) => [h.num ? 'num' : '', h.wrap ? 'wrap-txt' : 'half', h.lead ? 'lead' : '', v === '' || v == null ? 'empty' : ''].join(' ')
 const T = ({ head, rows, total }) => (
-  <div className="cz-tablewrap">
+  <div className="cz-tablewrap stack">
     <table className="cz-table">
       <thead><tr>{head.map((h, i) => <th key={i} className={h.num ? 'num' : ''}>{h.t}</th>)}</tr></thead>
       <tbody>
-        {rows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} className={head[j].num ? 'num' : head[j].wrap ? 'wrap-txt' : ''}>{head[j].num ? money(v) : v}</td>)}</tr>)}
-        {total && <tr className="sum">{total.map((v, j) => <td key={j} className={head[j].num ? 'num' : ''}>{head[j].num && v !== '' ? money(v) : v}</td>)}</tr>}
+        {rows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} data-l={j && head[j].t ? head[j].t : undefined} className={cellCls(head[j], v)}>{head[j].num ? money(v) : v}</td>)}</tr>)}
+        {total && <tr className="sum">{total.map((v, j) => <td key={j} data-l={j && head[j].num ? head[j].t : undefined} className={cellCls(head[j], v)}>{head[j].num && v !== '' ? money(v) : v}</td>)}</tr>}
       </tbody>
     </table>
   </div>
@@ -51,11 +52,11 @@ export default function Weekly() {
     return [u, b, r]
   })
 
-  const H1 = [{ t: '案件' }, { t: '土建／機電' }, { t: '項目', wrap: true }, { t: '請款日' }, { t: '發票金額', num: true }]
+  const H1 = [{ t: '案件', lead: true }, { t: '土建／機電' }, { t: '項目', wrap: true }, { t: '請款日' }, { t: '發票金額', num: true }]
   const R1 = billed.map((i) => [i.case_name, i.unit, `${i.block_title}｜${i.name}`, fmtDate(i.bill_date), Number(i.invoice_amount || 0)])
-  const H2 = [{ t: '案件' }, { t: '土建／機電' }, { t: '項目', wrap: true }, { t: '收款日' }, { t: '收款金額', num: true }]
+  const H2 = [{ t: '案件', lead: true }, { t: '土建／機電' }, { t: '項目', wrap: true }, { t: '收款日' }, { t: '收款金額', num: true }]
   const R2 = recv.map((r) => [r.i.case_name, r.i.unit, `${r.i.block_title}｜${r.i.name}`, fmtDate(r.receipt_date), Number(r.amount)])
-  const H3 = [{ t: '案件' }, { t: '土建／機電' }, { t: '項目', wrap: true }, { t: '預估請款日' }, { t: '預估金額', num: true }]
+  const H3 = [{ t: '案件', lead: true }, { t: '土建／機電' }, { t: '項目', wrap: true }, { t: '預估請款日' }, { t: '預估金額', num: true }]
   const R3 = upcoming.map((i) => [i.case_name, i.unit, `${i.block_title}｜${i.name}`, fmtDate(i.forecast_date) + (i.forecast_date < todayISO() ? '（逾期）' : ''), Number(i.invoice_amount ?? i.calc_amount ?? 0)])
   const sum = (rows, k) => rows.reduce((s, r) => s + r[k], 0)
 
@@ -84,7 +85,7 @@ export default function Weekly() {
       {R3.length ? <T head={H3} rows={R3} total={['合計', '', '', '', sum(R3, 4)]} /> : <p className="muted">沒有預估請款。</p>}
       <h2>{ym.replace('-', '/')} 月統計</h2>
       <p className="muted">只計入算營業額的區塊；請款依{basis}歸月。</p>
-      <T head={[{ t: '' }, { t: '請款', num: true }, { t: '收款', num: true }]} rows={monthRows}
+      <T head={[{ t: '', lead: true, wrap: true }, { t: '請款', num: true }, { t: '收款', num: true }]} rows={monthRows}
         total={['合計', monthRows[0][1] + monthRows[1][1], monthRows[0][2] + monthRows[1][2]]} />
     </>
   )

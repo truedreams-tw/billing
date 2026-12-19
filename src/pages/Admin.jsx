@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, SUPABASE_URL, SUPABASE_KEY, errText, fmtDate } from '../lib.js'
-import { Loading, LoadError, useLoad, Dialog } from '../ui.jsx'
+import { Loading, LoadError, useLoad, Dialog, useAsk, CopyButton } from '../ui.jsx'
 
 const base = () => location.origin + location.pathname
 const ROLES = { admin: '管理者', staff: '登打人員', viewer: '只能查看' }
@@ -18,13 +18,12 @@ async function callFn(body) {
 }
 
 function CopyBox({ label, text }) {
-  const [done, setDone] = useState(false)
   return (
     <div className="cz-field">
-      <label>{label}</label>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <input readOnly value={text} onFocus={(e) => e.target.select()} />
-        <button type="button" className="cz-btn" onClick={() => navigator.clipboard.writeText(text).then(() => setDone(true))}>{done ? '已複製' : '複製'}</button>
+      <label htmlFor="cpy">{label}</label>
+      <div className="inline">
+        <input id="cpy" readOnly value={text} onFocus={(e) => e.target.select()} />
+        <CopyButton text={text} />
       </div>
     </div>
   )
@@ -56,12 +55,21 @@ function Users() {
   const [adding, setAdding] = useState(false)
   const [link, setLink] = useState(null)
   const [err, setErr] = useState('')
+  const [askEl, ask] = useAsk()
   if (st.loading && !st.data) return <Loading what="帳號" />
   if (st.error) return <LoadError error={st.error} onRetry={reload} />
   const upd = async (id, patch) => {
     setErr('')
     const { error } = await sb.from('profiles').update(patch).eq('id', id)
     if (error) setErr(errText(error)); else reload()
+  }
+  const changeRole = async (u, role) => {
+    const note = { admin: '管理者可以管理帳號、工地連結與設定。', staff: '登打人員可以登打請款與收款。', viewer: '只能查看，不能修改任何資料。' }[role]
+    if (await ask({ title: `把${u.name}改成「${ROLES[role]}」？`, body: note, ok: '確定修改', safe: true })) upd(u.id, { role })
+  }
+  const toggle = async (u) => {
+    if (u.active) { if (!(await ask({ title: `停用${u.name}的帳號？`, body: '停用後無法登入，資料保留，可隨時再啟用。', ok: '停用' }))) return }
+    upd(u.id, { active: !u.active })
   }
   const reset = async (u) => {
     setErr('')
@@ -72,31 +80,32 @@ function Users() {
       <p className="muted">新增帳號後，把「設定密碼連結」私訊給同仁，同仁第一次打開時自己設定密碼。連結 14 天內有效、只能用一次。忘記密碼時按「重設密碼」產生新連結。</p>
       <p><button type="button" className="cz-btn cz-btn--primary" onClick={() => setAdding(true)}>＋從通訊錄新增帳號</button></p>
       {err && <p className="err" role="alert">{err}</p>}
-      <div className="cz-tablewrap">
+      <div className="cz-tablewrap stack">
         <table className="cz-table">
           <thead><tr><th>姓名</th><th>帳號</th><th>權限</th><th>狀態</th><th></th></tr></thead>
           <tbody>
             {st.data.map((u) => (
               <tr key={u.id}>
-                <td>{u.name}</td><td>{u.username}</td>
-                <td><select aria-label={`${u.name} 的權限`} value={u.role} onChange={(e) => upd(u.id, { role: e.target.value })}>
+                <td className="lead half">{u.name}</td><td className="half" data-l="帳號">{u.username}</td>
+                <td className="half" data-l="權限"><select aria-label={`${u.name} 的權限`} value={u.role} onChange={(e) => changeRole(u, e.target.value)}>
                   {Object.entries(ROLES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></td>
-                <td>{u.active ? '啟用' : <span className="cz-tag cz-tag--danger">停用</span>}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>
-                  <button type="button" className="cz-btn" onClick={() => reset(u)}>重設密碼</button>{' '}
-                  <button type="button" className="cz-btn" onClick={() => upd(u.id, { active: !u.active })}>{u.active ? '停用' : '啟用'}</button>
-                </td>
+                <td className="half" data-l="狀態">{u.active ? '啟用' : <span className="cz-tag cz-tag--danger">停用</span>}</td>
+                <td><div className="inline">
+                  <button type="button" className="cz-btn cz-btn--sm" onClick={() => reset(u)}>重設密碼</button>
+                  <button type="button" className={`cz-btn cz-btn--sm${u.active ? ' cz-btn--danger' : ''}`} onClick={() => toggle(u)}>{u.active ? '停用' : '啟用'}</button>
+                </div></td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {askEl}
       {adding && <AddUser existing={st.data} onClose={() => setAdding(false)} onDone={(l) => { setAdding(false); setLink(l); reload() }} />}
       {link && (
-        <Dialog title={`${link.name} 的設定密碼連結`} onClose={() => setLink(null)}>
+        <Dialog title={`${link.name} 的設定密碼連結`} onClose={() => setLink(null)}
+          actions={<button type="button" className="cz-btn cz-btn--primary" onClick={() => setLink(null)}>完成</button>}>
           <p>請把這個連結私訊給{link.name}。連結 14 天內有效、只能用一次。</p>
           <CopyBox label="設定密碼連結" text={link.url} />
-          <div className="cz-actions"><button type="button" className="cz-btn cz-btn--primary" onClick={() => setLink(null)}>完成</button></div>
         </Dialog>
       )}
     </>
@@ -125,8 +134,12 @@ function AddUser({ existing, onClose, onDone }) {
   }
   const has = new Set(existing.map((u) => u.username))
   return (
-    <Dialog title="從通訊錄新增帳號" onClose={onClose}>
-      <div className="cz-field"><label htmlFor="dq">搜尋姓名或 email 帳號</label><input id="dq" value={q} onChange={(e) => search(e.target.value)} autoFocus /></div>
+    <Dialog title="從通訊錄新增帳號" onClose={onClose} dirty={!!pick}
+      actions={(close) => <>
+        <button type="button" className="cz-btn" onClick={close}>取消</button>
+        <button type="button" className="cz-btn cz-btn--primary" disabled={!pick || busy} onClick={create}>{busy ? '建立中…' : '建立帳號'}</button>
+      </>}>
+      <div className="cz-field"><label htmlFor="dq">搜尋姓名或 email 帳號</label><input id="dq" value={q} spellCheck={false} autoCapitalize="none" autoCorrect="off" onChange={(e) => search(e.target.value)} /></div>
       {res.length > 0 && !pick && (
         <div className="case-list" style={{ gridTemplateColumns: '1fr' }}>
           {res.map((d) => (
@@ -149,10 +162,6 @@ function AddUser({ existing, onClose, onDone }) {
         </>
       )}
       {err && <p className="err" role="alert">{err}</p>}
-      <div className="cz-actions">
-        <button type="button" className="cz-btn cz-btn--primary" disabled={!pick || busy} onClick={create}>{busy ? '建立中…' : '建立帳號'}</button>
-        <button type="button" className="cz-btn" onClick={onClose}>取消</button>
-      </div>
     </Dialog>
   )
 }
@@ -168,10 +177,12 @@ async function loadLinks() {
 function Links() {
   const [st, reload] = useLoad(loadLinks, [])
   const [err, setErr] = useState('')
+  const [askEl, ask] = useAsk()
   if (st.loading && !st.data) return <Loading what="工地連結" />
   if (st.error) return <LoadError error={st.error} onRetry={reload} />
   const renew = async (c, old) => {
     setErr('')
+    if (old && !(await ask({ title: `換新「${c.name}」的工地連結？`, body: '舊連結會立即失效，工地主任要改用新連結。', ok: '換新連結' }))) return
     if (old) { const { error } = await sb.from('site_links').update({ revoked_at: new Date().toISOString() }).eq('token', old.token); if (error) return setErr(errText(error)) }
     const { error } = await sb.from('site_links').insert({ case_id: c.id })
     if (error) setErr(errText(error)); else reload()
@@ -180,7 +191,7 @@ function Links() {
     <>
       <p className="muted">每個工地一個專屬連結。工地主任打開連結就能回報各項目的預估請款日，不必登入，也看不到金額。換新連結後，舊連結立即失效。</p>
       {err && <p className="err" role="alert">{err}</p>}
-      <div className="cz-tablewrap">
+      <div className="cz-tablewrap stack">
         <table className="cz-table">
           <thead><tr><th>案件</th><th>工地主任</th><th>連結</th><th></th></tr></thead>
           <tbody>
@@ -191,20 +202,21 @@ function Links() {
               const body = encodeURIComponent(`您好，請於每週五前打開以下連結，確認各請款項目的預估請款日：\n${url}\n謝謝！`)
               return (
                 <tr key={c.id}>
-                  <td>{c.name}</td>
-                  <td>{c.site_manager || <span className="muted">未設定</span>}</td>
-                  <td>{l ? <span className="muted">建立於 {fmtDate(l.created_at.slice(0, 10))}</span> : <span className="muted">尚未建立</span>}</td>
-                  <td style={{ whiteSpace: 'nowrap' }}>
-                    {l && <button type="button" className="cz-btn" onClick={() => navigator.clipboard.writeText(url)}>複製連結</button>}{' '}
-                    {l && c.site_email && <a className="cz-btn" href={`mailto:${c.site_email}?subject=${subject}&body=${body}`}>寄信</a>}{' '}
-                    <button type="button" className="cz-btn" onClick={() => renew(c, l)}>{l ? '換新連結' : '建立連結'}</button>
-                  </td>
+                  <td className="lead">{c.name}</td>
+                  <td className="half" data-l="工地主任">{c.site_manager || <span className="muted">未設定</span>}</td>
+                  <td className="half" data-l="連結">{l ? <span className="muted">建立於 {fmtDate(l.created_at.slice(0, 10))}</span> : <span className="muted">尚未建立</span>}</td>
+                  <td><div className="inline">
+                    {l && <CopyButton text={url} label="複製連結" className="cz-btn cz-btn--sm" />}
+                    {l && c.site_email && <a className="cz-btn cz-btn--sm" href={`mailto:${c.site_email}?subject=${subject}&body=${body}`}>寄信</a>}
+                    <button type="button" className="cz-btn cz-btn--sm" onClick={() => renew(c, l)}>{l ? '換新連結' : '建立連結'}</button>
+                  </div></td>
                 </tr>
               )
             })}
           </tbody>
         </table>
       </div>
+      {askEl}
     </>
   )
 }

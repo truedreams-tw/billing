@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { sb, USER_DOMAIN, errText } from './lib.js'
-import { ThemeSwitch, Loading, TextField } from './ui.jsx'
+import { AppHeader, Loading, TextField } from './ui.jsx'
 import Todo from './pages/Todo.jsx'
 import Cases from './pages/Cases.jsx'
 import CaseDetail from './pages/CaseDetail.jsx'
@@ -58,17 +58,7 @@ function Authed({ path, params }) {
   else page = <p>找不到這個頁面。<a href="#/">回到我的待辦</a></p>
   return (
     <>
-      <header className="cz-header">
-        <a className="brand" href="#/" style={{ color: 'var(--ink)', textDecoration: 'none' }}>請收款系統</a>
-        <nav aria-label="主選單">
-          {nav.map(([h, t]) => <a key={h} href={`#${h}`} aria-current={cur === h ? 'page' : undefined}>{t}</a>)}
-        </nav>
-        <div className="hdr-right">
-          <span className="muted">{profile.name}</span>
-          <button type="button" className="cz-btn" style={{ minHeight: 36, padding: '0 12px' }} onClick={() => sb.auth.signOut()}>登出</button>
-          <ThemeSwitch />
-        </div>
-      </header>
+      <AppHeader nav={nav} cur={cur} user={profile} onLogout={() => sb.auth.signOut()} />
       <main className="wrap">{page}</main>
     </>
   )
@@ -90,11 +80,11 @@ function Login() {
   }
   return (
     <>
-      <header className="cz-header"><span className="brand">請收款系統</span><div className="hdr-right" style={{ marginLeft: 'auto' }}><ThemeSwitch /></div></header>
-      <main className="wrap" style={{ maxWidth: 440 }}>
+      <AppHeader />
+      <main className="wrap narrow">
         <h1>登入</h1>
-        <form onSubmit={submit} style={{ display: 'grid', gap: 16 }}>
-          <TextField label="帳號" value={u} onChange={setU} autoComplete="username" hint="公司 email @ 前面的英數字" />
+        <form onSubmit={submit} className="form-stack">
+          <TextField label="帳號" value={u} onChange={setU} autoComplete="username" plain hint="公司 email @ 前面的英數字" />
           <TextField label="密碼" type="password" value={p} onChange={setP} autoComplete="current-password" />
           {err && <p className="err" role="alert">{err}</p>}
           <div className="cz-actions"><button className="cz-btn cz-btn--primary" disabled={busy}>{busy ? '登入中…' : '登入'}</button></div>

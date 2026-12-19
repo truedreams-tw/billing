@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, SUPABASE_URL, SUPABASE_KEY, USER_DOMAIN } from '../lib.js'
-import { TextField, ThemeSwitch } from '../ui.jsx'
+import { TextField, AppHeader } from '../ui.jsx'
 
 export default function SetPassword({ params }) {
   const u = params.get('u') || ''
@@ -29,11 +29,11 @@ export default function SetPassword({ params }) {
   }
   return (
     <>
-      <header className="cz-header"><span className="brand">請收款系統</span><div className="hdr-right" style={{ marginLeft: 'auto' }}><ThemeSwitch /></div></header>
-      <main className="wrap" style={{ maxWidth: 440 }}>
+      <AppHeader />
+      <main className="wrap narrow">
         <h1>設定密碼</h1>
         {!u || !c ? <p>連結不完整，請向管理者重新索取。</p> : (
-          <form onSubmit={submit} style={{ display: 'grid', gap: 16 }}>
+          <form onSubmit={submit} className="form-stack">
             <p>帳號：<b>{u}</b>（之後用這個帳號登入）</p>
             <TextField label="新密碼（至少 8 個字元）" type="password" value={p1} onChange={setP1} autoComplete="new-password" />
             <TextField label="再輸入一次" type="password" value={p2} onChange={setP2} autoComplete="new-password" />

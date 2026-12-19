@@ -18,18 +18,24 @@ function Section({ title, hint, rows, cols, empty }) {
       <h2>{title}（{rows.length}）</h2>
       {hint && <p className="muted">{hint}</p>}
       {rows.length === 0 ? <p className="muted">{empty}</p> : (
-        <div className="cz-tablewrap">
+        <div className="cz-tablewrap stack">
           <table className="cz-table">
             <thead><tr><th>案件</th><th>土建／機電</th><th>項目</th>{cols.map((c) => <th key={c[0]} className={c[2] ? 'num' : ''}>{c[0]}</th>)}</tr></thead>
             <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className="click" onClick={() => { location.hash = `#/case/${encodeURIComponent(r.case_id)}?item=${r.id}` }}>
-                  <td><a href={`#/case/${encodeURIComponent(r.case_id)}?item=${r.id}`} onClick={(e) => e.stopPropagation()}>{r.case_name}</a></td>
-                  <td>{r.unit}</td>
-                  <td className="wrap-txt">{r.block_title ? `${r.block_title}｜` : ''}{r.name}</td>
-                  {cols.map((c) => <td key={c[0]} className={c[2] ? 'num' : ''}>{c[1](r)}</td>)}
-                </tr>
-              ))}
+              {rows.map((r) => {
+                const href = `#/case/${encodeURIComponent(r.case_id)}?item=${r._item || r.id}`
+                return (
+                  <tr key={r.id} className="click" onClick={() => { location.hash = href }}>
+                    <td className="lead"><a href={href} onClick={(e) => e.stopPropagation()}>{r.case_name}</a> <span className="cz-tag mob-only">{r.unit}</span></td>
+                    <td className="mob-hide">{r.unit}</td>
+                    <td className="wrap-txt" data-l="項目">{r.block_title ? `${r.block_title}｜` : ''}{r.name}</td>
+                    {cols.map((c) => {
+                      const v = c[1](r)
+                      return <td key={c[0]} data-l={c[0]} className={[c[2] ? 'num' : '', c[3] ? '' : 'half', v === '' || v == null ? 'empty' : ''].join(' ')}>{v}</td>
+                    })}
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
@@ -61,7 +67,7 @@ export default function Todo({ profile }) {
       <Section title="請款超過 30 天未收齊" rows={unpaid} empty="沒有超過 30 天未收的請款。"
         cols={[['請款日', (r) => fmtDate(r.bill_date)], ['發票金額', (r) => money(r.invoice_amount), true], ['已收', (r) => money(r.received), true], ['狀態', (r) => <StatusTag s={r.status} />]]} />
       <Section title="近兩週工地回報" rows={rep} empty="近兩週沒有工地回報。"
-        cols={[['回報', (r) => r.rep.status], ['原預估', (r) => fmtDate(r.rep.old_date)], ['新日期', (r) => fmtDate(r.rep.new_date)], ['說明', (r) => `${r.rep.reason || ''}（${r.rep.reporter_name}，${fmtDate(r.rep.created_at.slice(0, 10))}）`]]} />
+        cols={[['回報', (r) => r.rep.status], ['原預估', (r) => fmtDate(r.rep.old_date)], ['新日期', (r) => fmtDate(r.rep.new_date)], ['說明', (r) => `${r.rep.reason || ''}（${r.rep.reporter_name}，${fmtDate(r.rep.created_at.slice(0, 10))}）`, false, true]]} />
     </>
   )
 }
