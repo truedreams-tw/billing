@@ -1,0 +1,90 @@
+import { createClient } from '@supabase/supabase-js'
+
+export const SUPABASE_URL = 'https://urzdvqychatmxxevxspj.supabase.co'
+export const SUPABASE_KEY = 'sb_publishable_1k8JWk2Wk9Lp36ZnEiWqUg_JxsdwpBX'
+export const USER_DOMAIN = 'billing.truedreams.tw'
+export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
+  global: { fetch: (url, opt = {}) => fetchWithTimeout(url, opt, 15000) },
+})
+
+export function fetchWithTimeout(url, opt, ms) {
+  const ctl = new AbortController()
+  const t = setTimeout(() => ctl.abort(), ms)
+  return fetch(url, { ...opt, signal: opt.signal || ctl.signal }).finally(() => clearTimeout(t))
+}
+
+export function errText(e) {
+  if (!e) return ''
+  const m = e.message || String(e)
+  if (/abort/i.test(m)) return '連線逾時，請確認網路後重試'
+  if (/Failed to fetch|NetworkError/i.test(m)) return '無法連線到伺服器，請確認網路後重試'
+  if (/Invalid login credentials/i.test(m)) return '帳號或密碼不正確'
+  return m
+}
+
+// 分頁取回全部資料（PostgREST 每次最多 1000 筆）
+export async function fetchAll(build) {
+  const out = []
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await build().range(from, from + 999)
+    if (error) throw error
+    out.push(...data)
+    if (data.length < 1000) break
+  }
+  return out
+}
+
+const nf = new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 0 })
+export const money = (v) => (v === null || v === undefined || v === '' ? '' : nf.format(Math.round(Number(v))))
+export const pct = (v) => (v === null || v === undefined ? '' : `${(Number(v) * 100).toFixed(2).replace(/\.?0+$/, '')}%`)
+export const fmtDate = (d) => (d ? d.replaceAll('-', '/') : '')
+
+export function todayISO() {
+  const d = new Date()
+  return iso(d.getFullYear(), d.getMonth() + 1, d.getDate())
+}
+const pad = (n) => String(n).padStart(2, '0')
+export const iso = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`
+export function addDays(s, n) {
+  const d = new Date(s + 'T00:00:00')
+  d.setDate(d.getDate() + n)
+  return iso(d.getFullYear(), d.getMonth() + 1, d.getDate())
+}
+export function mondayOf(s) {
+  const d = new Date(s + 'T00:00:00')
+  const k = (d.getDay() + 6) % 7
+  return addDays(s, -k)
+}
+
+// 解析使用者打的日期：12/6、2026/12/6、115/12/6、20261206；回傳 {date, warn} 或 {error}
+export function parseDateInput(text) {
+  const t = (text || '').trim().replace(/[.\-年月]/g, '/').replace(/日$/, '')
+  if (!t) return { date: null }
+  let y, m, d
+  let p = t.split('/').filter(Boolean)
+  if (p.length === 1 && /^\d{8}$/.test(p[0])) p = [p[0].slice(0, 4), p[0].slice(4, 6), p[0].slice(6)]
+  if (p.length === 1 && /^\d{3,4}$/.test(p[0])) p = [p[0].slice(0, -2), p[0].slice(-2)]
+  const now = new Date()
+  let warn = ''
+  if (p.length === 2) {
+    ;[m, d] = p.map(Number)
+    y = now.getFullYear()
+    if (now.getMonth() + 1 === 12 && m === 1) warn = `已解讀為 ${y}/1/${d}，若是明年請改打 ${y + 1}/1/${d}`
+  } else if (p.length === 3) {
+    ;[y, m, d] = p.map(Number)
+    if (y < 1000) y += 1911
+  } else return { error: '日期格式看不懂，請打 12/6 或 2026/12/6' }
+  const dt = new Date(y, m - 1, d)
+  if (!y || !m || !d || dt.getMonth() !== m - 1 || dt.getDate() !== d) return { error: '沒有這一天，請重新輸入' }
+  return { date: iso(y, m, d), warn }
+}
+
+export function downloadXlsx(XLSX, sheets, filename) {
+  const wb = XLSX.utils.book_new()
+  for (const [name, rows] of sheets) {
+    const ws = XLSX.utils.aoa_to_sheet(rows)
+    ws['!cols'] = rows[0].map((_, i) => ({ wch: Math.min(40, Math.max(8, ...rows.map((r) => String(r[i] ?? '').length * 2))) }))
+    XLSX.utils.book_append_sheet(wb, ws, name.slice(0, 31))
+  }
+  XLSX.writeFile(wb, filename)
+}

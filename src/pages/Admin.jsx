@@ -1,0 +1,241 @@
+import { useState } from 'react'
+import { sb, SUPABASE_URL, SUPABASE_KEY, errText, fmtDate } from '../lib.js'
+import { Loading, LoadError, useLoad, Dialog } from '../ui.jsx'
+
+const base = () => location.origin + location.pathname
+const ROLES = { admin: '管理者', staff: '登打人員', viewer: '只能查看' }
+
+async function callFn(body) {
+  const { data: s } = await sb.auth.getSession()
+  const r = await fetch(`${SUPABASE_URL}/functions/v1/admin-users`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${s.session?.access_token}` },
+    body: JSON.stringify(body),
+  })
+  const j = await r.json().catch(() => ({ error: `伺服器錯誤（${r.status}）` }))
+  if (!r.ok || j.error) throw new Error(j.error || `伺服器錯誤（${r.status}）`)
+  return j
+}
+
+function CopyBox({ label, text }) {
+  const [done, setDone] = useState(false)
+  return (
+    <div className="cz-field">
+      <label>{label}</label>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <input readOnly value={text} onFocus={(e) => e.target.select()} />
+        <button type="button" className="cz-btn" onClick={() => navigator.clipboard.writeText(text).then(() => setDone(true))}>{done ? '已複製' : '複製'}</button>
+      </div>
+    </div>
+  )
+}
+
+export default function Admin() {
+  const [tab, setTab] = useState('users')
+  const tabs = [['users', '帳號'], ['links', '工地回報連結'], ['settings', '設定']]
+  return (
+    <>
+      <h1>管理</h1>
+      <div className="seg" role="tablist">
+        {tabs.map(([k, t]) => <button key={k} role="tab" type="button" className="cz-btn" aria-pressed={tab === k} aria-selected={tab === k} onClick={() => setTab(k)}>{t}</button>)}
+      </div>
+      {tab === 'users' && <Users />}
+      {tab === 'links' && <Links />}
+      {tab === 'settings' && <Settings />}
+    </>
+  )
+}
+
+async function loadUsers() {
+  const { data, error } = await sb.from('profiles').select('*').order('created_at')
+  if (error) throw error
+  return data
+}
+function Users() {
+  const [st, reload] = useLoad(loadUsers, [])
+  const [adding, setAdding] = useState(false)
+  const [link, setLink] = useState(null)
+  const [err, setErr] = useState('')
+  if (st.loading && !st.data) return <Loading what="帳號" />
+  if (st.error) return <LoadError error={st.error} onRetry={reload} />
+  const upd = async (id, patch) => {
+    setErr('')
+    const { error } = await sb.from('profiles').update(patch).eq('id', id)
+    if (error) setErr(errText(error)); else reload()
+  }
+  const reset = async (u) => {
+    setErr('')
+    try { const j = await callFn({ action: 'reset', username: u.username }); setLink({ name: u.name, url: `${base()}#/set-password?u=${j.username}&c=${j.code}` }) } catch (e) { setErr(e.message) }
+  }
+  return (
+    <>
+      <p className="muted">新增帳號後，把「設定密碼連結」私訊給同仁，同仁第一次打開時自己設定密碼。連結 14 天內有效、只能用一次。忘記密碼時按「重設密碼」產生新連結。</p>
+      <p><button type="button" className="cz-btn cz-btn--primary" onClick={() => setAdding(true)}>＋從通訊錄新增帳號</button></p>
+      {err && <p className="err" role="alert">{err}</p>}
+      <div className="cz-tablewrap">
+        <table className="cz-table">
+          <thead><tr><th>姓名</th><th>帳號</th><th>權限</th><th>狀態</th><th></th></tr></thead>
+          <tbody>
+            {st.data.map((u) => (
+              <tr key={u.id}>
+                <td>{u.name}</td><td>{u.username}</td>
+                <td><select aria-label={`${u.name} 的權限`} value={u.role} onChange={(e) => upd(u.id, { role: e.target.value })}>
+                  {Object.entries(ROLES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></td>
+                <td>{u.active ? '啟用' : <span className="cz-tag cz-tag--danger">停用</span>}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>
+                  <button type="button" className="cz-btn" onClick={() => reset(u)}>重設密碼</button>{' '}
+                  <button type="button" className="cz-btn" onClick={() => upd(u.id, { active: !u.active })}>{u.active ? '停用' : '啟用'}</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {adding && <AddUser existing={st.data} onClose={() => setAdding(false)} onDone={(l) => { setAdding(false); setLink(l); reload() }} />}
+      {link && (
+        <Dialog title={`${link.name} 的設定密碼連結`} onClose={() => setLink(null)}>
+          <p>請把這個連結私訊給{link.name}。連結 14 天內有效、只能用一次。</p>
+          <CopyBox label="設定密碼連結" text={link.url} />
+          <div className="cz-actions"><button type="button" className="cz-btn cz-btn--primary" onClick={() => setLink(null)}>完成</button></div>
+        </Dialog>
+      )}
+    </>
+  )
+}
+
+function AddUser({ existing, onClose, onDone }) {
+  const [q, setQ] = useState('')
+  const [res, setRes] = useState([])
+  const [pick, setPick] = useState(null)
+  const [role, setRole] = useState('staff')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const search = async (v) => {
+    setQ(v); setPick(null)
+    if (!v.trim()) { setRes([]); return }
+    const { data, error } = await sb.from('directory').select('*').or(`name.ilike.%${v.trim()}%,username.ilike.%${v.trim()}%`).limit(20)
+    if (error) setErr(errText(error)); else setRes(data)
+  }
+  const create = async () => {
+    setBusy(true); setErr('')
+    try {
+      const j = await callFn({ action: 'create', username: pick.username, name: pick.name, role })
+      onDone({ name: pick.name, url: `${base()}#/set-password?u=${j.username}&c=${j.code}` })
+    } catch (e) { setErr(e.message) } finally { setBusy(false) }
+  }
+  const has = new Set(existing.map((u) => u.username))
+  return (
+    <Dialog title="從通訊錄新增帳號" onClose={onClose}>
+      <div className="cz-field"><label htmlFor="dq">搜尋姓名或 email 帳號</label><input id="dq" value={q} onChange={(e) => search(e.target.value)} autoFocus /></div>
+      {res.length > 0 && !pick && (
+        <div className="case-list" style={{ gridTemplateColumns: '1fr' }}>
+          {res.map((d) => (
+            <a key={d.username} href="#" onClick={(e) => { e.preventDefault(); if (!has.has(d.username)) setPick(d) }}>
+              <span>{d.name}　<span className="muted">{d.dept || d.area}{d.title ? `・${d.title}` : ''}</span></span>
+              <span className="muted">{has.has(d.username) ? '已有帳號' : d.username}</span>
+            </a>
+          ))}
+        </div>
+      )}
+      {q && res.length === 0 && <p className="muted">通訊錄找不到，請確認姓名。</p>}
+      {pick && (
+        <>
+          <p>姓名：<b>{pick.name}</b>　帳號：<b>{pick.username}</b></p>
+          <div className="cz-field"><label htmlFor="rl">權限</label>
+            <select id="rl" value={role} onChange={(e) => setRole(e.target.value)}>
+              {Object.entries(ROLES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+            </select>
+          </div>
+        </>
+      )}
+      {err && <p className="err" role="alert">{err}</p>}
+      <div className="cz-actions">
+        <button type="button" className="cz-btn cz-btn--primary" disabled={!pick || busy} onClick={create}>{busy ? '建立中…' : '建立帳號'}</button>
+        <button type="button" className="cz-btn" onClick={onClose}>取消</button>
+      </div>
+    </Dialog>
+  )
+}
+
+async function loadLinks() {
+  const { data: cases, error } = await sb.from('cases').select('id,name,site_manager,site_email,closed').eq('closed', false).order('sort').order('id')
+  if (error) throw error
+  const { data: links, error: e2 } = await sb.from('site_links').select('*').is('revoked_at', null)
+  if (e2) throw e2
+  const { data: reps } = await sb.from('site_reports').select('item_id,created_at').order('created_at', { ascending: false }).limit(2000)
+  return { cases, links, reps: reps || [] }
+}
+function Links() {
+  const [st, reload] = useLoad(loadLinks, [])
+  const [err, setErr] = useState('')
+  if (st.loading && !st.data) return <Loading what="工地連結" />
+  if (st.error) return <LoadError error={st.error} onRetry={reload} />
+  const renew = async (c, old) => {
+    setErr('')
+    if (old) { const { error } = await sb.from('site_links').update({ revoked_at: new Date().toISOString() }).eq('token', old.token); if (error) return setErr(errText(error)) }
+    const { error } = await sb.from('site_links').insert({ case_id: c.id })
+    if (error) setErr(errText(error)); else reload()
+  }
+  return (
+    <>
+      <p className="muted">每個工地一個專屬連結。工地主任打開連結就能回報各項目的預估請款日，不必登入，也看不到金額。換新連結後，舊連結立即失效。</p>
+      {err && <p className="err" role="alert">{err}</p>}
+      <div className="cz-tablewrap">
+        <table className="cz-table">
+          <thead><tr><th>案件</th><th>工地主任</th><th>連結</th><th></th></tr></thead>
+          <tbody>
+            {st.data.cases.map((c) => {
+              const l = st.data.links.find((x) => x.case_id === c.id)
+              const url = l ? `${base()}#/site/${l.token}` : ''
+              const subject = encodeURIComponent(`【請款預估回報】${c.name}`)
+              const body = encodeURIComponent(`您好，請於每週五前打開以下連結，確認各請款項目的預估請款日：\n${url}\n謝謝！`)
+              return (
+                <tr key={c.id}>
+                  <td>{c.name}</td>
+                  <td>{c.site_manager || <span className="muted">未設定</span>}</td>
+                  <td>{l ? <span className="muted">建立於 {fmtDate(l.created_at.slice(0, 10))}</span> : <span className="muted">尚未建立</span>}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
+                    {l && <button type="button" className="cz-btn" onClick={() => navigator.clipboard.writeText(url)}>複製連結</button>}{' '}
+                    {l && c.site_email && <a className="cz-btn" href={`mailto:${c.site_email}?subject=${subject}&body=${body}`}>寄信</a>}{' '}
+                    <button type="button" className="cz-btn" onClick={() => renew(c, l)}>{l ? '換新連結' : '建立連結'}</button>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
+  )
+}
+
+async function loadSettings() {
+  const { data, error } = await sb.from('settings').select('*')
+  if (error) throw error
+  return Object.fromEntries(data.map((x) => [x.key, x.value]))
+}
+function Settings() {
+  const [st, reload] = useLoad(loadSettings, [])
+  const [err, setErr] = useState('')
+  if (st.loading && !st.data) return <Loading what="設定" />
+  if (st.error) return <LoadError error={st.error} onRetry={reload} />
+  const save = async (key, value) => {
+    setErr('')
+    const { error } = await sb.from('settings').upsert({ key, value })
+    if (error) setErr(errText(error)); else reload()
+  }
+  const basis = st.data.revenue_date_basis || '請款日'
+  return (
+    <>
+      <div className="cz-field" style={{ maxWidth: 360 }}>
+        <label htmlFor="rdb">營業額歸月依據</label>
+        <select id="rdb" value={basis} onChange={(e) => save('revenue_date_basis', e.target.value)}>
+          <option value="請款日">請款日</option><option value="發票日期">發票日期</option>
+        </select>
+        <p className="cz-hint">週表的月統計依這個日期把請款歸到月份。</p>
+      </div>
+      <p className="muted">平轉案的機電營業額依哪個金額，在各案件頁的「案件設定」切換。</p>
+      {err && <p className="err" role="alert">{err}</p>}
+    </>
+  )
+}

@@ -1,0 +1,80 @@
+.cz,.cz *{box-sizing:border-box}
+.cz{font-family:var(--font-sans);font-size:16px;line-height:28px;color:var(--ink);background:var(--surface)}
+.cz-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 var(--space-6);border:1px solid var(--control);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:700 14px/20px var(--font-sans);cursor:pointer;text-decoration:none;white-space:nowrap}
+.cz-btn:hover{background:var(--surface-muted)}
+.cz-btn--primary{background:var(--brand-blue);border-color:var(--brand-blue);color:var(--on-brand)}
+.cz-btn--primary:hover{background:var(--blue-hover);border-color:var(--blue-hover)}
+.cz-btn--danger{border-color:var(--danger);color:var(--danger)}
+.cz-btn--danger:hover{background:var(--danger-tint)}
+.cz-btn:disabled{background:var(--surface-muted);border-color:var(--line);color:var(--brand-grey);cursor:not-allowed}
+.cz a:focus-visible,.cz button:focus-visible,.cz input:focus-visible,.cz select:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+.cz-tag{display:inline-block;padding:1px var(--space-2);border-radius:var(--radius-control);font-size:13px;line-height:20px;font-weight:700;white-space:nowrap;background:var(--surface-muted);color:var(--ink)}
+.cz-tag--danger{background:var(--danger-tint);color:var(--danger)}
+.cz-tag--warning{background:var(--warning-tint);color:var(--warning)}
+.cz-tag--info{background:var(--brand-blue-tint);color:var(--brand-blue-dark)}
+.cz-tag--done{background:var(--surface);color:var(--brand-teal-dark);box-shadow:inset 0 0 0 1px var(--brand-teal-dark)}
+.cz-field{display:grid;gap:var(--space-2);align-content:start}
+.cz-field label{font-size:14px;line-height:20px;font-weight:700}
+.cz-field input,.cz-field select{width:100%;min-height:44px;padding:0 var(--space-3);border:1px solid var(--control);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:400 16px/28px var(--font-sans)}
+.cz-field input[readonly]{background:var(--surface-muted);border-color:var(--line)}
+.cz-field input[aria-invalid=true]{border:2px solid var(--danger)}
+.cz-field .cz-hint{margin:0;font-size:13px;line-height:20px;color:var(--brand-grey)}
+.cz-field .cz-error{margin:0;font-size:13px;line-height:20px;color:var(--danger);font-weight:700}
+.cz-tablewrap{overflow-x:auto;border-top:2px solid var(--ink)}
+.cz-table{width:100%;border-collapse:collapse;font-size:14px;line-height:22px}
+.cz-table th,.cz-table td{padding:11px var(--space-3);border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.cz-table th{background:var(--surface-muted);font-weight:700}
+.cz-table th:first-child,.cz-table td:first-child{position:sticky;left:0}
+.cz-table td:first-child{background:var(--surface)}
+.cz-table tbody tr:hover td:first-child{background:var(--brand-blue-tint)}
+.cz-table .num{text-align:right;font-variant-numeric:tabular-nums}
+.cz-table tbody tr:hover{background:var(--brand-blue-tint)}
+.cz-table tr.is-alert .num--key{color:var(--danger);font-weight:700}
+/* 左右邊緣對齊下方內容：內容最寬 1280px，扣掉頁邊 32px */
+.cz-header{display:flex;align-items:stretch;gap:var(--space-4);min-height:64px;padding:0 max(var(--space-8),calc((100% - 1216px)/2));border-bottom:1px solid var(--line);background:var(--surface)}
+.cz-header img{height:32px;width:auto;margin:auto 0;flex:none}
+[data-theme=dark] .cz-header img{box-sizing:content-box;padding:6px 8px;border-radius:var(--radius-control);background:#fff}
+.cz-header nav{display:flex;margin-left:auto;overflow-x:auto}
+.cz-header nav a{display:flex;align-items:center;padding:0 20px;color:var(--ink);font-size:16px;line-height:24px;text-decoration:none;white-space:nowrap}
+.cz-header nav a:hover{color:var(--link)}
+.cz-header nav a[aria-current]{color:var(--link);font-weight:700;box-shadow:inset 0 -4px var(--link)}
+.cz-focus{display:flex;flex-wrap:wrap;gap:var(--space-4) var(--space-12);align-items:flex-end}
+.cz-focus__main{margin-right:auto}
+.cz-focus p{margin:0;font-size:14px;line-height:20px;color:var(--brand-grey)}
+.cz-focus b{display:block;color:var(--ink);font-size:22px;line-height:32px;font-variant-numeric:tabular-nums}
+.cz-focus__main b{font-size:32px;line-height:40px}
+.cz-mosaic{display:grid;grid-template-columns:1fr 2fr 1fr;gap:var(--space-2)}
+.cz-mosaic>*{min-height:200px;padding:var(--space-6);border-radius:var(--radius-none)}
+.cz-tile{background:var(--brand-blue);color:var(--on-brand);text-decoration:none}
+.cz-tile h2{margin:0;padding-bottom:var(--space-3);border-bottom:3px solid var(--on-brand);font-size:22px;line-height:32px}
+.cz-tile h2 span{font-size:16px;font-weight:400;margin-left:var(--space-2)}
+.cz-tile.cz-tile--motto{display:grid;place-items:center;place-content:center;background:var(--brand-teal);color:var(--on-brand);font-size:24px;line-height:40px;font-weight:700;text-align:center}
+.cz-tile{display:flex;flex-direction:column;justify-content:space-between}
+.cz-tile__element{display:block;height:56px;width:auto;align-self:flex-start}
+.cz-photo{display:flex;align-items:flex-end;background:var(--surface-muted);color:var(--brand-grey);font-size:14px;line-height:20px}
+@media (max-width:640px){.cz-mosaic{grid-template-columns:1fr}.cz-mosaic>*{min-height:140px}.cz-header{padding:0 var(--space-4);flex-wrap:wrap}.cz-header img{margin:var(--space-4) 0}.cz-header nav{width:100%;margin:0}.cz-header nav a{min-height:44px}}
+/* 可搜尋的選單面板 */
+.cz-pick{position:relative}
+.cz-pick__btn{position:relative;width:100%;min-height:44px;padding:0 36px 0 var(--space-3);border:1px solid var(--control);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:400 16px/28px var(--font-sans);text-align:left;cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cz-pick__btn::after{content:"";position:absolute;right:16px;top:50%;width:8px;height:8px;margin-top:-7px;border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.cz-pick__panel{position:absolute;left:0;top:calc(100% + 4px);z-index:3;width:min(600px,calc(100vw - 32px));max-height:70vh;overflow:auto;padding:0 var(--space-3) var(--space-3);border:1px solid var(--control);border-radius:var(--radius-control);background:var(--surface)}
+.cz-pick__panel[hidden]{display:none}
+.cz-pick__find{position:sticky;top:0;z-index:1;padding:var(--space-3) 0 var(--space-2);background:var(--surface)}
+.cz-pick__find input{width:100%;min-height:44px;padding:0 var(--space-3);border:1px solid var(--control);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:400 16px/28px var(--font-sans)}
+.cz-pick__list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 var(--space-3)}
+.cz-pick__list button{min-height:44px;padding:var(--space-2);border:0;border-radius:var(--radius-control);background:none;color:var(--ink);font:400 16px/24px var(--font-sans);text-align:left;cursor:pointer}
+.cz-pick__list button:hover{background:var(--surface-muted)}
+.cz-pick__list button[aria-current]{background:var(--brand-blue-tint);color:var(--brand-blue-dark);font-weight:700}
+/* 顯示模式 */
+.cz-modes{display:inline-grid;min-width:168px;border:1px solid var(--control);border-radius:var(--radius-control);background:var(--surface)}
+.cz-modes button{display:flex;align-items:center;gap:var(--space-3);min-height:48px;padding:0 var(--space-4);border:0;background:none;color:var(--ink);font:400 16px/24px var(--font-sans);cursor:pointer}
+.cz-modes button+button{border-top:1px solid var(--line)}
+.cz-modes button[aria-pressed=true]{background:var(--brand-blue-tint);color:var(--brand-blue-dark);font-weight:700}
+/* 載入與失敗 */
+.cz-load{display:grid;gap:var(--space-4);justify-items:start}
+.cz-load h2{margin:0;font-size:22px;line-height:32px}
+.cz-load p{margin:0}
+.cz-load--wait{color:var(--brand-grey);font-size:14px;line-height:22px}
+/* 手機填寫：按鈕列放在內容最後，不固定在畫面底部 */
+.cz-actions{display:flex;gap:var(--space-3);margin-top:var(--space-4);padding-top:var(--space-4);border-top:1px solid var(--line)}
+@media (max-width:640px){.cz-pick__panel{width:100%;max-height:50vh}.cz-pick__list{grid-template-columns:repeat(2,minmax(0,1fr))}.cz-actions .cz-btn{flex:1 1 0}}
