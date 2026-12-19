@@ -53,7 +53,6 @@ export default function Overview({ params }) {
   const yb = mRows.reduce((s, r) => s + r.b, 0)
   const yr = mRows.reduce((s, r) => s + r.r, 0)
   const yt = mRows.reduce((s, r) => s + r.t, 0)
-  const maxM = Math.max(1, ...mRows.map((r) => Math.max(r.b, r.r)))
 
   // 未收帳款帳齡（不含平轉未採用組，避免重複）
   const open = items.filter((i) => !i.pz_shadow && !i.excluded && i.bill_date && i.status !== '已收齊')
@@ -74,8 +73,9 @@ export default function Overview({ params }) {
 
   const exportX = () => {
     downloadXlsx(XLSX, [
-      [`${Y} 每月請收款`, [['月份', '土建請款', '機電請款', '請款合計', '土建收款', '機電收款', '收款合計', '目標'],
-        ...mRows.map((r) => [r.ym, r.b土建, r.b機電, r.b, r.r土建, r.r機電, r.r, r.t || '']), ['合計', '', '', yb, '', '', yr, yt || '']]],
+      [`${Y} 每月請收款`, [['月份', '土建目標', '土建請款', '土建收款', '機電目標', '機電請款', '機電收款', '請款合計', '收款合計'],
+        ...mRows.map((r) => [r.ym, r.t土建 || '', r.b土建, r.r土建, r.t機電 || '', r.b機電, r.r機電, r.b, r.r]),
+        ['合計', mRows.reduce((s, r) => s + r.t土建, 0), mRows.reduce((s, r) => s + r.b土建, 0), mRows.reduce((s, r) => s + r.r土建, 0), mRows.reduce((s, r) => s + r.t機電, 0), mRows.reduce((s, r) => s + r.b機電, 0), mRows.reduce((s, r) => s + r.r機電, 0), yb, yr]]],
       ['未收帳款帳齡', [['天數', '筆數', '未收金額'], ...aging]],
       ['未收金額前十案件', [['案件', '筆數', '未收金額', '最久天數'], ...topCases.map((c) => [c.name, c.n, c.owe, c.old])]],
     ], `請收款總覽-${Y}.xlsx`)
@@ -93,32 +93,53 @@ export default function Overview({ params }) {
         <button type="button" className="cz-btn cz-btn--primary" onClick={exportX}>匯出 Excel</button>
       </div>
       <div className="cz-focus">
-        <div className="cz-focus__main"><p>{Y} 年請款（依{basis}）</p><b>{money(yb)}</b></div>
-        <div><p>{Y} 年收款</p><b>{money(yr)}</b></div>
+        <div className="cz-focus__main"><p>{Y} 年請款合計（依{basis}）</p><b>{money(yb)}</b></div>
+        <div><p>{Y} 年收款合計</p><b>{money(yr)}</b></div>
         <div><p>目前未收帳款</p><b>{money(owe)}</b></div>
       </div>
-      {yt > 0 ? <p className="muted">年度目標 {money(yt)}，請款達成 {pct(yb / yt)}。</p> : <p className="muted">年度目標尚未設定，所以不顯示達成率。</p>}
+      {yt > 0 ? <p className="muted">土建＋機電年度目標 {money(yt)}，合計達成 {pct(yb / yt)}。</p> : <p className="muted">{Y} 年目標尚未設定，所以不顯示達成率。</p>}
 
-      <h2>每月請款與收款</h2>
-      <p className="muted">只計入算營業額的區塊（自建、修繕與平轉未採用的那組不計）。</p>
-      <div className="cz-tablewrap stack">
-        <table className="cz-table">
-          <thead><tr><th>月份</th><th className="num">土建請款</th><th className="num">機電請款</th><th className="num">請款合計</th><th className="num">收款合計</th><th className="mob-hide">請款／收款</th></tr></thead>
-          <tbody>
-            {mRows.map((r) => (
-              <tr key={r.ym}>
-                <td className="lead">{Number(r.ym.slice(5))} 月</td>
-                <td className="num half" data-l="土建請款">{money(r.b土建)}</td>
-                <td className="num half" data-l="機電請款">{money(r.b機電)}</td>
-                <td className="num half" data-l="請款合計"><b>{money(r.b)}</b></td>
-                <td className="num half" data-l="收款合計">{money(r.r)}</td>
-                <td className="mob-hide bars"><Bar v={r.b} max={maxM} label={`請款 ${money(r.b)}`} /><Bar v={r.r} max={maxM} label={`收款 ${money(r.r)}`} /></td>
-              </tr>
-            ))}
-            <tr className="sum"><td className="lead">合計</td><td className="num half" data-l="土建請款">{money(mRows.reduce((s, r) => s + r.b土建, 0))}</td><td className="num half" data-l="機電請款">{money(mRows.reduce((s, r) => s + r.b機電, 0))}</td><td className="num half" data-l="請款合計">{money(yb)}</td><td className="num half" data-l="收款合計">{money(yr)}</td><td className="mob-hide" /></tr>
-          </tbody>
-        </table>
-      </div>
+      <p className="muted">只計入算營業額的區塊（自建、修繕與平轉未採用的那組不計）。土建、機電分開看，目標也分開。</p>
+      {UNITS.map((u) => {
+        const yb_ = mRows.reduce((s, r) => s + r[`b${u}`], 0)
+        const yr_ = mRows.reduce((s, r) => s + r[`r${u}`], 0)
+        const yt_ = mRows.reduce((s, r) => s + r[`t${u}`], 0)
+        const max_ = Math.max(1, ...mRows.map((r) => Math.max(r[`b${u}`], r[`r${u}`], r[`t${u}`])))
+        let cb = 0; let ct = 0
+        return (
+          <section key={u} className="ov-unit">
+            <div className="unit-hd"><h2><span aria-hidden="true">{u === '土建' ? '🏗️' : '⚡'} </span>{u}</h2></div>
+            <div className="cz-focus">
+              <div className="cz-focus__main"><p>{Y} 年{u}請款</p><b>{money(yb_)}</b></div>
+              <div><p>{u}年度目標</p><b>{yt_ ? money(yt_) : '未設定'}</b></div>
+              <div><p>目標達成</p><b>{yt_ ? pct(yb_ / yt_) : '-'}</b></div>
+            </div>
+            <p className="muted">{Y} 年{u}收款 {money(yr_)}</p>
+            <div className="cz-tablewrap stack">
+              <table className="cz-table">
+                <thead><tr><th>月份</th><th className="num">目標</th><th className="num">請款</th><th className="num">當月達成</th><th className="num">累計達成</th><th className="num">收款</th><th className="mob-hide">請款／收款</th></tr></thead>
+                <tbody>
+                  {mRows.map((r) => {
+                    cb += r[`b${u}`]; ct += r[`t${u}`]
+                    return (
+                      <tr key={r.ym}>
+                        <td className="lead">{Number(r.ym.slice(5))} 月</td>
+                        <td className="num half" data-l="目標">{r[`t${u}`] ? money(r[`t${u}`]) : '-'}</td>
+                        <td className="num half" data-l="請款"><b>{money(r[`b${u}`])}</b></td>
+                        <td className="num half" data-l="當月達成">{r[`t${u}`] ? pct(r[`b${u}`] / r[`t${u}`]) : '-'}</td>
+                        <td className="num half" data-l="累計達成">{ct ? pct(cb / ct) : '-'}</td>
+                        <td className="num half" data-l="收款">{money(r[`r${u}`])}</td>
+                        <td className="mob-hide bars"><Bar v={r[`b${u}`]} max={max_} label={`請款 ${money(r[`b${u}`])}`} /><Bar v={r[`r${u}`]} max={max_} label={`收款 ${money(r[`r${u}`])}`} /></td>
+                      </tr>
+                    )
+                  })}
+                  <tr className="sum"><td className="lead">合計</td><td className="num half" data-l="目標">{yt_ ? money(yt_) : '-'}</td><td className="num half" data-l="請款">{money(yb_)}</td><td className="num half" data-l="當月達成" /><td className="num half" data-l="累計達成">{yt_ ? pct(yb_ / yt_) : '-'}</td><td className="num half" data-l="收款">{money(yr_)}</td><td className="mob-hide" /></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )
+      })}
       <p className="muted legend"><span className="sw sw-b" />請款　<span className="sw sw-r" />收款</p>
 
       <h2>未收帳款帳齡</h2>

@@ -76,10 +76,12 @@ input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--link)}
 /* ---------- 表格 ---------- */
 .cz-table th.num{text-align:right}
 /* 案件明細：標題一律置中，項目靠左；數字靠右、日期與狀態置中 */
-.items-t th{text-align:center;vertical-align:bottom}
-.items-t th.lead{text-align:left}
-.items-t td.dt{text-align:center}
-.items-t th.ck,.items-t td.ck{width:44px;text-align:center}
+@media (min-width:900px){
+  .items-t th{text-align:center;vertical-align:bottom}
+  .items-t th.lead{text-align:left}
+  .items-t td.dt{text-align:center}
+  .items-t th.ck,.items-t td.ck{width:44px;text-align:center}
+}
 .items-t tr.picked td{background:var(--brand-blue-tint)}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .cz-table td.wrap-txt{white-space:normal;min-width:180px}
@@ -231,7 +233,11 @@ dialog.ask .cz-actions{margin:0}
 .pick-list button{display:block;width:100%;min-height:44px;padding:8px 12px;text-align:left;border:0;background:none;color:var(--ink);cursor:pointer}
 .pick-list button:hover,.pick-list button:focus{background:var(--brand-blue-tint)}
 @media (max-width:899px){
-  .items-t td.o0{order:0;grid-column:1/-1}
+  /* 手機：勾選框放在每列右上角，項目名稱留出空間；狀態、日期一律靠左 */
+  .items-t tr{position:relative}
+  .stack .cz-table.items-t td.ck{position:absolute;top:12px;right:0;left:auto;width:44px;height:44px;display:flex;align-items:center;justify-content:center}
+  .stack .cz-table.items-t td.lead{padding-right:52px}
+  .stack .cz-table.items-t td{text-align:left}
   .batch-bar{bottom:64px}
   .unit-sw{width:100%}.unit-sw .cz-btn{flex:1;min-width:0}
 }
