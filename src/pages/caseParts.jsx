@@ -236,7 +236,7 @@ export function UnitSummary({ title, blocks, items }) {
 // ---------- 土建＋機電合併 ----------
 // 同名項目（去掉空白、括號、「土建／機電」字樣後相同）合併成一列，金額相加。
 // 配對率太低（兩邊期別不一致）就不硬合併，改為分列並說明。
-const norm = (s) => String(s || '').replace(/[\s　()（）［］[\]\-－—_:：、，,.。·]/g, '').replace(/土建|機電|水電/g, '')
+export const norm = (s) => String(s || '').replace(/[\s　()（）［］[\]\-－—_:：、，,.。·]/g, '').replace(/土建|機電|水電/g, '')
 export function pairItems(a, b) {
   const used = new Set()
   const rows = []
@@ -335,4 +335,30 @@ export function MergedView({ blocks, items, row, renderBlock }) {
       {rest.map((b) => renderBlock(b))}
     </section>
   )
+}
+
+// 同一期在其他付款比例表的項目（例如土建、機電、空調三張表的「8F底版灌漿款」）
+// 已勾未請款的項目：每張其他表各找第一個同名、未請款、未排除的項目；
+// 已勾已請款的項目：找同一天請款、還沒收齊的項目（同一張發票一起收款）
+export function samePeriodCandidates(selItems, items) {
+  const picked = new Set(selItems.map((i) => i.id))
+  const out = new Map()
+  selItems.forEach((s) => {
+    if (s.excluded) return
+    if (!s.bill_date) {
+      const k = norm(s.name)
+      const byBlock = {}
+      items.forEach((i) => {
+        if (i.block_id === s.block_id || picked.has(i.id) || i.excluded || i.bill_date || i.pz_shadow || norm(i.name) !== k) return
+        if (!byBlock[i.block_id]) byBlock[i.block_id] = i
+      })
+      Object.values(byBlock).forEach((i) => out.set(i.id, i))
+    } else {
+      items.forEach((i) => {
+        if (picked.has(i.id) || i.excluded || i.bill_date !== s.bill_date || isPaidUp(i)) return
+        out.set(i.id, i)
+      })
+    }
+  })
+  return [...out.values()]
 }
