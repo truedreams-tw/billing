@@ -75,7 +75,7 @@ export default function BatchDialog({ mode, c, items, all, onClose, onSaved }) {
         </div>
       ) : (<>
         <div className="grid2">
-          <DateField label={bill ? '請款日' : '收款日'} value={d} onChange={setD} hint="可直接打 12/6" />
+          <DateField label={bill ? '請款日' : '收款日'} value={d} onChange={setD} hint="可打 12/20、12.20 或 1220" />
           {bill && <DateField label="發票日期" value={invDate} onChange={setInvDate} hint="空白＝同請款日" />}
           {bill && <TextField label="發票號碼" value={invNo} onChange={setInvNo} plain />}
           {bill && <DateField label="預計收款日" value={exp} onChange={setExp} />}

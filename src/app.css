@@ -340,3 +340,9 @@ details.wk>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;a
 
 /* 內文用系統中文字型，品牌字型只用在標題，第一次開啟較快 */
 h1,h2,.cz-header{font-family:var(--font-brand)}
+.cz-hint.cz-hint-warn{color:var(--warning-ink,#8a5300);font-weight:700}
+/* 案件頁時間軸：三段固定寬度，各列對齊 */
+.tl{display:grid;grid-template-columns:9.2em 9.2em 10em;gap:2px 8px;flex-wrap:nowrap;font-size:13px}
+.tl li{min-width:0}
+.tl .tl-k{font-size:13px}
+.tl li.late{font-weight:700}
