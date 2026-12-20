@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { sb, fetchAll, money, fmtDate, todayISO, addDays, replaceQuery } from '../lib.js'
 import { Loading, LoadError, useLoad, H1 } from '../ui.jsx'
-import { isUnbilled, isLateBill, isLateUnpaid, openAmount, billedDays, lateDays } from '../rules.js'
+import { isUnbilled, planDate, isLateBill, isLateUnpaid, openAmount, billedDays, lateDays } from '../rules.js'
 
 async function load() {
   const items = await fetchAll(() => sb.from('v_items')
-    .select('id,case_id,case_name,company,unit,block_title,name,forecast_date,bill_date,invoice_amount,calc_amount,received,status,pz_shadow,excluded,closed,block_kind')
+    .select('id,case_id,case_name,company,unit,block_title,name,forecast_date,site_forecast_date,bill_date,invoice_amount,calc_amount,received,status,pz_shadow,excluded,closed,block_kind')
     .eq('closed', false).order('case_id').order('block_seq').order('seq').order('id'))
   const since = addDays(todayISO(), -14)
   const { data: reports, error } = await sb.from('site_reports').select('id,item_id,status,old_date,new_date,reason,reporter_name,created_at')
@@ -35,8 +35,8 @@ export default function Todo({ profile, params }) {
   const soon = addDays(today, 14)
   const byId = Object.fromEntries(items.map((r) => [r.id, r]))
   const all = {
-    late: items.filter((r) => isLateBill(r, today)).sort((a, b) => a.forecast_date.localeCompare(b.forecast_date)),
-    soon: items.filter((r) => isUnbilled(r) && r.forecast_date && r.forecast_date >= today && r.forecast_date <= soon).sort((a, b) => a.forecast_date.localeCompare(b.forecast_date)),
+    late: items.filter((r) => isLateBill(r, today)).sort((a, b) => planDate(a).localeCompare(planDate(b))),
+    soon: items.filter((r) => isUnbilled(r) && planDate(r) && planDate(r) >= today && planDate(r) <= soon).sort((a, b) => planDate(a).localeCompare(planDate(b))),
     unpaid: items.filter((r) => isLateUnpaid(r, today)).sort((a, b) => a.bill_date.localeCompare(b.bill_date)),
     rep: reports.filter((x) => byId[x.item_id]).map((x) => ({ ...byId[x.item_id], rep: x, key: `r${x.id}` })),
   }
@@ -88,11 +88,11 @@ function Group({ g, rows, today, amt }) {
                   <td className="lead wrap-txt"><a href={`#/case/${encodeURIComponent(r.case_id)}${r.unit === '機電' ? '?u=機電' : ''}`}>{r.case_name}</a> <span className="cz-tag">{r.unit}</span>
                     <div className="muted">{r.block_title ? `${r.block_title}｜` : ''}{r.name}</div></td>
                   <td className="dt" data-l={g.k === 'unpaid' ? '請款日' : g.k === 'rep' ? '回報' : '預估請款日'}>
-                    {g.k === 'unpaid' ? fmtDate(r.bill_date) : g.k === 'rep' ? `${r.rep.status}（${r.rep.reporter_name}）` : fmtDate(r.forecast_date)}</td>
+                    {g.k === 'unpaid' ? fmtDate(r.bill_date) : g.k === 'rep' ? `${r.rep.status}（${r.rep.reporter_name}）` : fmtDate(planDate(r))}</td>
                   <td className="num" data-l={g.k === 'unpaid' ? '未收金額' : '金額'}>{money(amt(r))}</td>
                   <td data-l="狀況">
                     {g.k === 'late' && <span className="cz-tag cz-tag--danger">逾期 {lateDays(r, today)} 天</span>}
-                    {g.k === 'soon' && <span className="cz-tag cz-tag--info">{r.forecast_date === today ? '今天' : `${-lateDays(r, today)} 天後`}</span>}
+                    {g.k === 'soon' && <span className="cz-tag cz-tag--info">{planDate(r) === today ? '今天' : `${-lateDays(r, today)} 天後`}</span>}
                     {g.k === 'unpaid' && <span className="cz-tag cz-tag--warning">已請 {billedDays(r, today)} 天</span>}
                     {g.k === 'rep' && <span className="muted">{r.rep.old_date !== r.rep.new_date ? `${fmtDate(r.rep.old_date) || '未填'} → ${fmtDate(r.rep.new_date) || '未填'}` : ''}{r.rep.reason ? ` ${r.rep.reason}` : ''}</span>}
                   </td>

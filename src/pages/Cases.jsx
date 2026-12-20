@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { sb, fetchAll, money, pct, fmtDate, todayISO, addDays, replaceQuery } from '../lib.js'
 import { Loading, LoadError, useLoad, H1 } from '../ui.jsx'
-import { isUnbilled, isLateUnpaid, isLateBill, modeLabel } from '../rules.js'
+import { isUnbilled, planDate, isLateUnpaid, isLateBill, modeLabel } from '../rules.js'
 import { summarize } from './caseParts.jsx'
 
 async function load() {
@@ -12,7 +12,7 @@ async function load() {
   if (cs.error) throw cs.error
   if (bs.error) throw bs.error
   const items = await fetchAll(() => sb.from('v_items')
-    .select('id,case_id,block_id,forecast_date,bill_date,invoice_amount,prepay_deduct,retention_deduct,received,pz_shadow,excluded,closed')
+    .select('id,case_id,block_id,forecast_date,site_forecast_date,bill_date,invoice_amount,prepay_deduct,retention_deduct,received,pz_shadow,excluded,closed')
     .order('id'))
   return { cases: cs.data, blocks: bs.data, items }
 }
@@ -49,7 +49,7 @@ export default function Cases({ params }) {
     const bs = blocks.filter((b) => b.case_id === c.id)
     const its = items.filter((i) => i.case_id === c.id)
     const s = summarize(bs, its)
-    const next = its.filter((i) => isUnbilled(i) && i.forecast_date).map((i) => i.forecast_date).sort()[0] || null
+    const next = its.filter((i) => isUnbilled(i) && planDate(i)).map((i) => planDate(i)).sort()[0] || null
     return { ...c, ...s, next, lateBill: its.some((i) => isLateBill(i, today)), lateUnpaid: its.filter((i) => isLateUnpaid(i, today)).length }
   })
   const qq = q.trim().toLowerCase()

@@ -2,14 +2,14 @@ import { useState, useRef, useEffect } from 'react'
 import * as XLSX from 'xlsx'
 import { sb, fetchAll, money, pct, todayISO, addDays, downloadXlsx, replaceQuery } from '../lib.js'
 import { Loading, LoadError, useLoad, H1 } from '../ui.jsx'
-import { isUnbilled, revDate as revDateOf, usesFallbackDate, AGING, agingBucket, isOpenAR, openAmount, billedDays } from '../rules.js'
+import { isUnbilled, planDate, revDate as revDateOf, usesFallbackDate, AGING, agingBucket, isOpenAR, openAmount, billedDays } from '../rules.js'
 
 // 管理者總覽：年度請款／收款、每月趨勢、未收帳款帳齡、逾期未請
 async function load() {
   // 互不相關的資料同時讀取。設定或年度目標讀不到時整頁顯示「讀取失敗、重試」，不用預設值硬算
   const [items, receipts, { data: s, error: e1 }, { data: targets, error: e2 }] = await Promise.all([
     fetchAll(() => sb.from('v_items')
-      .select('id,case_id,case_name,company,unit,block_title,name,bill_date,invoice_date,invoice_amount,calc_amount,forecast_date,received,status,counts_revenue,closed,pz_shadow,excluded,excluded_note,excluded_at,excluded_by_name')
+      .select('id,case_id,case_name,company,unit,block_title,name,bill_date,invoice_date,invoice_amount,calc_amount,forecast_date,site_forecast_date,received,status,counts_revenue,closed,pz_shadow,excluded,excluded_note,excluded_at,excluded_by_name')
       .order('id')),
     fetchAll(() => sb.from('receipts').select('id,item_id,receipt_date,amount').order('id')),
     sb.from('settings').select('*'), sb.from('annual_targets').select('*'),
@@ -76,8 +76,8 @@ export default function Overview({ params }) {
   const topCases = Object.values(byCase).sort((a, b) => b.owe - a.owe).slice(0, 10)
   // 逾期未請
   const excl = items.filter((i) => i.excluded).sort((a, b) => (a.case_id + (a.bill_date || '')).localeCompare(b.case_id + (b.bill_date || '')))
-  const late = items.filter((i) => isUnbilled(i) && i.forecast_date && i.forecast_date < today)
-  const soon = items.filter((i) => isUnbilled(i) && i.forecast_date && i.forecast_date >= today && i.forecast_date <= addDays(today, 30))
+  const late = items.filter((i) => isUnbilled(i) && planDate(i) && planDate(i) < today)
+  const soon = items.filter((i) => isUnbilled(i) && planDate(i) && planDate(i) >= today && planDate(i) <= addDays(today, 30))
   const sumEst = (xs) => xs.reduce((s, i) => s + Number(i.invoice_amount ?? i.calc_amount ?? 0), 0)
 
   const exportX = () => {

@@ -10,7 +10,7 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
   const d0 = deductOf(item, all, c)
   const init = {
     prepay_deduct: d0.pre, retention_deduct: d0.ret,
-    forecast_date: item.forecast_date, bill_date: item.bill_date, invoice_date: item.invoice_date,
+    forecast_date: item.forecast_date, site_forecast_date: item.site_forecast_date, bill_date: item.bill_date, invoice_date: item.invoice_date,
     invoice_amount: item.invoice_amount, invoice_no: item.invoice_no, expected_receipt_date: item.expected_receipt_date,
     diff_reason: item.diff_reason, note: item.note,
   }
@@ -91,8 +91,13 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
           : <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={save}>{busy ? '儲存中…' : '儲存'}</button>}
       </>}>
       <div className="fc-top">
-        {isAdmin ? <DateField label="預估請款日" value={f.forecast_date} onChange={set('forecast_date')} hint="依內控進度表；工地回報也會更新" /> :
-          <div className="cz-field"><span className="lbl">預估請款日</span><p className="fc-v">{fmtDate(f.forecast_date) || '未填'}</p><p className="cz-hint">由管理者或工地回報更新</p></div>}
+        <div className="grid2">
+          {isAdmin ? <DateField label="內控預估請款日" value={f.forecast_date} onChange={set('forecast_date')} hint="依內控進度表，當作基準" /> :
+            <div className="cz-field"><span className="lbl">內控預估請款日</span><p className="fc-v">{fmtDate(f.forecast_date) || '未填'}</p><p className="cz-hint">依內控進度表，由管理者設定</p></div>}
+          <DateField label="工地預估請款日" value={f.site_forecast_date} onChange={set('site_forecast_date')}
+            hint={item.site_forecast_at ? `${item.site_forecast_by || ''} ${fmtDate(item.site_forecast_at.slice(0, 10))} 更新・待辦與週表以此為準` : '工地回報會自動更新；待辦與週表以此為準'} />
+        </div>
+        {f.site_forecast_date && f.forecast_date && f.site_forecast_date !== f.forecast_date ? <p className="cz-hint cz-hint-warn">工地預估比內控{f.site_forecast_date > f.forecast_date ? '晚' : '早'} {Math.abs(Math.round((new Date(f.site_forecast_date) - new Date(f.forecast_date)) / 86400000))} 天</p> : null}
       </div>
       <p className="muted">{other ? `${item.block_title}・其它款項，不依比例計算${calc ? `・登錄金額 ${money(calc)} 元` : ''}` : `${item.block_title}・比例 ${item.ratio != null ? pct(item.ratio) : '-'}・計算金額 ${money(calc)} 元${item.amount_locked ? '（固定金額）' : ''}`}</p>
       <h3 className="sec-h">請款</h3>
