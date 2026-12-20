@@ -26,6 +26,7 @@ export function errText(e) {
 }
 
 // 分頁取回全部資料（PostgREST 每次最多 1000 筆）
+// 呼叫端的排序最後一定要加上唯一的 id，否則同日、同序的資料跨頁時可能漏列或重複
 export async function fetchAll(build) {
   const out = []
   for (let from = 0; ; from += 1000) {
@@ -97,4 +98,40 @@ export function replaceQuery(path, obj) {
   const q = new URLSearchParams(Object.entries(obj).filter(([, v]) => v !== '' && v != null && v !== false))
   const qs = q.toString()
   history.replaceState(null, '', `#${path}${qs ? `?${qs}` : ''}`)
+}
+
+// ---------- 登打作業：資料庫一次存完，帶作業編號防重複 ----------
+export const newOpId = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+  const r = (Math.random() * 16) | 0
+  return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16)
+}))
+const NET_RX = /abort|Failed to fetch|NetworkError|timeout|Load failed/i
+// 送出一次作業。連線中斷時先查這個作業編號是否已存好，避免使用者重送造成重複入帳。
+// 回傳 { ok:true, data } 或 { ok:false, error, unknown }（unknown＝不確定有沒有存好）
+export async function runOp(fn, args, op) {
+  try {
+    const { data, error } = await sb.rpc(fn, { p_op: op, ...args })
+    if (!error) return { ok: true, data }
+    if (!NET_RX.test(error.message || '')) return { ok: false, error: pgText(error) }
+  } catch (e) {
+    if (!NET_RX.test(e.message || String(e))) return { ok: false, error: errText(e) }
+  }
+  return checkOp(op)
+}
+export async function checkOp(op) {
+  try {
+    const { data, error } = await sb.rpc('op_status', { p_op: op })
+    if (error) throw error
+    if (data?.saved) return { ok: true, data }
+    return { ok: false, error: '連線中斷，這次沒有存進去，請再按一次儲存。' }
+  } catch {
+    return { ok: false, unknown: true, error: '連線中斷，還不確定有沒有存好。請按「查詢儲存結果」，不要直接重新輸入。' }
+  }
+}
+// 資料庫錯誤訊息：去掉技術前綴，只留給人看的中文
+export function pgText(e) {
+  const m = errText(e)
+  if (/permission denied|row-level security/i.test(m)) return '沒有權限做這個動作，請洽管理者'
+  if (/Could not find the function/i.test(m)) return '系統還沒更新完成，請稍後再試或洽管理者'
+  return m.replace(/^.*?ERROR:\s*/, '')
 }

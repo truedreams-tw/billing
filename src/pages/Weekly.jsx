@@ -6,11 +6,13 @@ import { buildWeeklyXlsx } from '../weeklyXlsx.js'
 async function load() {
   const items = await fetchAll(() => sb.from('v_items')
     .select('id,case_id,case_name,company,category,unit,block_id,block_title,block_kind,block_counts_revenue,contract_amount,name,forecast_date,bill_date,invoice_date,invoice_amount,expected_receipt_date,calc_amount,received,status,counts_revenue,closed,pz_shadow,excluded')
-    .order('case_id').order('block_seq').order('seq'))
-  const receipts = await fetchAll(() => sb.from('receipts').select('id,item_id,receipt_date,amount').order('receipt_date'))
-  const { data: s } = await sb.from('settings').select('*')
+    .order('case_id').order('block_seq').order('seq').order('id'))
+  const receipts = await fetchAll(() => sb.from('receipts').select('id,item_id,receipt_date,amount').order('receipt_date').order('id'))
+  // 設定或年度目標讀不到時整頁顯示「讀取失敗、重試」，不用預設值硬算，避免數字錯了卻沒人發現
+  const [{ data: s, error: e1 }, { data: targets, error: e2 }] = await Promise.all([sb.from('settings').select('*'), sb.from('annual_targets').select('*')])
+  if (e1) throw new Error(`讀不到營業額認列設定（${e1.message}），暫停計算`)
+  if (e2) throw new Error(`讀不到年度目標（${e2.message}），暫停計算`)
   const basis = (s || []).find((x) => x.key === 'revenue_date_basis')?.value || '請款日'
-  const { data: targets } = await sb.from('annual_targets').select('*')
   return { items, receipts, basis, targets: targets || [] }
 }
 
@@ -56,9 +58,9 @@ export default function Weekly({ params }) {
   })
 
   const H1 = [{ t: '案件', lead: true }, { t: '土建／機電' }, { t: '項目', wrap: true }, { t: '請款日' }, { t: '發票金額', num: true }]
-  const R1 = billed.map((i) => [i.case_name, i.unit, `${i.block_title}｜${i.name}`, fmtDate(i.bill_date), Number(i.invoice_amount || 0)])
+  const R1 = billed.map((i) => [i.case_name, i.unit, `${i.block_title}｜${i.name}${i.excluded ? '（排除追蹤）' : ''}`, fmtDate(i.bill_date), Number(i.invoice_amount || 0)])
   const H2 = [{ t: '案件', lead: true }, { t: '土建／機電' }, { t: '項目', wrap: true }, { t: '收款日' }, { t: '收款金額', num: true }]
-  const R2 = recv.map((r) => [r.i.case_name, r.i.unit, `${r.i.block_title}｜${r.i.name}`, fmtDate(r.receipt_date), Number(r.amount)])
+  const R2 = recv.map((r) => [r.i.case_name, r.i.unit, `${r.i.block_title}｜${r.i.name}${r.i.excluded ? '（排除追蹤）' : ''}`, fmtDate(r.receipt_date), Number(r.amount)])
   const H3 = [{ t: '案件', lead: true }, { t: '土建／機電' }, { t: '項目', wrap: true }, { t: '預估請款日' }, { t: '預估金額', num: true }]
   const R3 = upcoming.map((i) => [i.case_name, i.unit, `${i.block_title}｜${i.name}`, fmtDate(i.forecast_date) + (i.forecast_date < todayISO() ? '（逾期）' : ''), Number(i.invoice_amount ?? i.calc_amount ?? 0)])
   const sum = (rows, k) => rows.reduce((s, r) => s + r[k], 0)

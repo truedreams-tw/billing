@@ -1,49 +1,112 @@
 import { useState } from 'react'
-import { sb, replaceQuery } from '../lib.js'
+import { sb, fetchAll, money, pct, fmtDate, todayISO, addDays, replaceQuery } from '../lib.js'
 import { Loading, LoadError, useLoad, H1 } from '../ui.jsx'
-
-// 依代號數字大到小（AA137 在 AA98 前）；沒有數字的（舊案、修繕）排最後
-const codeNum = (id) => { const m = /^[A-Z]+(\d+)/.exec(id); return m ? Number(m[1]) : -1 }
-const byCode = (a, b) => codeNum(b.id) - codeNum(a.id) || a.id.localeCompare(b.id)
+import { isUnbilled, isLateUnpaid, isLateBill, modeLabel } from '../rules.js'
+import { summarize } from './caseParts.jsx'
 
 async function load() {
-  const { data, error } = await sb.from('cases').select('id,name,company,mode,category,closed').order('sort').order('id')
-  if (error) throw error
-  return data
+  const [cs, bs] = await Promise.all([
+    sb.from('cases').select('id,name,company,mode,category,closed').order('sort').order('id'),
+    sb.from('blocks').select('id,case_id,unit,kind,contract_amount').order('id'),
+  ])
+  if (cs.error) throw cs.error
+  if (bs.error) throw bs.error
+  const items = await fetchAll(() => sb.from('v_items')
+    .select('id,case_id,block_id,forecast_date,bill_date,invoice_amount,prepay_deduct,retention_deduct,received,pz_shadow,excluded,closed')
+    .order('id'))
+  return { cases: cs.data, blocks: bs.data, items }
 }
+
+// 最近看過的案件（存在這台電腦）
+export function rememberCase(id) {
+  try {
+    const xs = JSON.parse(localStorage.getItem('recentCases') || '[]').filter((x) => x !== id)
+    localStorage.setItem('recentCases', JSON.stringify([id, ...xs].slice(0, 5)))
+  } catch { /* 無法存就算了 */ }
+}
+const recent = () => { try { return JSON.parse(localStorage.getItem('recentCases') || '[]') } catch { return [] } }
+
+const TABS = [['', '進行中'], ['soon', '兩週內要請'], ['late', '有逾期未收'], ['closed', '已結案']]
+const SORTS = { next: '下次預估請款日', open: '已請未收', billed: '已請比例' }
+
 export default function Cases({ params }) {
   const [st, reload] = useLoad(load, [])
   const [q, setQ0] = useState(params?.get('q') || '')
-  const [showClosed, setShowClosed0] = useState(params?.get('closed') === '1')
-  const setQ = (v) => { setQ0(v); replaceQuery('/cases', { q: v, closed: showClosed ? '1' : '' }) }
-  const setShowClosed = (v) => { setShowClosed0(v); replaceQuery('/cases', { q, closed: v ? '1' : '' }) }
+  const [tab, setTab0] = useState(params?.get('t') || '')
+  const [co, setCo0] = useState(params?.get('co') || '')
+  const [sort, setSort0] = useState(params?.get('s') || 'next')
+  const qs = (o) => replaceQuery('/cases', { q, t: tab, co, s: sort === 'next' ? '' : sort, ...o })
+  const setQ = (v) => { setQ0(v); qs({ q: v }) }
+  const setTab = (v) => { setTab0(v); qs({ t: v }) }
+  const setCo = (v) => { setCo0(v); qs({ co: v }) }
+  const setSort = (v) => { setSort0(v); qs({ s: v === 'next' ? '' : v }) }
   if (st.loading && !st.data) return <Loading what="案件" />
   if (st.error) return <LoadError error={st.error} onRetry={reload} />
-  const list = st.data.filter((c) => (showClosed || !c.closed) && (!q || c.name.includes(q) || c.id.toLowerCase().includes(q.toLowerCase())))
-  const groups = ['晨禎', '晨睿', '晨祥', '晨詮'].map((co) => [co, list.filter((c) => c.company === co).sort(byCode)]).filter((g) => g[1].length)
+  const today = todayISO()
+  const soon = addDays(today, 14)
+  const { cases, blocks, items } = st.data
+  const rows = cases.map((c) => {
+    const bs = blocks.filter((b) => b.case_id === c.id)
+    const its = items.filter((i) => i.case_id === c.id)
+    const s = summarize(bs, its)
+    const next = its.filter((i) => isUnbilled(i) && i.forecast_date).map((i) => i.forecast_date).sort()[0] || null
+    return { ...c, ...s, next, lateBill: its.some((i) => isLateBill(i, today)), lateUnpaid: its.filter((i) => isLateUnpaid(i, today)).length }
+  })
+  const qq = q.trim().toLowerCase()
+  const list = rows.filter((c) => (tab === 'closed' ? c.closed : !c.closed)
+    && (tab !== 'soon' || (c.next && c.next <= soon))
+    && (tab !== 'late' || c.lateUnpaid > 0)
+    && (!co || c.company === co)
+    && (!qq || c.name.toLowerCase().includes(qq) || c.id.toLowerCase().includes(qq)))
+  const cmp = {
+    next: (a, b) => (a.next || '9999').localeCompare(b.next || '9999') || b.open - a.open,
+    open: (a, b) => b.open - a.open,
+    billed: (a, b) => (a.contract ? a.billed / a.contract : 2) - (b.contract ? b.billed / b.contract : 2),
+  }[sort] || (() => 0)
+  list.sort(cmp)
+  const rc = recent().map((id) => rows.find((c) => c.id === id)).filter(Boolean)
+  const companies = [...new Set(cases.map((c) => c.company))]
   return (
     <>
       <H1 doc="案件">案件</H1>
-      <div className="toolbar">
-        <div className="cz-field"><label htmlFor="q">搜尋案名或案號</label><input id="q" type="search" value={q} spellCheck={false} autoCapitalize="none" onChange={(e) => setQ(e.target.value)} /></div>
-        <label className="check">
-          <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} /> 顯示已結案
+      {rc.length > 0 && <p className="recent">最近看過：{rc.map((c) => <a key={c.id} href={`#/case/${encodeURIComponent(c.id)}`}>{c.name}</a>)}</p>}
+      <div className="tabs" role="group" aria-label="篩選">
+        {TABS.map(([k, t]) => <button key={k} type="button" className="cz-btn cz-btn--sm" aria-pressed={tab === k} onClick={() => setTab(k)}>{t}</button>)}
+      </div>
+      <div className="filters">
+        <input type="search" className="search" placeholder="搜尋案名或案號" aria-label="搜尋案名或案號" value={q} spellCheck={false} onChange={(e) => setQ(e.target.value)} />
+        <select aria-label="公司" value={co} onChange={(e) => setCo(e.target.value)}>
+          <option value="">全部公司</option>{companies.map((x) => <option key={x}>{x}</option>)}
+        </select>
+        <label className="sort">排序
+          <select value={sort} onChange={(e) => setSort(e.target.value)}>{Object.entries(SORTS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
         </label>
       </div>
-      {groups.length === 0 && <p className="muted">找不到符合的案件。</p>}
-      {groups.map(([co, cs]) => (
-        <section key={co}>
-          <h2>{co}（{cs.length}）</h2>
-          <div className="case-list">
-            {cs.map((c) => (
-              <a key={c.id} href={`#/case/${encodeURIComponent(c.id)}`}>
-                <span>{c.name}{c.closed && <span className="muted">（已結案）</span>}</span>
-                <span className="muted">{c.category !== '一般' ? `${c.category}・` : ''}{c.mode}</span>
-              </a>
-            ))}
-          </div>
-        </section>
-      ))}
+      {list.length === 0 ? <p className="muted none">找不到符合的案件。</p> : (
+        <div className="cz-tablewrap stack">
+          <table className="cz-table cases-t">
+            <thead><tr><th className="lead">案件</th><th className="num">合約（含追加減）</th><th>請款／收款進度</th><th className="num">已請未收</th><th>下次預估請款</th><th>狀況</th></tr></thead>
+            <tbody>{list.map((c) => {
+              const href = `#/case/${encodeURIComponent(c.id)}`
+              const w = (v) => `${c.contract ? Math.max(0, Math.min(100, (v / c.contract) * 100)) : 0}%`
+              return (
+                <tr key={c.id} className="click" onClick={() => { location.hash = href }}>
+                  <td className="lead wrap-txt"><a href={href} onClick={(e) => e.stopPropagation()}>{c.name}</a>
+                    <div className="muted">{c.id}・{c.company}・{modeLabel(c.mode)}{c.category !== '一般' ? `・${c.category}` : ''}</div></td>
+                  <td className="num" data-l="合約">{money(c.contract)}</td>
+                  <td data-l="進度">{c.contract ? <>
+                    <div className="stack-bar sm" aria-hidden="true"><span className="sb-recv" style={{ width: w(Math.min(c.recv, c.contract)) }} /><span className="sb-open" style={{ width: w(Math.min(c.open, Math.max(0, c.contract - c.recv))) }} /></div>
+                    <small className="muted">已請 {pct(c.billed / c.contract)}・已收 {pct(c.recv / c.contract)}</small></> : <span className="muted">—</span>}</td>
+                  <td className="num" data-l="已請未收">{c.open ? money(c.open) : ''}</td>
+                  <td className="dt" data-l="下次預估請款">{fmtDate(c.next)}{c.lateBill && <> <span className="cz-tag cz-tag--danger">有逾期</span></>}</td>
+                  <td data-l="狀況">{c.lateUnpaid > 0 ? <span className="cz-tag cz-tag--warning">{c.lateUnpaid} 筆逾期未收</span> : c.closed ? <span className="cz-tag cz-tag--muted">已結案</span> : ''}</td>
+                </tr>
+              )
+            })}</tbody>
+          </table>
+        </div>
+      )}
+      <p className="muted">共 {list.length} 案。進度只算主約＋追加減＋平轉；深綠＝已收，藍＝已請未收。</p>
     </>
   )
 }
