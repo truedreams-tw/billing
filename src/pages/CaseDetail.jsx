@@ -3,7 +3,7 @@ import { sb, fetchAll, money, pct, fmtDate, todayISO, errText, replaceQuery, new
 import { Loading, LoadError, useLoad, ItemStatus, DateField, MoneyField, TextField, Dialog, useAsk, H1 } from '../ui.jsx'
 import { settled, isPaidUp, isLateBill, openAmount, MODES, modeLabel, unitsOf, canMergeMode } from '../rules.js'
 import { rememberCase } from './Cases.jsx'
-import { AddItemDialog, SplitDialog, ExcludeDialog, MergedView, UnitSummary, OpError } from './caseParts.jsx'
+import { AddItemDialog, SplitDialog, ExcludeDialog, MergedView, UnitSummary, OpError, samePeriodCandidates } from './caseParts.jsx'
 
 async function load(id) {
   const { data: c, error } = await sb.from('cases').select('*').eq('id', id).maybeSingle()
@@ -67,7 +67,8 @@ export default function CaseDetail({ id, profile, focus, params }) {
   const unit = units.includes(unit0) || (unit0 === '合併' && canMerge) ? unit0 : units[0]
   const path = `/case/${encodeURIComponent(id)}`
   const q = (o) => ({ u: unit === units[0] ? '' : unit, hide: hide ? '' : 0, ...o })
-  const setUnit = (u) => { setUnit0(u); setSel(new Set()); replaceQuery(path, q({ u: u === units[0] ? '' : u })) }
+  // 切換頁籤時保留勾選，才能把土建、機電（空調）同一期一起批次登打
+  const setUnit = (u) => { setUnit0(u); replaceQuery(path, q({ u: u === units[0] ? '' : u })) }
   const setHide = (v) => { setHide0(v); replaceQuery(path, q({ hide: v ? '' : 0 })) }
   const close = () => { setEdit(null); if (focus) replaceQuery(path, q({})) }
   // 存好後：留在原本的頁籤與捲動位置，重新讀資料並標出剛改的項目
@@ -79,6 +80,9 @@ export default function CaseDetail({ id, profile, focus, params }) {
     return nx
   })
   const selItems = items.filter((i) => sel.has(i.id))
+  const more = samePeriodCandidates(selItems, items)
+  const shownUnits = unit === '合併' ? units : [unit]
+  const elsewhere = selItems.filter((i) => !shownUnits.includes(i.unit)).length
   const notBillable = selItems.filter((i) => i.bill_date || i.excluded)
   const notReceivable = selItems.filter((i) => !i.bill_date || isPaidUp(i) || i.excluded)
   const canBill = selItems.length > 0 && notBillable.length === 0
@@ -130,6 +134,7 @@ export default function CaseDetail({ id, profile, focus, params }) {
         <div className="batch-bar" role="region" aria-label="批次處理">
           <div className="sel-sum">
             <b>已勾選 {sel.size} 項・合計 {money(selTotal)}</b>
+            {elsewhere > 0 && <span className="muted">其中 {elsewhere} 項在其他頁籤</span>}
             {!canBill && !canRecv && <span className="err">
               {notBillable.length && notBillable.length < selItems.length ? `其中 ${notBillable.length} 項已請款或已排除追蹤，不能批次請款；` : ''}
               {notReceivable.length && notReceivable.length < selItems.length ? `${notReceivable.length} 項尚未請款或已收齊，不能批次收款` : ''}
@@ -141,6 +146,9 @@ export default function CaseDetail({ id, profile, focus, params }) {
           {isAdmin && (selItems.every((i) => i.excluded)
             ? <button type="button" className="cz-btn" onClick={restore}>恢復追蹤</button>
             : <button type="button" className="cz-btn" onClick={() => setExcluding(selItems.filter((i) => !i.excluded))}>排除追蹤</button>)}
+          {more.length > 0 && <button type="button" className="cz-btn" title={more.map((i) => `${i.block_title}｜${i.name}`).join('\n')}
+            onClick={() => setSel((x) => new Set([...x, ...more.map((i) => i.id)]))}>
+            {selItems.some((i) => !i.bill_date) ? `加選其他表的同一期（${more.length} 項）` : `加選同一天請款的項目（${more.length} 項）`}</button>}
           <button type="button" className="cz-btn" onClick={() => setSel(new Set())}>清除選取</button>
           {bErr && <span className="err" role="alert">{bErr}</span>}
         </div>
