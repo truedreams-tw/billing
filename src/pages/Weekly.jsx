@@ -58,9 +58,9 @@ export default function Weekly({ params }) {
   })
 
   const H1 = [{ t: '案件', lead: true }, { t: '土建／機電' }, { t: '項目', wrap: true }, { t: '請款日' }, { t: '發票金額', num: true }]
-  const R1 = billed.map((i) => [i.case_name, i.unit, `${i.block_title}｜${i.name}`, fmtDate(i.bill_date), Number(i.invoice_amount || 0)])
+  const R1 = billed.map((i) => [i.case_name, i.unit, `${i.block_title}｜${i.name}${i.excluded ? '（排除追蹤）' : ''}`, fmtDate(i.bill_date), Number(i.invoice_amount || 0)])
   const H2 = [{ t: '案件', lead: true }, { t: '土建／機電' }, { t: '項目', wrap: true }, { t: '收款日' }, { t: '收款金額', num: true }]
-  const R2 = recv.map((r) => [r.i.case_name, r.i.unit, `${r.i.block_title}｜${r.i.name}`, fmtDate(r.receipt_date), Number(r.amount)])
+  const R2 = recv.map((r) => [r.i.case_name, r.i.unit, `${r.i.block_title}｜${r.i.name}${r.i.excluded ? '（排除追蹤）' : ''}`, fmtDate(r.receipt_date), Number(r.amount)])
   const H3 = [{ t: '案件', lead: true }, { t: '土建／機電' }, { t: '項目', wrap: true }, { t: '預估請款日' }, { t: '預估金額', num: true }]
   const R3 = upcoming.map((i) => [i.case_name, i.unit, `${i.block_title}｜${i.name}`, fmtDate(i.forecast_date) + (i.forecast_date < todayISO() ? '（逾期）' : ''), Number(i.invoice_amount ?? i.calc_amount ?? 0)])
   const sum = (rows, k) => rows.reduce((s, r) => s + r[k], 0)

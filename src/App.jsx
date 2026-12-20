@@ -51,7 +51,7 @@ function Authed({ path, params }) {
   const nav = [['/', '我的待辦'], ['/cases', '案件'], ['/weekly', '週表'], ...(isAdmin ? [['/overview', '總覽'], ['/admin', '管理']] : [])]
   const cur = path.startsWith('/case/') ? '/cases' : path
   let page
-  if (path === '/' || path === '') page = <Todo profile={profile} />
+  if (path === '/' || path === '') page = <Todo profile={profile} params={params} />
   else if (path === '/cases') page = <Cases params={params} />
   else if (path.startsWith('/case/')) page = <CaseDetail id={decodeURIComponent(path.slice(6))} profile={profile} focus={params.get('item')} params={params} />
   else if (path === '/weekly') page = <Weekly params={params} />

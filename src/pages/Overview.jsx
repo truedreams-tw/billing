@@ -6,7 +6,7 @@ import { Loading, LoadError, useLoad, H1 } from '../ui.jsx'
 // 管理者總覽：年度請款／收款、每月趨勢、未收帳款帳齡、逾期未請
 async function load() {
   const items = await fetchAll(() => sb.from('v_items')
-    .select('id,case_id,case_name,company,unit,block_title,name,bill_date,invoice_date,invoice_amount,calc_amount,forecast_date,received,status,counts_revenue,closed,pz_shadow,excluded,excluded_note')
+    .select('id,case_id,case_name,company,unit,block_title,name,bill_date,invoice_date,invoice_amount,calc_amount,forecast_date,received,status,counts_revenue,closed,pz_shadow,excluded,excluded_note,excluded_at,excluded_by_name')
     .order('id'))
   const receipts = await fetchAll(() => sb.from('receipts').select('id,item_id,receipt_date,amount').order('id'))
   // 設定或年度目標讀不到時整頁顯示「讀取失敗、重試」，不用預設值硬算，避免數字錯了卻沒人發現
@@ -188,9 +188,9 @@ export default function Overview({ params }) {
       </div>
       <p className="muted">明細請看「我的待辦」與「週表」。</p>
 
-      <h2 id="excluded">不列入計算的項目（{excl.length} 筆）</h2>
+      <h2 id="excluded">排除追蹤的項目（{excl.length} 筆）</h2>
       <p className="muted">這些項目不出現在待辦、未收帳款、帳齡與週表的請款中；已請款的營業額照算。要恢復，到該案件勾選項目後按「恢復列入」。</p>
-      {excl.length === 0 ? <p className="muted none">沒有不列入的項目。</p> : (
+      {excl.length === 0 ? <p className="muted none">沒有排除追蹤的項目。</p> : (
         <details className="excl">
           <summary className="cz-btn">展開清單（未收合計 {money(excl.reduce((a, i) => a + Math.max(0, Number(i.invoice_amount || 0) - Number(i.received || 0)), 0))}）</summary>
           <div className="cz-tablewrap stack">
@@ -204,7 +204,7 @@ export default function Overview({ params }) {
                     <td className="half" data-l="請款日">{i.bill_date ? i.bill_date.replaceAll('-', '/') : ''}</td>
                     <td className="num half" data-l="發票金額">{money(i.invoice_amount)}</td>
                     <td className="num half" data-l="未收">{money(Math.max(0, Number(i.invoice_amount || 0) - Number(i.received || 0)))}</td>
-                    <td className="wrap-txt" data-l="原因">{i.excluded_note || ''}</td>
+                    <td className="wrap-txt" data-l="原因">{i.excluded_note || ''}{i.excluded_at ? <div className="muted">{i.excluded_by_name || ''} {i.excluded_at.slice(0, 10).replaceAll('-', '/')}</div> : null}</td>
                   </tr>
                 ))}
               </tbody>
