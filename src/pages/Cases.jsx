@@ -106,7 +106,7 @@ export default function Cases({ params }) {
           </table>
         </div>
       )}
-      <p className="muted">共 {list.length} 案。進度只算主約＋追加減＋平轉；深綠＝已收，藍＝已請未收。</p>
+      <p className="muted">共 {list.length} 案。進度只算主約＋追加減＋平轉；青綠＝已收，橘色斜紋＝已請未收，灰＝未請款。</p>
     </>
   )
 }
