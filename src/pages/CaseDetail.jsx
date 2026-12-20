@@ -3,7 +3,7 @@ import { sb, fetchAll, money, pct, fmtDate, todayISO, errText, replaceQuery, new
 import { Loading, LoadError, useLoad, ItemStatus, DateField, MoneyField, TextField, Dialog, useAsk, H1 } from '../ui.jsx'
 import { settled, isPaidUp, isLateBill, openAmount } from '../rules.js'
 import { rememberCase } from './Cases.jsx'
-import { AddItemDialog, SplitDialog, ExcludeDialog, MergedView, UnitSummary, OpError } from './caseParts.jsx'
+import { AddItemDialog, SplitDialog, ExcludeDialog, MergedView, UnitSummary, OpError, mergePlan } from './caseParts.jsx'
 
 async function load(id) {
   const { data: c, error } = await sb.from('cases').select('*').eq('id', id).maybeSingle()
@@ -62,7 +62,9 @@ export default function CaseDetail({ id, profile, focus, params }) {
   const { c, blocks, items, receipts } = st.data
   const today = todayISO()
   const units = c.mode === '合併' ? ['土建', '機電'] : [c.mode]
-  const unit = units.includes(unit0) || (unit0 === '合併' && units.length > 1) ? unit0 : units[0]
+  // 土建、機電期別對得上的案件才提供合併檢視；付款期別本來就分開的案件不合併
+  const canMerge = units.length > 1 && mergePlan(blocks, items).ok
+  const unit = units.includes(unit0) || (unit0 === '合併' && canMerge) ? unit0 : units[0]
   const path = `/case/${encodeURIComponent(id)}`
   const q = (o) => ({ u: unit === units[0] ? '' : unit, hide: hide ? '' : 0, ...o })
   const setUnit = (u) => { setUnit0(u); setSel(new Set()); replaceQuery(path, q({ u: u === units[0] ? '' : u })) }
@@ -103,7 +105,7 @@ export default function CaseDetail({ id, profile, focus, params }) {
       <div className="case-bar">
         {units.length > 1 && (
           <div className="unit-sw" role="group" aria-label="切換土建／機電">
-            {[...units, '合併'].map((u) => (
+            {[...units, ...(canMerge ? ['合併'] : [])].map((u) => (
               <button key={u} type="button" className="cz-btn" aria-pressed={u === unit} onClick={() => setUnit(u)}>{u === '合併' ? '土建＋機電合併' : u}</button>
             ))}
           </div>

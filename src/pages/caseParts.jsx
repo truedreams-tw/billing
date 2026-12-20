@@ -330,12 +330,7 @@ export function MergedView({ blocks, items, row, renderBlock }) {
             </div>
           )}
         </div>
-      ) : (
-        <>
-          {plan.civB && plan.mepB && <p className="warn-line">主約無法逐項合併：{plan.reason}，兩邊期別不同，先分開列出；上方合計已把兩邊加總。</p>}
-          {[plan.civB, plan.mepB].filter(Boolean).map((b) => renderBlock(b))}
-        </>
-      )}
+      ) : [plan.civB, plan.mepB].filter(Boolean).map((b) => renderBlock(b))}
       {rest.length > 0 && <h3 className="sub-h">其他區塊（土建、機電分列，金額已計入上方合計）</h3>}
       {rest.map((b) => renderBlock(b))}
     </section>
