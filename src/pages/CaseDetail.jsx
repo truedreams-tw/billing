@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { sb, fetchAll, money, pct, fmtDate, todayISO, replaceQuery, pgText } from '../lib.js'
+import { sb, fetchAll, money, pct, fmtDate, fmtMD, todayISO, replaceQuery, pgText } from '../lib.js'
 import { Loading, LoadError, useLoad, ItemStatus, useAsk, H1 } from '../ui.jsx'
 import { settled, isPaidUp, openAmount, planDate, siteSlip, modeLabel, unitsOf, canMergeMode } from '../rules.js'
 import { rememberCase } from './Cases.jsx'
@@ -174,7 +174,7 @@ function Block({ b, items: all, row, onAdd, unitTag }) {
       {bi.length === 0 ? <p className="muted none">{all.length ? '✓ 這個區塊的項目都已收齊。' : '還沒有項目。'}</p> : (
         <div className="cz-tablewrap stack">
           <table className="cz-table items-t">
-            <thead><tr>{row.canEdit && <th className="ck"><span className="sr-only">勾選</span></th>}<th className="lead">項目</th><th className="num w-ratio">比例</th><th className="num w-amt">金額</th><th className="w-tl">預估 → 請款 → 收款</th><th className="num w-amt">發票金額</th><th className="num w-amt">已收</th><th className="w-st">狀態</th></tr></thead>
+            <thead><tr>{row.canEdit && <th className="ck"><span className="sr-only">勾選</span></th>}<th className="lead">項目</th><th className="num">比例</th><th className="num">金額</th><th className="dcol">預估請款</th><th className="dcol">請款日</th><th className="dcol">收款日</th><th className="num">發票金額</th><th className="num">已收</th><th>狀態</th></tr></thead>
             <tbody>{bi.map((i) => <ItemRow key={i.id} i={i} row={row} />)}</tbody>
           </table>
         </div>
@@ -195,7 +195,7 @@ function ItemRow({ i, row }) {
         {i.excluded && <div className="muted">排除追蹤{i.excluded_note ? `：${i.excluded_note}` : ''}{i.excluded_at ? `（${i.excluded_by_name || ''} ${fmtDate(i.excluded_at.slice(0, 10))}）` : ''}</div>}</td>
       <td className={`num half o6${isOther(i) ? ' empty' : e(i.ratio)}`} data-l="比例">{!isOther(i) && i.ratio != null ? pct(i.ratio) : ''}</td>
       <td className={`num half o3${e(i.calc_amount)}`} data-l="金額">{money(i.calc_amount)}</td>
-      <td className="tl-cell o4" data-l="時間點"><Timeline i={i} rs={rs} today={today} /></td>
+      <DateCells i={i} rs={rs} today={today} />
       <td className={`num half o3${i.bill_date ? '' : ' empty'}`} data-l="發票金額">{i.bill_date ? money(i.invoice_amount) : ''}</td>
       <td className={`num half o5${i.received ? '' : ' empty'}`} data-l="已收">{i.received ? money(i.received) : ''}</td>
       <td className="dt o2"><ItemStatus i={i} today={today} /></td>
@@ -204,19 +204,21 @@ function ItemRow({ i, row }) {
 }
 export { ItemRow }
 
-// 預估、請款、收款三個時間點合成一欄：做完的點實心，逾期的預估標紅
-const md = (d, y) => (d ? (d.slice(0, 4) === y ? fmtDate(d).slice(5) : fmtDate(d)) : '')
-function Timeline({ i, rs, today }) {
+// 預估、請款、收款各一欄（表格自己對齊，不會重疊）。今年的日期只顯示月/日
+const md = (d, y) => (d ? (d.slice(0, 4) === y ? fmtMD(d) : fmtDate(d)) : '')
+function DateCells({ i, rs, today }) {
   const y = today.slice(0, 4)
   const pd = planDate(i)
   const late = !i.bill_date && pd && pd < today
   const slip = siteSlip(i)
   const last = rs.length ? rs[rs.length - 1].receipt_date : null
-  return (
-    <ol className="tl">
-      <li className={late ? 'late' : pd ? 'set' : ''} title={i.site_forecast_date ? `內控 ${fmtDate(i.forecast_date) || '未填'}・工地 ${fmtDate(i.site_forecast_date)}` : '內控預估'}><i aria-hidden="true" /><span className="tl-k">{i.site_forecast_date ? '工地' : '內控'}</span>{md(pd, y) || '—'}{slip ? <small className={slip > 0 ? 'slip-late' : 'slip-early'}>{slip > 0 ? `晚${slip}天` : `早${-slip}天`}</small> : null}</li>
-      <li className={i.bill_date ? 'on' : ''}><i aria-hidden="true" /><span className="tl-k">請款</span>{md(i.bill_date, y) || '—'}</li>
-      <li className={rs.length ? 'on' : ''}><i aria-hidden="true" /><span className="tl-k">收款</span>{md(last, y) || '—'}{rs.length > 1 ? <small>（{rs.length} 次）</small> : null}</li>
-    </ol>
-  )
+  return <>
+    <td className={`dcol half o4${pd ? '' : ' empty'}${late ? ' late' : ''}`} data-l="預估請款"
+      title={i.site_forecast_date ? `內控 ${fmtDate(i.forecast_date) || '未填'}・工地 ${fmtDate(i.site_forecast_date)}` : '內控預估'}>
+      {md(pd, y) || '—'}
+      {i.site_forecast_date && <small className="dsub">工地{slip ? <b className={slip > 0 ? 'slip-late' : 'slip-early'}>・{slip > 0 ? `晚 ${slip} 天` : `早 ${-slip} 天`}</b> : ''}</small>}
+    </td>
+    <td className={`dcol half o4${i.bill_date ? '' : ' empty'}`} data-l="請款日">{md(i.bill_date, y) || '—'}</td>
+    <td className={`dcol half o4${last ? '' : ' empty'}`} data-l="收款日">{md(last, y) || '—'}{rs.length > 1 && <small className="dsub">共 {rs.length} 次</small>}</td>
+  </>
 }

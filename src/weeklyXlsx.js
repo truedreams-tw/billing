@@ -94,7 +94,7 @@ export async function weeklyBuffer({ items: items0, receipts: rec0, targets, bas
     const ws = wb.addWorksheet(unit, { views: [{ state: 'frozen', ySplit: 2 }] })
     ws.columns = WID.map((w) => ({ width: w }))
     ws.getCell('A1').value = `統計日期區間 ${md(mon)}~${md(sun)}`
-    ws.getCell('Q1').value = `製表：${today.replaceAll('-', '/')}`
+    ws.getCell('Q1').value = `製表：${roc(today)}`
     ws.getCell('A1').font = { bold: true, size: 12 }
     const hr = ws.getRow(2)
     COLS.forEach((t, k) => {
