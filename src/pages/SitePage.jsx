@@ -26,8 +26,11 @@ function Item({ it, token, needName, sent, onSent }) {
     setBusy(true)
     const { error } = await sb.rpc('site_report', { p_token: token, p_item: it.item_id, p_status: status, p_date: status === '照預估' ? null : date, p_reason: reason || null, p_name: name })
     setBusy(false)
-    if (error) setErr(errText(error))
-    else { onSent(status === '照預估' ? '照原預估' : `${CHOICES[status]}${date ? ` ${fmtDate(date)}` : ''}`); setEditing(false) }
+    if (error) setErr(`沒有送出：${errText(error)}。剛填的內容還在，請再按一次「送出」。`)
+    else {
+      const t = new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })
+      onSent(`${status === '照預估' ? '照原預估' : `${CHOICES[status]}${date ? ` ${fmtDate(date)}` : ''}`}（${t} 送出）`); setEditing(false)
+    }
   }
   const overdue = it.forecast_date && it.forecast_date < todayISO()
   const opts = it.forecast_date ? ['照預估', '改日期', '可請款'] : ['改日期', '可請款']

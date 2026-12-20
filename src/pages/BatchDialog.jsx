@@ -1,0 +1,102 @@
+import { useState } from 'react'
+import { money, fmtDate, todayISO, newOpId, runOp, checkOp } from '../lib.js'
+import { DateField, MoneyField, TextField, Dialog } from '../ui.jsx'
+import { openAmount } from '../rules.js'
+import { OpError } from './caseParts.jsx'
+import { isOther, deductOf } from './caseCalc.js'
+
+// 批次請款：同一天、同一張發票請多個項目；批次收款：同一天收多項。整批一次存，不會只存一半。
+export default function BatchDialog({ mode, c, items, all, onClose, onSaved }) {
+  const bill = mode === 'bill'
+  const [op] = useState(newOpId)
+  const [d, setD] = useState(todayISO())
+  const [invDate, setInvDate] = useState(null)
+  const [invNo, setInvNo] = useState('')
+  const [exp, setExp] = useState(null)
+  const ded = Object.fromEntries(items.map((i) => [i.id, deductOf(i, all, c)]))
+  const net = (i) => Math.round(Number(i.calc_amount || 0) - ded[i.id].pre - ded[i.id].ret)
+  const [amt, setAmt] = useState(() => Object.fromEntries(items.map((i) => [i.id, bill ? net(i) : openAmount(i)])))
+  const [why, setWhy] = useState({})
+  const [err, setErr] = useState('')
+  const [unknown, setUnknown] = useState(false)
+  const [bad, setBad] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [confirm, setConfirm] = useState(false)
+  const total = items.reduce((s, i) => s + Number(amt[i.id] || 0), 0)
+  const leftAfter = bill ? null : items.reduce((s, i) => s + openAmount(i), 0) - total
+  const check = () => {
+    setErr(''); setBad(null)
+    if (!d) return setErr(bill ? '請填請款日' : '請填收款日'), false
+    const miss = items.find((i) => amt[i.id] == null)
+    if (miss) return setErr(`「${miss.name}」沒有金額`), setBad(miss.id), false
+    if (bill) {
+      const need = items.find((i) => !isOther(i) && Math.abs(Number(amt[i.id]) - net(i)) > 100 && !(why[i.id] || '').trim())
+      if (need) return setErr(`「${need.name}」發票金額與應請金額差超過 100 元，請填差額原因`), setBad(need.id), false
+    } else {
+      const early = items.find((i) => d < i.bill_date)
+      if (early) return setErr(`收款日不可早於「${early.name}」的請款日 ${fmtDate(early.bill_date)}`), setBad(early.id), false
+      const over = items.find((i) => Number(amt[i.id]) > openAmount(i) + 1)
+      if (over) return setErr(`「${over.name}」收款 ${money(amt[over.id])} 超過未收 ${money(openAmount(over))}`), setBad(over.id), false
+      if (!total) return setErr('收款金額合計為 0'), false
+    }
+    return true
+  }
+  const save = async () => {
+    setBusy(true); setErr(''); setUnknown(false)
+    const r = bill
+      ? await runOp('bill_items', { p_bill_date: d, p_invoice_date: invDate, p_invoice_no: invNo || null, p_expected: exp,
+        p_rows: items.map((i) => ({ id: i.id, updated_at: i.updated_at, invoice_amount: amt[i.id], diff_reason: why[i.id] || null, prepay_deduct: ded[i.id].pre, retention_deduct: ded[i.id].ret })) }, op)
+      : await runOp('receive_items', { p_date: d, p_rows: items.map((i) => ({ id: i.id, amount: amt[i.id] })) }, op)
+    setBusy(false)
+    if (r.ok) onSaved(); else { setErr(r.error); setUnknown(!!r.unknown); setConfirm(false) }
+  }
+  const recheck = async () => { setBusy(true); const r = await checkOp(op); setBusy(false); if (r.ok) onSaved(); else { setErr(r.error); setUnknown(!!r.unknown) } }
+  return (
+    <Dialog title={`${bill ? '批次請款' : '批次收款'}（${items.length} 項）`} onClose={onClose} dirty
+      actions={(closeIt) => <>
+        <button type="button" className="cz-btn" onClick={confirm ? () => setConfirm(false) : closeIt}>{confirm ? '回去修改' : '取消'}</button>
+        {unknown ? <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={recheck}>{busy ? '查詢中…' : '查詢儲存結果'}</button>
+          : confirm ? <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={save}>{busy ? '儲存中…' : `確認儲存 ${items.length} 項`}</button>
+            : <button type="button" className="cz-btn cz-btn--primary" onClick={() => check() && setConfirm(true)}>下一步：核對</button>}
+      </>}>
+      {confirm ? (
+        <div className="confirm-box">
+          <p>請核對後再儲存：</p>
+          <dl className="kv">
+            <dt>案件</dt><dd>{c.name}</dd>
+            <dt>{bill ? '請款日' : '收款日'}</dt><dd>{fmtDate(d)}</dd>
+            {bill && <><dt>發票日期</dt><dd>{fmtDate(invDate || d)}</dd></>}
+            {bill && invNo && <><dt>發票號碼</dt><dd>{invNo}</dd></>}
+            <dt>項目數</dt><dd>{items.length} 項</dd>
+            <dt>{bill ? '發票金額合計' : '收款合計'}</dt><dd><b>{money(total)}</b></dd>
+            {!bill && <><dt>收款後這些項目還未收</dt><dd>{money(leftAfter)}</dd></>}
+          </dl>
+          <ul className="confirm-list">{items.map((i) => <li key={i.id}>{i.unit}｜{i.block_title}｜{i.name}：{money(amt[i.id])}</li>)}</ul>
+        </div>
+      ) : (<>
+        <div className="grid2">
+          <DateField label={bill ? '請款日' : '收款日'} value={d} onChange={setD} hint="可直接打 12/6" />
+          {bill && <DateField label="發票日期" value={invDate} onChange={setInvDate} hint="空白＝同請款日" />}
+          {bill && <TextField label="發票號碼" value={invNo} onChange={setInvNo} plain />}
+          {bill && <DateField label="預計收款日" value={exp} onChange={setExp} />}
+        </div>
+        <h3>{bill ? '各項發票金額' : '各項收款金額'}</h3>
+        {items.map((i) => {
+          const diff = bill ? Number(amt[i.id] || 0) - net(i) : 0
+          const dtxt = bill && (ded[i.id].pre || ded[i.id].ret) ? `（已扣${ded[i.id].pre ? `預付款 ${money(ded[i.id].pre)}` : ''}${ded[i.id].pre && ded[i.id].ret ? '、' : ''}${ded[i.id].ret ? `保留款 ${money(ded[i.id].ret)}` : ''}）` : ''
+          return (
+            <div key={i.id} className={`batch-row${bad === i.id ? ' is-bad' : ''}`}>
+              <MoneyField label={`${i.unit}｜${i.block_title}｜${i.name}`} value={amt[i.id]} onChange={(v) => setAmt((x) => ({ ...x, [i.id]: v }))}
+                error={bad === i.id ? err : ''}
+                hint={bill ? (isOther(i) ? '其它款項，依實際金額填寫' : diff ? `應請 ${money(net(i))}${dtxt}，差 ${money(diff)}` : `應請 ${money(net(i))}${dtxt}`) : `尚未收 ${money(openAmount(i))}`} />
+              {bill && !isOther(i) && Math.abs(diff) > 100 && <TextField label="差額原因（必填）" value={why[i.id]} onChange={(v) => setWhy((x) => ({ ...x, [i.id]: v }))} hint={ded[i.id].pre || ded[i.id].ret ? '已扣的預付款、保留款不算差額' : '例如：尾數調整、業主扣款'} />}
+            </div>
+          )
+        })}
+        <p className="muted" role="status">合計 {money(total)}</p>
+      </>)}
+      <OpError err={err} />
+    </Dialog>
+  )
+}
+

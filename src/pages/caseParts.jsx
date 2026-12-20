@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { sb, money, pct, fmtDate, newOpId, runOp, checkOp, pgText } from '../lib.js'
+import { sb, money, pct, newOpId, runOp, checkOp, pgText } from '../lib.js'
 import { Dialog, DateField, MoneyField, TextField } from '../ui.jsx'
 import { settled, isPaidUp } from '../rules.js'
 
