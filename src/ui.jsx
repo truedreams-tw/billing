@@ -101,8 +101,16 @@ export function TextField({ label, value, onChange, multiline, type = 'text', au
   )
 }
 
+// 登打面板：在輸入框按 Enter 跳到下一格，方便用鍵盤依序登打
+function nextOnEnter(e) {
+  if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.target.tagName !== 'INPUT') return
+  const els = [...e.currentTarget.querySelectorAll('input:not([tabindex="-1"]):not([disabled]), select, textarea')]
+  const k = els.indexOf(e.target)
+  if (k >= 0 && k < els.length - 1) { e.preventDefault(); els[k + 1].focus() }
+}
+
 // 對話框：手機全螢幕、按鈕列固定在底部；點背景不關閉；有修改時關閉前先確認
-export function Dialog({ title, onClose, children, actions, dirty, small }) {
+export function Dialog({ title, onClose, children, actions, dirty, small, side }) {
   const box = useRef(null)
   const closeRef = useRef(onClose)
   const dirtyRef = useRef(dirty)
@@ -131,7 +139,7 @@ export function Dialog({ title, onClose, children, actions, dirty, small }) {
     }
   }, [])
   return (
-    <div className={`dlg-back${small ? ' sm' : ''}`}>
+    <div className={`dlg-back${small ? ' sm' : ''}${side ? ' side' : ''}`}>
       <div className="dlg" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={box} tabIndex={-1}>
         <div className="dlg-hd">
           <h2 id={titleId}>{title}</h2>
@@ -139,7 +147,7 @@ export function Dialog({ title, onClose, children, actions, dirty, small }) {
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </div>
-        <div className="dlg-body">{children}</div>
+        <div className="dlg-body" onKeyDown={side ? nextOnEnter : undefined}>{children}</div>
         {actions && <div className="cz-actions">{typeof actions === 'function' ? actions(requestClose) : actions}</div>}
       </div>
       {askEl}

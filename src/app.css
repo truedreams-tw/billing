@@ -310,3 +310,33 @@ dialog.ask .cz-actions{margin:0}
 .cases-t td small{font-size:13px}
 .merged-t tfoot th.lead{background:none}
 @media (max-width:600px){.sum4{grid-template-columns:1fr 1fr}.sum4 dd{font-size:17px}}
+.num-btn{font:inherit;font-variant-numeric:tabular-nums;text-align:right}
+.drill{margin:var(--space-4) 0 var(--space-8);padding:var(--space-4);border:1px solid var(--line);border-left:4px solid var(--link);background:var(--surface)}
+.drill-hd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2)}
+.drill-hd h3{margin:0;font-size:16px}
+.basis-note b{font-weight:700}
+a.kpi{text-decoration:none}
+.kpis.three{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+details.wk{border-top:1px solid var(--line);padding:var(--space-2) 0}
+details.wk>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.tl{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px;line-height:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tl li{display:flex;align-items:center;gap:4px;color:var(--brand-grey)}
+.tl i{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--grey-400);flex:none}
+.tl .tl-k{font-size:12px}
+.tl li.set{color:var(--ink)}
+.tl li.on{color:var(--ink)}
+.tl li.on i{background:var(--bar-recv);border-color:var(--bar-recv)}
+.tl li.late{color:var(--danger);font-weight:700}
+.tl li.late i{border-color:var(--danger)}
+.tl small{font-size:12px}
+/* 登打面板：桌機從右側滑出，左邊表格仍看得到 */
+@media (min-width:900px){
+  .dlg-back.side{justify-content:flex-end;align-items:stretch;padding:0;background:rgba(0,0,0,.18)}
+  .dlg-back.side .dlg{width:min(560px,100%);max-height:none;height:100dvh;box-shadow:-8px 0 24px rgba(0,0,0,.18);animation:side-in .18s ease-out}
+}
+@keyframes side-in{from{transform:translateX(40px);opacity:.6}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.dlg-back.side .dlg{animation:none}}
+.sec-h{margin:var(--space-6) 0 var(--space-2);padding-bottom:4px;border-bottom:1px solid var(--line);font-size:16px}
+
+/* 內文用系統中文字型，品牌字型只用在標題，第一次開啟較快 */
+h1,h2,.cz-header{font-family:var(--font-brand)}
