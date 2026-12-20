@@ -43,14 +43,14 @@ export function DateField({ label, value, onChange, hint, required }) {
   const commit = (t) => {
     const r = parseDateInput(t)
     if (r.error) { setBad(true); setMsg(r.error); onChange(undefined); return }
-    setBad(false); setMsg(r.warn || '')
+    setBad(false); setMsg(r.note || '')
     setText(fmtDate(r.date)); onChange(r.date)
   }
   return (
     <div className="cz-field">
       <label htmlFor={id}>{label}{required ? '' : ''}</label>
       <div className="inline">
-        <input id={id} value={text} inputMode="numeric" placeholder="例如 12/6" aria-invalid={bad}
+        <input id={id} value={text} inputMode="decimal" enterKeyHint="next" placeholder="例如 12/20 或 1220" aria-invalid={bad}
           onChange={(e) => setText(e.target.value)} onBlur={(e) => commit(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(e.currentTarget.value) } }} />
         <button type="button" className="cz-btn cal-btn" aria-label={`${label}：用日曆選`}
@@ -60,7 +60,7 @@ export function DateField({ label, value, onChange, hint, required }) {
         <input ref={pick} type="date" tabIndex={-1} aria-hidden="true" value={value || ''} className="date-pick"
           onChange={(e) => { setBad(false); setMsg(''); onChange(e.target.value || null) }} />
       </div>
-      {bad ? <p className="cz-error">{msg}</p> : msg ? <p className="cz-hint">{msg}</p> : hint ? <p className="cz-hint">{hint}</p> : null}
+      {bad ? <p className="cz-error">{msg}</p> : msg ? <p className="cz-hint cz-hint-warn">{msg}</p> : hint ? <p className="cz-hint">{hint}</p> : null}
     </div>
   )
 }

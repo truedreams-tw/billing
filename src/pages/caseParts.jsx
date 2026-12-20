@@ -101,7 +101,7 @@ export function AddItemDialog({ block: b, items, onClose, onSaved }) {
         : <MoneyField label={isAdj ? '金額（追減請填負數）' : '金額'} value={amount} onChange={setAmount}
           hint={byRatio && amount && contract ? `約佔合約 ${pct(amount / contract)}` : isAdj ? '新增後會一併更新追加減合計' : ''} />}
       <div className="grid2">
-        <DateField label="預估請款日" value={forecast} onChange={setForecast} hint="可直接打 1/15，不知道可空白" />
+        <DateField label="預估請款日" value={forecast} onChange={setForecast} hint="可打 1/15 或 115，不知道可空白" />
         <div className="cz-field">
           <label htmlFor="add-after">放在哪一項後面</label>
           <select id="add-after" value={after} onChange={(e) => setAfter(e.target.value)}>

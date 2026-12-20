@@ -60,27 +60,37 @@ export function mondayOf(s) {
   return addDays(s, -k)
 }
 
-// 解析使用者打的日期：12/6、2026/12/6、115/12/6、20261206；回傳 {date, warn} 或 {error}
-export function parseDateInput(text) {
-  const t = (text || '').trim().replace(/[.\-年月]/g, '/').replace(/日$/, '')
+// 解析使用者打的日期。可打：12/20、12.20、12-20、1220、120（＝1/20）、2026/12/20、20261220、115/12/20、1151220。
+// 只打月日時，年份取「離今天最近」的那一年：12 月打 1/20 → 明年；1 月打 12/28 → 去年。
+// 回傳 {date, note}（note＝自動判斷年份的說明）或 {error}
+export function parseDateInput(text, now = new Date()) {
+  const t = (text || '').trim().replace(/[\s.\-年月]/g, '/').replace(/日$/, '').replace(/\/+/g, '/').replace(/^\/|\/$/g, '')
   if (!t) return { date: null }
   let y, m, d
-  let p = t.split('/').filter(Boolean)
-  if (p.length === 1 && /^\d{8}$/.test(p[0])) p = [p[0].slice(0, 4), p[0].slice(4, 6), p[0].slice(6)]
-  if (p.length === 1 && /^\d{3,4}$/.test(p[0])) p = [p[0].slice(0, -2), p[0].slice(-2)]
-  const now = new Date()
-  let warn = ''
+  let p = t.split('/')
+  if (p.some((x) => !/^\d+$/.test(x))) return { error: '日期格式看不懂，請打 12/20 或 1220' }
+  if (p.length === 1) {
+    const n = p[0]
+    if (n.length === 8) p = [n.slice(0, 4), n.slice(4, 6), n.slice(6)]
+    else if (n.length === 7) p = [n.slice(0, 3), n.slice(3, 5), n.slice(5)]
+    else if (n.length === 3 || n.length === 4) p = [n.slice(0, -2), n.slice(-2)]
+    else return { error: '日期格式看不懂，請打 12/20 或 1220' }
+  }
+  let note = ''
   if (p.length === 2) {
     ;[m, d] = p.map(Number)
-    y = now.getFullYear()
-    if (now.getMonth() + 1 === 12 && m === 1) warn = `已解讀為 ${y}/1/${d}，若是明年請改打 ${y + 1}/1/${d}`
+    const cy = now.getFullYear()
+    const today = new Date(cy, now.getMonth(), now.getDate())
+    // 三個候選年份中，挑離今天最近的
+    y = [cy - 1, cy, cy + 1].map((yy) => [yy, Math.abs(new Date(yy, m - 1, d) - today)]).sort((a, b) => a[1] - b[1])[0][0]
+    if (y !== cy) note = `已判斷為${y > cy ? '明年' : '去年'} ${y}/${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')}；不對請打完整年份`
   } else if (p.length === 3) {
     ;[y, m, d] = p.map(Number)
     if (y < 1000) y += 1911
-  } else return { error: '日期格式看不懂，請打 12/6 或 2026/12/6' }
+  } else return { error: '日期格式看不懂，請打 12/20 或 1220' }
   const dt = new Date(y, m - 1, d)
   if (!y || !m || !d || dt.getMonth() !== m - 1 || dt.getDate() !== d) return { error: '沒有這一天，請重新輸入' }
-  return { date: iso(y, m, d), warn }
+  return { date: iso(y, m, d), note }
 }
 
 export function downloadXlsx(XLSX, sheets, filename) {
