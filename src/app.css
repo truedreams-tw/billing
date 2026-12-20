@@ -75,11 +75,9 @@ input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--link)}
 
 /* ---------- 表格 ---------- */
 .cz-table th.num{text-align:right}
-/* 案件明細：標題一律置中，項目靠左；數字靠右、日期與狀態置中 */
+/* 全系統表格對齊規則：標題跟該欄內容同向。文字、日期、狀態靠左；金額、比例、筆數靠右（.num） */
+.cz-table th{vertical-align:bottom}
 @media (min-width:900px){
-  .items-t th{text-align:center;vertical-align:bottom}
-  .items-t th.lead{text-align:left}
-  .items-t td.dt{text-align:center}
   .items-t th.ck,.items-t td.ck{width:44px;text-align:center}
 }
 .items-t tr.picked td{background:var(--brand-blue-tint)}

@@ -174,7 +174,7 @@ function Block({ b, items: all, row, onAdd, unitTag }) {
       {bi.length === 0 ? <p className="muted none">{all.length ? '✓ 這個區塊的項目都已收齊。' : '還沒有項目。'}</p> : (
         <div className="cz-tablewrap stack">
           <table className="cz-table items-t">
-            <thead><tr>{row.canEdit && <th className="ck"><span className="sr-only">勾選</span></th>}<th className="lead">項目</th><th>比例</th><th>金額</th><th>預估 → 請款 → 收款</th><th>發票金額</th><th>已收</th><th>狀態</th></tr></thead>
+            <thead><tr>{row.canEdit && <th className="ck"><span className="sr-only">勾選</span></th>}<th className="lead">項目</th><th className="num">比例</th><th className="num">金額</th><th>預估 → 請款 → 收款</th><th className="num">發票金額</th><th className="num">已收</th><th>狀態</th></tr></thead>
             <tbody>{bi.map((i) => <ItemRow key={i.id} i={i} row={row} />)}</tbody>
           </table>
         </div>

@@ -296,7 +296,7 @@ export function MergedView({ blocks, items, row, renderBlock }) {
           {rows.length === 0 ? <p className="muted none">✓ 主約項目都已收齊。</p> : (
             <div className="cz-tablewrap stack">
               <table className="cz-table items-t merged-t">
-                <thead><tr>{canEdit && <th className="ck"><span className="sr-only">勾選</span></th>}<th className="lead">項目</th><th>土建</th><th>機電</th><th>合計</th><th>已請發票</th><th>已收</th><th>狀態</th></tr></thead>
+                <thead><tr>{canEdit && <th className="ck"><span className="sr-only">勾選</span></th>}<th className="lead">項目</th><th className="num">土建</th><th className="num">機電</th><th className="num">合計</th><th className="num">已請發票</th><th className="num">已收</th><th>狀態</th></tr></thead>
                 <tbody>{rows.map((r) => {
                   const its = [r.civ, r.mep].filter(Boolean)
                   const ids = its.map((i) => i.id)
