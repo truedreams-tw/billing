@@ -2,13 +2,13 @@ import { useState } from 'react'
 import { sb, fetchAll, money, fmtDate, todayISO, addDays, mondayOf, replaceQuery } from '../lib.js'
 import { Loading, LoadError, useLoad, DateField, H1 as PageTitle } from '../ui.jsx'
 import { buildWeeklyXlsx } from '../weeklyXlsx.js'
-import { isUnbilled, revDate as revDateOf } from '../rules.js'
+import { isUnbilled, planDate, revDate as revDateOf } from '../rules.js'
 
 async function load() {
   // 互不相關的資料同時讀取。設定或年度目標讀不到時整頁顯示「讀取失敗、重試」，不用預設值硬算
   const [items, receipts, { data: s, error: e1 }, { data: targets, error: e2 }] = await Promise.all([
     fetchAll(() => sb.from('v_items')
-      .select('id,case_id,case_name,company,category,unit,block_id,block_title,block_kind,block_counts_revenue,contract_amount,name,forecast_date,bill_date,invoice_date,invoice_amount,expected_receipt_date,calc_amount,received,status,counts_revenue,closed,pz_shadow,excluded')
+      .select('id,case_id,case_name,company,category,unit,block_id,block_title,block_kind,block_counts_revenue,contract_amount,name,forecast_date,site_forecast_date,bill_date,invoice_date,invoice_amount,expected_receipt_date,calc_amount,received,status,counts_revenue,closed,pz_shadow,excluded')
       .order('case_id').order('block_seq').order('seq').order('id')),
     fetchAll(() => sb.from('receipts').select('id,item_id,receipt_date,amount').order('receipt_date').order('id')),
     sb.from('settings').select('*'), sb.from('annual_targets').select('*'),
@@ -49,12 +49,12 @@ export default function Weekly({ params }) {
   const billed = items.filter((i) => !i.pz_shadow && inW(i.bill_date))
   const recv = receipts.filter((r) => inW(r.receipt_date) && byId[r.item_id] && !byId[r.item_id].pz_shadow).map((r) => ({ ...r, i: byId[r.item_id] }))
   // 三段不重疊：週一以前＝逾期未請；本週內＝本週尚待請款；下週起四週＝未來預估
-  const pend = items.filter((i) => isUnbilled(i) && i.forecast_date && i.forecast_date <= in4w)
-    .sort((a, b) => a.forecast_date.localeCompare(b.forecast_date))
-  const overdue = pend.filter((i) => i.forecast_date < mon)
-  const thisWeek = pend.filter((i) => inW(i.forecast_date))
-  const future = pend.filter((i) => i.forecast_date > sun)
-  const weeks = [1, 2, 3, 4].map((k) => { const a = addDays(mon, 7 * k); const b = addDays(a, 6); return { a, b, xs: future.filter((i) => i.forecast_date >= a && i.forecast_date <= b) } })
+  const pend = items.filter((i) => isUnbilled(i) && planDate(i) && planDate(i) <= in4w)
+    .sort((a, b) => planDate(a).localeCompare(planDate(b)))
+  const overdue = pend.filter((i) => planDate(i) < mon)
+  const thisWeek = pend.filter((i) => inW(planDate(i)))
+  const future = pend.filter((i) => planDate(i) > sun)
+  const weeks = [1, 2, 3, 4].map((k) => { const a = addDays(mon, 7 * k); const b = addDays(a, 6); return { a, b, xs: future.filter((i) => planDate(i) >= a && planDate(i) <= b) } })
   const isNow = mon === mondayOf(todayISO())
 
   // 月統計（依營業額日期基準）
@@ -71,7 +71,7 @@ export default function Weekly({ params }) {
   const H2 = [{ t: '案件', lead: true }, { t: '土建／機電' }, { t: '項目', wrap: true }, { t: '收款日' }, { t: '收款金額', num: true }]
   const R2 = recv.map((r) => [r.i.case_name, r.i.unit, `${r.i.block_title}｜${r.i.name}${r.i.excluded ? '（排除追蹤）' : ''}`, fmtDate(r.receipt_date), Number(r.amount)])
   const H3 = [{ t: '案件', lead: true }, { t: '土建／機電' }, { t: '項目', wrap: true }, { t: '預估請款日' }, { t: '預估金額', num: true }]
-  const r3 = (xs) => xs.map((i) => [i.case_name, i.unit, `${i.block_title}｜${i.name}`, fmtDate(i.forecast_date), Number(i.calc_amount ?? 0)])
+  const r3 = (xs) => xs.map((i) => [i.case_name, i.unit, `${i.block_title}｜${i.name}`, fmtDate(planDate(i)), Number(i.calc_amount ?? 0)])
   const R3o = r3(overdue); const R3w = r3(thisWeek); const R3f = r3(future)
   const sum = (rows, k) => rows.reduce((s, r) => s + r[k], 0)
 

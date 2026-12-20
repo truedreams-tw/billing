@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { sb, fetchAll, money, pct, fmtDate, todayISO, replaceQuery, pgText } from '../lib.js'
 import { Loading, LoadError, useLoad, ItemStatus, useAsk, H1 } from '../ui.jsx'
-import { settled, isPaidUp, openAmount, modeLabel, unitsOf, canMergeMode } from '../rules.js'
+import { settled, isPaidUp, openAmount, planDate, siteSlip, modeLabel, unitsOf, canMergeMode } from '../rules.js'
 import { rememberCase } from './Cases.jsx'
 import { AddItemDialog, SplitDialog, ExcludeDialog, MergedView, UnitSummary, samePeriodCandidates } from './caseParts.jsx'
 import { isOther } from './caseCalc.js'
@@ -174,7 +174,7 @@ function Block({ b, items: all, row, onAdd, unitTag }) {
       {bi.length === 0 ? <p className="muted none">{all.length ? '✓ 這個區塊的項目都已收齊。' : '還沒有項目。'}</p> : (
         <div className="cz-tablewrap stack">
           <table className="cz-table items-t">
-            <thead><tr>{row.canEdit && <th className="ck"><span className="sr-only">勾選</span></th>}<th className="lead">項目</th><th className="num">比例</th><th className="num">金額</th><th>預估 → 請款 → 收款</th><th className="num">發票金額</th><th className="num">已收</th><th>狀態</th></tr></thead>
+            <thead><tr>{row.canEdit && <th className="ck"><span className="sr-only">勾選</span></th>}<th className="lead">項目</th><th className="num w-ratio">比例</th><th className="num w-amt">金額</th><th className="w-tl">預估 → 請款 → 收款</th><th className="num w-amt">發票金額</th><th className="num w-amt">已收</th><th className="w-st">狀態</th></tr></thead>
             <tbody>{bi.map((i) => <ItemRow key={i.id} i={i} row={row} />)}</tbody>
           </table>
         </div>
@@ -208,11 +208,13 @@ export { ItemRow }
 const md = (d, y) => (d ? (d.slice(0, 4) === y ? fmtDate(d).slice(5) : fmtDate(d)) : '')
 function Timeline({ i, rs, today }) {
   const y = today.slice(0, 4)
-  const late = !i.bill_date && i.forecast_date && i.forecast_date < today
+  const pd = planDate(i)
+  const late = !i.bill_date && pd && pd < today
+  const slip = siteSlip(i)
   const last = rs.length ? rs[rs.length - 1].receipt_date : null
   return (
     <ol className="tl">
-      <li className={late ? 'late' : i.forecast_date ? 'set' : ''}><i aria-hidden="true" /><span className="tl-k">預估</span>{md(i.forecast_date, y) || '—'}</li>
+      <li className={late ? 'late' : pd ? 'set' : ''} title={i.site_forecast_date ? `內控 ${fmtDate(i.forecast_date) || '未填'}・工地 ${fmtDate(i.site_forecast_date)}` : '內控預估'}><i aria-hidden="true" /><span className="tl-k">{i.site_forecast_date ? '工地' : '內控'}</span>{md(pd, y) || '—'}{slip ? <small className={slip > 0 ? 'slip-late' : 'slip-early'}>{slip > 0 ? `晚${slip}天` : `早${-slip}天`}</small> : null}</li>
       <li className={i.bill_date ? 'on' : ''}><i aria-hidden="true" /><span className="tl-k">請款</span>{md(i.bill_date, y) || '—'}</li>
       <li className={rs.length ? 'on' : ''}><i aria-hidden="true" /><span className="tl-k">收款</span>{md(last, y) || '—'}{rs.length > 1 ? <small>（{rs.length} 次）</small> : null}</li>
     </ol>

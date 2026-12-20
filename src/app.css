@@ -74,9 +74,8 @@ input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--link)}
 .case-list a>span:first-child{font-weight:700}
 
 /* ---------- 表格 ---------- */
-.cz-table th.num{text-align:right}
-/* 全系統表格對齊規則：標題跟該欄內容同向。文字、日期、狀態靠左；金額、比例、筆數靠右（.num） */
-.cz-table th{vertical-align:bottom}
+/* 全系統表格對齊規則（Elvis 12/20 定）：標題列一律置中；內容文字、日期、狀態靠左，金額、比例、筆數靠右（.num） */
+.cz-table thead th,.cz-table thead th.num{text-align:center;vertical-align:bottom}
 @media (min-width:900px){
   .items-t th.ck,.items-t td.ck{width:44px;text-align:center}
 }
@@ -340,7 +339,19 @@ details.wk>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;a
 h1,h2,.cz-header{font-family:var(--font-brand)}
 .cz-hint.cz-hint-warn{color:var(--warning-ink,#8a5300);font-weight:700}
 /* 案件頁時間軸：三段固定寬度，各列對齊 */
-.tl{display:grid;grid-template-columns:9.2em 9.2em 10em;gap:2px 8px;flex-wrap:nowrap;font-size:13px}
+.tl{display:grid;grid-template-columns:12em 9.2em 10em;gap:2px 8px;flex-wrap:nowrap;font-size:13px}
 .tl li{min-width:0}
 .tl .tl-k{font-size:13px}
 .tl li.late{font-weight:700}
+.tl small.slip-late,.tl small.slip-early{margin-left:4px;font-size:12px;font-weight:700}
+.tl small.slip-late{color:var(--danger)}
+.tl small.slip-early{color:var(--success,#1b7a3d)}
+/* 案件頁各區塊表格：固定欄寬，隱藏或顯示項目時欄位不跳動，各區塊上下對齊 */
+@media (min-width:900px){
+  .items-t:not(.merged-t){table-layout:fixed}
+  .items-t:not(.merged-t) td.lead{white-space:normal}
+  .items-t th.w-ratio{width:80px}
+  .items-t th.w-amt{width:118px}
+  .items-t th.w-tl{width:350px}
+  .items-t th.w-st{width:124px}
+}

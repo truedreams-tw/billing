@@ -15,11 +15,16 @@ export const isOpenAR = (i) => tracked(i) && !!i.bill_date && !isPaidUp(i)
 export const openAmount = (i) => Math.max(0, n(i.invoice_amount) - n(i.received))
 // 該請款（還沒請）：要追蹤、未結案、沒有請款日
 export const isUnbilled = (i) => tracked(i) && !i.closed && !i.bill_date
+// 預估請款日有兩種：forecast_date＝內控預估（基準）、site_forecast_date＝工地預估（實際）。
+// 「何時可請款」以工地預估為準，沒有才用內控預估
+export const planDate = (i) => i.site_forecast_date || i.forecast_date || null
+// 工地預估比內控預估晚幾天（正＝晚、負＝早）
+export const siteSlip = (i) => (i.site_forecast_date && i.forecast_date ? dayDiff(i.site_forecast_date, i.forecast_date) : null)
 // 逾期未請：預估請款日已過還沒請
-export const isLateBill = (i, today) => isUnbilled(i) && !!i.forecast_date && i.forecast_date < today
+export const isLateBill = (i, today) => isUnbilled(i) && !!planDate(i) && planDate(i) < today
 // 已請款天數
 export const billedDays = (i, today) => (i.bill_date ? dayDiff(today, i.bill_date) : null)
-export const lateDays = (i, today) => (i.forecast_date ? dayDiff(today, i.forecast_date) : null)
+export const lateDays = (i, today) => (planDate(i) ? dayDiff(today, planDate(i)) : null)
 // 逾期未收：已請款超過 30 天還沒收齊
 export const UNPAID_DAYS = 30
 export const isLateUnpaid = (i, today) => isOpenAR(i) && i.bill_date <= addDays(today, -UNPAID_DAYS)
