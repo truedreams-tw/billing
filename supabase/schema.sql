@@ -6,7 +6,7 @@ create table public.cases (
   id text not null,
   name text not null,
   company text,
-  mode text default '合併'::text not null,
+  mode text default '土機合併'::text not null,
   category text default '一般'::text not null,
   owner_name text,
   site_manager text,
@@ -23,7 +23,7 @@ create table public.cases (
   PRIMARY KEY (id),
   CHECK ((company = ANY (ARRAY['晨禎'::text, '晨睿'::text, '晨祥'::text, '晨詮'::text]))),
   CHECK ((category = ANY (ARRAY['一般'::text, '自建'::text, '修繕'::text]))),
-  CHECK ((mode = ANY (ARRAY['土建'::text, '機電'::text, '合併'::text]))),
+  CHECK ((mode = ANY (ARRAY['土建'::text, '機電'::text, '土機合併'::text, '土機分開'::text]))),
   CHECK ((mep_revenue_basis = ANY (ARRAY['平轉'::text, '原機電'::text])))
 );
 create table public.blocks (

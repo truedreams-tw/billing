@@ -41,3 +41,10 @@ export function statusOf(i, today) {
   if (d > UNPAID_DAYS) return { t: `已請 ${d} 天未收`, k: 'warning' }
   return { t: n(i.received) > 0 ? '部分收款' : '已請款未收', k: 'info' }
 }
+
+// 案件類別：土機合併（同一付款比例表依比例拆土建／機電）、土機分開（各有付款比例表）、純土建、純機電
+// 舊值「合併」視同土機合併
+export const MODES = [['土機合併', '土機合併'], ['土機分開', '土機分開'], ['土建', '純土建'], ['機電', '純機電']]
+export const modeLabel = (m) => (m === '合併' ? '土機合併' : (MODES.find((x) => x[0] === m) || [m, m])[1])
+export const unitsOf = (m) => (m === '土建' || m === '機電' ? [m] : ['土建', '機電'])
+export const canMergeMode = (m) => m === '土機合併' || m === '合併'

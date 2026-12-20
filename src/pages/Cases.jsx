@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { sb, fetchAll, money, pct, fmtDate, todayISO, addDays, replaceQuery } from '../lib.js'
 import { Loading, LoadError, useLoad, H1 } from '../ui.jsx'
-import { isUnbilled, isLateUnpaid, isLateBill } from '../rules.js'
+import { isUnbilled, isLateUnpaid, isLateBill, modeLabel } from '../rules.js'
 import { summarize } from './caseParts.jsx'
 
 async function load() {
@@ -92,7 +92,7 @@ export default function Cases({ params }) {
               return (
                 <tr key={c.id} className="click" onClick={() => { location.hash = href }}>
                   <td className="lead wrap-txt"><a href={href} onClick={(e) => e.stopPropagation()}>{c.name}</a>
-                    <div className="muted">{c.id}・{c.company}・{c.mode}{c.category !== '一般' ? `・${c.category}` : ''}</div></td>
+                    <div className="muted">{c.id}・{c.company}・{modeLabel(c.mode)}{c.category !== '一般' ? `・${c.category}` : ''}</div></td>
                   <td className="num" data-l="合約">{money(c.contract)}</td>
                   <td data-l="進度">{c.contract ? <>
                     <div className="stack-bar sm" aria-hidden="true"><span className="sb-recv" style={{ width: w(Math.min(c.recv, c.contract)) }} /><span className="sb-open" style={{ width: w(Math.min(c.open, Math.max(0, c.contract - c.recv))) }} /></div>

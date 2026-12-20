@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { sb, fetchAll, money, pct, fmtDate, todayISO, errText, replaceQuery, newOpId, runOp, checkOp, pgText } from '../lib.js'
 import { Loading, LoadError, useLoad, ItemStatus, DateField, MoneyField, TextField, Dialog, useAsk, H1 } from '../ui.jsx'
-import { settled, isPaidUp, isLateBill, openAmount } from '../rules.js'
+import { settled, isPaidUp, isLateBill, openAmount, MODES, modeLabel, unitsOf, canMergeMode } from '../rules.js'
 import { rememberCase } from './Cases.jsx'
-import { AddItemDialog, SplitDialog, ExcludeDialog, MergedView, UnitSummary, OpError, mergePlan } from './caseParts.jsx'
+import { AddItemDialog, SplitDialog, ExcludeDialog, MergedView, UnitSummary, OpError } from './caseParts.jsx'
 
 async function load(id) {
   const { data: c, error } = await sb.from('cases').select('*').eq('id', id).maybeSingle()
@@ -61,9 +61,9 @@ export default function CaseDetail({ id, profile, focus, params }) {
   if (st.error && !st.data) return <LoadError error={st.error} onRetry={reload} />
   const { c, blocks, items, receipts } = st.data
   const today = todayISO()
-  const units = c.mode === '合併' ? ['土建', '機電'] : [c.mode]
-  // 土建、機電期別對得上的案件才提供合併檢視；付款期別本來就分開的案件不合併
-  const canMerge = units.length > 1 && mergePlan(blocks, items).ok
+  const units = unitsOf(c.mode)
+  // 只有「土機合併」（同一付款比例表）的案件提供合併檢視；土機分開的案件兩邊各看
+  const canMerge = units.length > 1 && canMergeMode(c.mode)
   const unit = units.includes(unit0) || (unit0 === '合併' && canMerge) ? unit0 : units[0]
   const path = `/case/${encodeURIComponent(id)}`
   const q = (o) => ({ u: unit === units[0] ? '' : unit, hide: hide ? '' : 0, ...o })
@@ -98,7 +98,7 @@ export default function CaseDetail({ id, profile, focus, params }) {
   return (
     <>
       <p><a href="#/cases">← 全部案件</a></p>
-      <H1 doc={c.name}>{c.name} <span className="muted">{c.id}・{c.company}・{c.category !== '一般' ? `${c.category}・` : ''}{c.mode}{c.closed ? '・已結案' : ''}</span></H1>
+      <H1 doc={c.name}>{c.name} <span className="muted">{c.id}・{c.company}・{c.category !== '一般' ? `${c.category}・` : ''}{modeLabel(c.mode)}{c.closed ? '・已結案' : ''}</span></H1>
       {c.payment_terms && <p className="muted">付款條件：{c.payment_terms}</p>}
       {isAdmin && <CaseSettings c={c} onSaved={reload} />}
       {st.error && <p className="err" role="alert">重新讀取失敗：{st.error} <button type="button" className="linkbtn" onClick={reload}>重試</button></p>}
@@ -452,7 +452,7 @@ function CaseSettings({ c, onSaved }) {
     setBusy(true); setErr('')
     const { error } = await sb.from('cases').update({
       site_manager: f.site_manager, site_email: f.site_email, payment_terms: f.payment_terms, has_prepay: f.has_prepay, has_retention: f.has_retention,
-      closed: f.closed, mep_revenue_basis: f.mep_revenue_basis, owner_name: f.owner_name,
+      closed: f.closed, mep_revenue_basis: f.mep_revenue_basis, owner_name: f.owner_name, mode: f.mode,
     }).eq('id', c.id)
     setBusy(false)
     if (error) setErr(errText(error)); else { setOpen(false); onSaved() }
@@ -469,6 +469,12 @@ function CaseSettings({ c, onSaved }) {
         <TextField label="業主" value={f.owner_name} onChange={(v) => setF({ ...f, owner_name: v })} />
         <ManagerPick c={c} value={f.site_manager} onPick={(name, email) => setF({ ...f, site_manager: name, site_email: email ?? f.site_email })} />
         <TextField label="工地主任 Email（寄工地回報連結用）" type="email" plain value={f.site_email} onChange={(v) => setF({ ...f, site_email: v })} hint="從通訊錄選人會自動帶入" />
+        <div className="cz-field"><label htmlFor="cmode">案件類別</label>
+          <select id="cmode" value={f.mode === '合併' ? '土機合併' : f.mode} onChange={(e) => setF({ ...f, mode: e.target.value })}>
+            {MODES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+          </select>
+          <p className="cz-hint">土機合併＝同一份付款比例表依比例拆土建、機電；土機分開＝土建、機電各有付款比例表</p>
+        </div>
         {c.mep_revenue_basis && (
           <div className="cz-field"><label htmlFor="mrb">機電營業額依</label>
             <select id="mrb" value={f.mep_revenue_basis} onChange={(e) => setF({ ...f, mep_revenue_basis: e.target.value })}>
