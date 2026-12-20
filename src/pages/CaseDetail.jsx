@@ -8,9 +8,9 @@ async function load(id) {
   if (!c) throw new Error('找不到這個案件')
   const { data: blocks, error: e2 } = await sb.from('blocks').select('*').eq('case_id', id).order('seq')
   if (e2) throw e2
-  const items = await fetchAll(() => sb.from('v_items').select('*').eq('case_id', id).order('block_seq').order('seq'))
+  const items = await fetchAll(() => sb.from('v_items').select('*').eq('case_id', id).order('block_seq').order('seq').order('id'))
   const ids = items.map((i) => i.id)
-  const receipts = ids.length ? await fetchAll(() => sb.from('receipts').select('*').in('item_id', ids).order('receipt_date')) : []
+  const receipts = ids.length ? await fetchAll(() => sb.from('receipts').select('*').in('item_id', ids).order('receipt_date').order('id')) : []
   return { c, blocks, items, receipts }
 }
 
@@ -318,7 +318,7 @@ function ManagerPick({ c, value, onPick }) {
   useEffect(() => { setQ(value || '') }, [value])
   useEffect(() => {
     let on = true
-    fetchAll(() => sb.from('directory').select('username,name,dept,title,area').order('name')).then((d) => on && setDir(d)).catch(() => on && setDir([]))
+    fetchAll(() => sb.from('directory').select('username,name,dept,title,area').order('name').order('username')).then((d) => on && setDir(d)).catch(() => on && setDir([]))
     return () => { on = false }
   }, [])
   const key = c.name.replace(/[()（）].*$/, '').slice(0, 2)

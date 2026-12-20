@@ -9,9 +9,11 @@ async function load() {
     .select('id,case_id,case_name,company,unit,block_title,name,bill_date,invoice_date,invoice_amount,calc_amount,forecast_date,received,status,counts_revenue,closed,pz_shadow,excluded,excluded_note')
     .order('id'))
   const receipts = await fetchAll(() => sb.from('receipts').select('id,item_id,receipt_date,amount').order('id'))
-  const { data: s } = await sb.from('settings').select('*')
+  // 設定或年度目標讀不到時整頁顯示「讀取失敗、重試」，不用預設值硬算，避免數字錯了卻沒人發現
+  const [{ data: s, error: e1 }, { data: targets, error: e2 }] = await Promise.all([sb.from('settings').select('*'), sb.from('annual_targets').select('*')])
+  if (e1) throw new Error(`讀不到營業額認列設定（${e1.message}），暫停計算`)
+  if (e2) throw new Error(`讀不到年度目標（${e2.message}），暫停計算`)
   const basis = (s || []).find((x) => x.key === 'revenue_date_basis')?.value || '請款日'
-  const { data: targets } = await sb.from('annual_targets').select('*')
   return { items, receipts, basis, targets: targets || [] }
 }
 

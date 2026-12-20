@@ -1,3 +1,4 @@
+import { statusOf } from './rules.js'
 import { useEffect, useRef, useState } from 'react'
 import { parseDateInput, fmtDate } from './lib.js'
 
@@ -232,7 +233,12 @@ export function usePopover() {
   return [open, setOpen, wrap, btn]
 }
 
-const TAG = { 未請款: '', 已請款未收: 'cz-tag--warning', 部分收款: 'cz-tag--info', 已收齊: 'cz-tag--done' }
+const TAG = { 未請款: '', 已請款未收: 'cz-tag--info', 部分收款: 'cz-tag--info', 已收齊: 'cz-tag--done', 排除追蹤: 'cz-tag--muted' }
+// 項目狀態標籤：一律「顏色＋文字」，逾期會寫出天數
+export const ItemStatus = ({ i, today }) => {
+  const s = statusOf(i, today)
+  return <span className={`cz-tag${s.k ? ` cz-tag--${s.k}` : ''}`}>{s.t}</span>
+}
 export const StatusTag = ({ s, overdue }) =>
   overdue ? <span className="cz-tag cz-tag--danger">逾期未請</span> : <span className={`cz-tag ${TAG[s] || ''}`}>{s}</span>
 

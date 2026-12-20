@@ -6,11 +6,13 @@ import { buildWeeklyXlsx } from '../weeklyXlsx.js'
 async function load() {
   const items = await fetchAll(() => sb.from('v_items')
     .select('id,case_id,case_name,company,category,unit,block_id,block_title,block_kind,block_counts_revenue,contract_amount,name,forecast_date,bill_date,invoice_date,invoice_amount,expected_receipt_date,calc_amount,received,status,counts_revenue,closed,pz_shadow,excluded')
-    .order('case_id').order('block_seq').order('seq'))
-  const receipts = await fetchAll(() => sb.from('receipts').select('id,item_id,receipt_date,amount').order('receipt_date'))
-  const { data: s } = await sb.from('settings').select('*')
+    .order('case_id').order('block_seq').order('seq').order('id'))
+  const receipts = await fetchAll(() => sb.from('receipts').select('id,item_id,receipt_date,amount').order('receipt_date').order('id'))
+  // 設定或年度目標讀不到時整頁顯示「讀取失敗、重試」，不用預設值硬算，避免數字錯了卻沒人發現
+  const [{ data: s, error: e1 }, { data: targets, error: e2 }] = await Promise.all([sb.from('settings').select('*'), sb.from('annual_targets').select('*')])
+  if (e1) throw new Error(`讀不到營業額認列設定（${e1.message}），暫停計算`)
+  if (e2) throw new Error(`讀不到年度目標（${e2.message}），暫停計算`)
   const basis = (s || []).find((x) => x.key === 'revenue_date_basis')?.value || '請款日'
-  const { data: targets } = await sb.from('annual_targets').select('*')
   return { items, receipts, basis, targets: targets || [] }
 }
 

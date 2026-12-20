@@ -4,7 +4,7 @@ import { Loading, LoadError, useLoad, StatusTag, H1 } from '../ui.jsx'
 async function load() {
   const items = await fetchAll(() => sb.from('v_items')
     .select('id,case_id,case_name,unit,block_title,name,forecast_date,bill_date,invoice_amount,calc_amount,received,status,pz_shadow,excluded,block_kind')
-    .eq('closed', false).order('case_id').order('block_seq').order('seq'))
+    .eq('closed', false).order('case_id').order('block_seq').order('seq').order('id'))
   const since = addDays(todayISO(), -14)
   const { data: reports, error } = await sb.from('site_reports').select('id,item_id,status,old_date,new_date,reason,reporter_name,created_at')
     .gte('created_at', since).order('created_at', { ascending: false })
