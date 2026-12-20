@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { sb, fetchAll, money, pct, fmtDate, todayISO, replaceQuery, pgText } from '../lib.js'
+import { sb, fetchAll, money, pct, fmtDate, fmtMD, todayISO, replaceQuery, pgText } from '../lib.js'
 import { Loading, LoadError, useLoad, ItemStatus, useAsk, H1 } from '../ui.jsx'
 import { settled, isPaidUp, openAmount, planDate, siteSlip, modeLabel, unitsOf, canMergeMode } from '../rules.js'
 import { rememberCase } from './Cases.jsx'
@@ -205,7 +205,7 @@ function ItemRow({ i, row }) {
 export { ItemRow }
 
 // 預估、請款、收款各一欄（表格自己對齊，不會重疊）。今年的日期只顯示月/日
-const md = (d, y) => (d ? (d.slice(0, 4) === y ? fmtDate(d).slice(5) : fmtDate(d)) : '')
+const md = (d, y) => (d ? (d.slice(0, 4) === y ? fmtMD(d) : fmtDate(d)) : '')
 function DateCells({ i, rs, today }) {
   const y = today.slice(0, 4)
   const pd = planDate(i)

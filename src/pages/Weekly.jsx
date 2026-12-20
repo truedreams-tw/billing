@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { sb, fetchAll, money, fmtDate, todayISO, addDays, mondayOf, replaceQuery } from '../lib.js'
+import { sb, fetchAll, money, fmtDate, fmtMD, fmtYM, todayISO, addDays, mondayOf, replaceQuery } from '../lib.js'
 import { Loading, LoadError, useLoad, DateField, H1 as PageTitle } from '../ui.jsx'
 import { buildWeeklyXlsx } from '../weeklyXlsx.js'
 import { isUnbilled, planDate, revDate as revDateOf } from '../rules.js'
@@ -96,8 +96,8 @@ export default function Weekly({ params }) {
       </div>
       <div className="kpis three">
         <a className="kpi kpi--danger" href="#w-over" onClick={jump('w-over')}><span>逾期未請款（預估日在 {fmtDate(mon)} 以前）</span><b>{R3o.length} 筆</b><small>{money(sum(R3o, 4))}</small></a>
-        <a className="kpi kpi--info" href="#w-this" onClick={jump('w-this')}><span>本週尚待請款（{fmtDate(mon).slice(5)}～{fmtDate(sun).slice(5)}）</span><b>{R3w.length} 筆</b><small>{money(sum(R3w, 4))}</small></a>
-        <a className="kpi kpi--plain" href="#w-next" onClick={jump('w-next')}><span>未來四週預估（{fmtDate(addDays(sun, 1)).slice(5)}～{fmtDate(in4w).slice(5)}）</span><b>{R3f.length} 筆</b><small>{money(sum(R3f, 4))}</small></a>
+        <a className="kpi kpi--info" href="#w-this" onClick={jump('w-this')}><span>本週尚待請款（{fmtMD(mon)}～{fmtMD(sun)}）</span><b>{R3w.length} 筆</b><small>{money(sum(R3w, 4))}</small></a>
+        <a className="kpi kpi--plain" href="#w-next" onClick={jump('w-next')}><span>未來四週預估（{fmtMD(addDays(sun, 1))}～{fmtMD(in4w)}）</span><b>{R3f.length} 筆</b><small>{money(sum(R3f, 4))}</small></a>
       </div>
       <p className="muted">三段不重複加總。</p>
       <p className="muted">平轉案只列營業額採用的那一組（土建＋平轉或原機電），避免重複計算。</p>
@@ -113,11 +113,11 @@ export default function Weekly({ params }) {
       <h2 id="w-next">未來四週預估請款（{R3f.length} 筆）</h2>
       {weeks.map((w, k) => (
         <details key={w.a} className="wk" open={k === 0}>
-          <summary>{fmtDate(w.a)}～{fmtDate(w.b).slice(5)}　{w.xs.length} 筆・{money(w.xs.reduce((s, i) => s + Number(i.calc_amount || 0), 0))}</summary>
+          <summary>{fmtDate(w.a)}～{fmtMD(w.b)}　{w.xs.length} 筆・{money(w.xs.reduce((s, i) => s + Number(i.calc_amount || 0), 0))}</summary>
           {w.xs.length ? <T head={H3} rows={r3(w.xs)} /> : <p className="muted">這週沒有預估請款。</p>}
         </details>
       ))}
-      <h2>{ym.replace('-', '/')} 月統計</h2>
+      <h2>{fmtYM(ym)} 月統計</h2>
       <p className="muted">只計入算營業額的區塊；請款依{basis}歸月{basis === '發票日期' ? '（沒填發票日期的改用請款日）' : ''}。{mon.slice(0, 7) !== sun.slice(0, 7) ? `本週跨月，月統計以週一所屬的 ${Number(mon.slice(5, 7))} 月為準。` : ''}</p>
       <T head={[{ t: '', lead: true, wrap: true }, { t: '請款', num: true }, { t: '收款', num: true }]} rows={monthRows}
         total={['合計', monthRows[0][1] + monthRows[1][1], monthRows[0][2] + monthRows[1][2]]} />

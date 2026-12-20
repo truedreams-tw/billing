@@ -41,7 +41,13 @@ export async function fetchAll(build) {
 const nf = new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 0 })
 export const money = (v) => (v === null || v === undefined || v === '' ? '' : nf.format(Math.round(Number(v))))
 export const pct = (v) => (v === null || v === undefined ? '' : `${(Number(v) * 100).toFixed(2).replace(/\.?0+$/, '')}%`)
-export const fmtDate = (d) => (d ? d.replaceAll('-', '/') : '')
+// 畫面與匯出一律顯示民國年（Elvis 12/20 定）：2026-12-20 → 115/12/20
+export const rocY = (y) => Number(y) - 1911
+export const fmtDate = (d) => (d ? `${rocY(d.slice(0, 4))}/${d.slice(5, 7)}/${d.slice(8, 10)}` : '')
+// 只顯示月/日：12/20
+export const fmtMD = (d) => (d ? `${d.slice(5, 7)}/${d.slice(8, 10)}` : '')
+// 年月：115/12
+export const fmtYM = (ym) => (ym ? `${rocY(ym.slice(0, 4))}/${ym.slice(5, 7)}` : '')
 
 export function todayISO() {
   const d = new Date()
@@ -68,13 +74,13 @@ export function parseDateInput(text, now = new Date()) {
   if (!t) return { date: null }
   let y, m, d
   let p = t.split('/')
-  if (p.some((x) => !/^\d+$/.test(x))) return { error: '日期格式看不懂，請打 12/20 或 1220' }
+  if (p.some((x) => !/^\d+$/.test(x))) return { error: '日期格式看不懂，請打 12/20、1220 或 115/12/20' }
   if (p.length === 1) {
     const n = p[0]
     if (n.length === 8) p = [n.slice(0, 4), n.slice(4, 6), n.slice(6)]
     else if (n.length === 7) p = [n.slice(0, 3), n.slice(3, 5), n.slice(5)]
     else if (n.length === 3 || n.length === 4) p = [n.slice(0, -2), n.slice(-2)]
-    else return { error: '日期格式看不懂，請打 12/20 或 1220' }
+    else return { error: '日期格式看不懂，請打 12/20、1220 或 115/12/20' }
   }
   let note = ''
   if (p.length === 2) {
@@ -83,11 +89,11 @@ export function parseDateInput(text, now = new Date()) {
     const today = new Date(cy, now.getMonth(), now.getDate())
     // 三個候選年份中，挑離今天最近的
     y = [cy - 1, cy, cy + 1].map((yy) => [yy, Math.abs(new Date(yy, m - 1, d) - today)]).sort((a, b) => a[1] - b[1])[0][0]
-    if (y !== cy) note = `已判斷為${y > cy ? '明年' : '去年'} ${y}/${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')}；不對請打完整年份`
+    if (y !== cy) note = `已判斷為${y > cy ? '明年' : '去年'} ${y - 1911}/${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')}；不對請打完整年份`
   } else if (p.length === 3) {
     ;[y, m, d] = p.map(Number)
     if (y < 1000) y += 1911
-  } else return { error: '日期格式看不懂，請打 12/20 或 1220' }
+  } else return { error: '日期格式看不懂，請打 12/20、1220 或 115/12/20' }
   const dt = new Date(y, m - 1, d)
   if (!y || !m || !d || dt.getMonth() !== m - 1 || dt.getDate() !== d) return { error: '沒有這一天，請重新輸入' }
   return { date: iso(y, m, d), note }

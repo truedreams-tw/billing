@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import * as XLSX from 'xlsx'
-import { sb, fetchAll, money, pct, todayISO, addDays, downloadXlsx, replaceQuery } from '../lib.js'
+import { sb, fetchAll, money, pct, fmtDate, fmtYM, rocY, todayISO, addDays, downloadXlsx, replaceQuery } from '../lib.js'
 import { Loading, LoadError, useLoad, H1 } from '../ui.jsx'
 import { isUnbilled, planDate, revDate as revDateOf, usesFallbackDate, AGING, agingBucket, isOpenAR, openAmount, billedDays } from '../rules.js'
 
@@ -82,33 +82,33 @@ export default function Overview({ params }) {
 
   const exportX = () => {
     downloadXlsx(XLSX, [
-      [`${Y} 每月請收款`, [['月份', '土建目標', '土建請款', '土建收款', '機電目標', '機電請款', '機電收款', '請款合計', '收款合計'],
-        ...mRows.map((r) => [r.ym, r.t土建 || '', r.b土建, r.r土建, r.t機電 || '', r.b機電, r.r機電, r.b, r.r]),
+      [`${rocY(Y)} 每月請收款`, [['月份', '土建目標', '土建請款', '土建收款', '機電目標', '機電請款', '機電收款', '請款合計', '收款合計'],
+        ...mRows.map((r) => [fmtYM(r.ym), r.t土建 || '', r.b土建, r.r土建, r.t機電 || '', r.b機電, r.r機電, r.b, r.r]),
         ['合計', mRows.reduce((s, r) => s + r.t土建, 0), mRows.reduce((s, r) => s + r.b土建, 0), mRows.reduce((s, r) => s + r.r土建, 0), mRows.reduce((s, r) => s + r.t機電, 0), mRows.reduce((s, r) => s + r.b機電, 0), mRows.reduce((s, r) => s + r.r機電, 0), yb, yr]]],
       ['未收帳款帳齡', [['天數', '筆數', '未收金額'], ...aging]],
       ['未收金額前十案件', [['案件', '筆數', '未收金額', '最久天數'], ...topCases.map((c) => [c.name, c.n, c.owe, c.old])]],
-    ], `請收款總覽-${Y}.xlsx`)
+    ], `請收款總覽-${rocY(Y)}.xlsx`)
   }
   const years = [thisYear - 2, thisYear - 1, thisYear, thisYear + 1]
   return (
     <>
-      <H1 doc="總覽">總覽 {Y} 年</H1>
+      <H1 doc="總覽">總覽 {rocY(Y)} 年</H1>
       <div className="toolbar">
         <div className="cz-field"><label htmlFor="yr">年度</label>
           <select id="yr" value={year} onChange={(e) => setYear(Number(e.target.value))}>
-            {years.map((y) => <option key={y} value={y}>{y} 年</option>)}
+            {years.map((y) => <option key={y} value={y}>{rocY(y)} 年</option>)}
           </select>
         </div>
         <button type="button" className="cz-btn cz-btn--primary" onClick={exportX}>匯出 Excel</button>
       </div>
       <div className="cz-focus">
-        <div className="cz-focus__main"><p>{Y} 年請款合計（依{basis}）</p><b>{money(yb)}</b></div>
-        <div><p>{Y} 年收款合計</p><b>{money(yr)}</b></div>
+        <div className="cz-focus__main"><p>{rocY(Y)} 年請款合計（依{basis}）</p><b>{money(yb)}</b></div>
+        <div><p>{rocY(Y)} 年收款合計</p><b>{money(yr)}</b></div>
         <div><p>目前未收帳款</p><b>{money(owe)}</b></div>
       </div>
       <p className="muted basis-note">營業額依<b>{basis}</b>歸月{basis === '發票日期' ? '；沒填發票日期的改用請款日' : ''}。資料截至 {at.toLocaleString('zh-TW', { hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}，重新整理可更新。
-        {fallback.length > 0 && <> <button type="button" className="linkbtn" onClick={() => setDrill({ k: 'fb', title: `${Y} 年缺發票日期、改用請款日的項目`, rows: fallback, col: 'bill' })}>{fallback.length} 筆改用請款日</button></>}</p>
-      {yt > 0 ? <p className="muted">土建＋機電年度目標 {money(yt)}，合計達成 {pct(yb / yt)}。</p> : <p className="muted">{Y} 年目標尚未設定，所以不顯示達成率。</p>}
+        {fallback.length > 0 && <> <button type="button" className="linkbtn" onClick={() => setDrill({ k: 'fb', title: `${rocY(Y)} 年缺發票日期、改用請款日的項目`, rows: fallback, col: 'bill' })}>{fallback.length} 筆改用請款日</button></>}</p>
+      {yt > 0 ? <p className="muted">土建＋機電年度目標 {money(yt)}，合計達成 {pct(yb / yt)}。</p> : <p className="muted">{rocY(Y)} 年目標尚未設定，所以不顯示達成率。</p>}
 
       <p className="muted">只計入算營業額的區塊（自建、修繕與平轉未採用的那組不計）。土建、機電分開看，目標也分開。</p>
       {UNITS.map((u) => {
@@ -121,11 +121,11 @@ export default function Overview({ params }) {
           <section key={u} className="ov-unit">
             <div className="unit-hd"><h2>{u}</h2></div>
             <div className="cz-focus">
-              <div className="cz-focus__main"><p>{Y} 年{u}請款</p><b>{money(yb_)}</b></div>
+              <div className="cz-focus__main"><p>{rocY(Y)} 年{u}請款</p><b>{money(yb_)}</b></div>
               <div><p>{u}年度目標</p><b>{yt_ ? money(yt_) : '未設定'}</b></div>
               <div><p>目標達成</p><b>{yt_ ? pct(yb_ / yt_) : '-'}</b></div>
             </div>
-            <p className="muted">{Y} 年{u}收款 {money(yr_)}</p>
+            <p className="muted">{rocY(Y)} 年{u}收款 {money(yr_)}</p>
             <div className="cz-tablewrap stack">
               <table className="cz-table">
                 <thead><tr><th>月份</th><th className="num">目標</th><th className="num">請款</th><th className="num">當月達成</th><th className="num">累計達成</th><th className="num">收款</th><th className="mob-hide">請款／收款</th></tr></thead>
@@ -215,10 +215,10 @@ export default function Overview({ params }) {
                   <tr key={i.id} className="click" onClick={() => { location.hash = `#/case/${encodeURIComponent(i.case_id)}?item=${i.id}` }}>
                     <td className="lead"><a href={`#/case/${encodeURIComponent(i.case_id)}?item=${i.id}`} onClick={(e) => e.stopPropagation()}>{i.case_name}</a>　<span className="muted">{i.unit}</span></td>
                     <td className="wrap-txt">{i.block_title}｜{i.name}</td>
-                    <td className="half" data-l="請款日">{i.bill_date ? i.bill_date.replaceAll('-', '/') : ''}</td>
+                    <td className="half" data-l="請款日">{fmtDate(i.bill_date)}</td>
                     <td className="num half" data-l="發票金額">{money(i.invoice_amount)}</td>
                     <td className="num half" data-l="未收">{money(Math.max(0, Number(i.invoice_amount || 0) - Number(i.received || 0)))}</td>
-                    <td className="wrap-txt" data-l="原因">{i.excluded_note || ''}{i.excluded_at ? <div className="muted">{i.excluded_by_name || ''} {i.excluded_at.slice(0, 10).replaceAll('-', '/')}</div> : null}</td>
+                    <td className="wrap-txt" data-l="原因">{i.excluded_note || ''}{i.excluded_at ? <div className="muted">{i.excluded_by_name || ''} {fmtDate(i.excluded_at.slice(0, 10))}</div> : null}</td>
                   </tr>
                 ))}
               </tbody>
@@ -244,8 +244,8 @@ function Drill({ d, refEl, onClose }) {
             return (
               <tr key={i.id}>
                 <td className="lead wrap-txt"><a href={href}>{i.case_name}</a> <span className="cz-tag">{i.unit}</span><div className="muted">{i.block_title}｜{i.name}</div></td>
-                <td className="dt half" data-l="請款日">{i.bill_date ? i.bill_date.replaceAll('-', '/') : ''}</td>
-                <td className="dt half" data-l="發票日期">{i.invoice_date ? i.invoice_date.replaceAll('-', '/') : <span className="muted">未填</span>}</td>
+                <td className="dt half" data-l="請款日">{fmtDate(i.bill_date)}</td>
+                <td className="dt half" data-l="發票日期">{i.invoice_date ? fmtDate(i.invoice_date) : <span className="muted">未填</span>}</td>
                 <td className="num half" data-l={d.col === 'owe' ? '未收金額' : '發票金額'}>{money(d.col === 'owe' ? i.owe : i.invoice_amount)}</td>
                 {d.col === 'owe' && <td className="num half" data-l="已請天數">{i.age} 天</td>}
               </tr>
