@@ -10,6 +10,12 @@ const isSelf = (cat) => /自建/.test(cat || '')
 const inSheet = (i) => !i.pz_shadow && (i.counts_revenue || (/自建|修繕/.test(i.category || '') && i.block_counts_revenue))
 
 // 每個算營業額的區塊一列合約；有請款中或本週收款時，每一批再多一列
+// 票期：支票顯示到期日（民國），匯款顯示「匯款」，沒記錄留空
+const payTerm = (rs) => {
+  const dues = [...new Set(rs.filter((r) => r.pay_method === '支票' && r.due_date).map((r) => r.due_date))].sort().map(roc)
+  if (dues.length) return dues.join('、')
+  return rs.length && rs.every((r) => r.pay_method === '匯款') ? '匯款' : ''
+}
 function contractRows(items0, receipts, unit, mon, sun, today) {
   const its = items0.filter((i) => i.unit === unit && inSheet(i) && !i.closed)
   const blocks = new Map()
@@ -56,7 +62,7 @@ function contractRows(items0, receipts, unit, mon, sun, today) {
     const byRec = new Map()
     for (const r of wk) { if (!byRec.has(r.receipt_date)) byRec.set(r.receipt_date, []); byRec.get(r.receipt_date).push(r) }
     const sub = []
-    for (const [d, rs] of [...byRec].sort()) sub.push({ recDate: d, recAmt: rs.reduce((s, r) => s + Number(r.amount), 0), recItems: [...new Set(rs.map((r) => r.item.name))].join('、') })
+    for (const [d, rs] of [...byRec].sort()) sub.push({ recDate: d, recAmt: rs.reduce((s, r) => s + Number(r.amount), 0), recItems: [...new Set(rs.map((r) => r.item.name))].join('、'), recTerm: payTerm(rs) })
     for (const [d, is] of [...byBill].sort()) {
       const exp = is.map((i) => i.expected_receipt_date).filter(Boolean).sort().pop() || ''
       sub.push({
@@ -107,7 +113,7 @@ export async function weeklyBuffer({ items: items0, receipts: rec0, targets, bas
     rows.sort((a, b) => Number(a.self) - Number(b.self))
     rows.forEach((r, k) => {
       const row = ws.addRow([k + 1, r.name, r.contract, r.changed, '', r.received, r.pending || 0, roc(r.billDate), r.billItems || '', roc(r.expDate),
-        roc(r.recDate), r.recAmt ?? '', r.recItems || '', '', r.billPct, r.payPct, r.left])
+        roc(r.recDate), r.recAmt ?? '', r.recItems || '', r.recTerm || '', r.billPct, r.payPct, r.left])
       row.eachCell({ includeEmpty: true }, (c, col) => {
         c.border = border
         c.alignment = { vertical: 'middle', wrapText: col === 9 || col === 13, horizontal: [1, 8, 10, 11, 14].includes(col) ? 'center' : [15, 16].includes(col) ? 'right' : undefined }

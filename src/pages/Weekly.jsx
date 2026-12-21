@@ -10,7 +10,7 @@ async function load() {
     fetchAll(() => sb.from('v_items')
       .select('id,case_id,case_name,company,category,unit,block_id,block_title,block_kind,block_counts_revenue,contract_amount,name,forecast_date,site_forecast_date,bill_date,invoice_date,invoice_amount,expected_receipt_date,calc_amount,received,status,counts_revenue,closed,pz_shadow,excluded')
       .order('case_id').order('block_seq').order('seq').order('id')),
-    fetchAll(() => sb.from('receipts').select('id,item_id,receipt_date,amount').order('receipt_date').order('id')),
+    fetchAll(() => sb.from('receipts').select('id,item_id,receipt_date,amount,pay_method,due_date').order('receipt_date').order('id')),
     sb.from('settings').select('*'), sb.from('annual_targets').select('*'),
   ])
   if (e1) throw new Error(`讀不到營業額認列設定（${e1.message}），暫停計算`)
