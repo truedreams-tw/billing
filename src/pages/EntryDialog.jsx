@@ -53,6 +53,7 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
     if (live.length && !f.bill_date) return fail('要先有請款日，才能登收款')
     if (live.some((r) => !r.receipt_date || r.amount == null)) return fail('每筆收款都要有收款日和金額', 'receipts')
     if (live.some((r) => r.receipt_date < f.bill_date)) return fail('收款日不可早於請款日', 'receipts')
+    if (live.some((r) => r.pay_method === '支票' && !r.due_date)) return fail('支票請填到期日', 'receipts')
     if (f.invoice_amount != null && rsum > Number(f.invoice_amount) + 1) return fail(`收款合計 ${money(rsum)} 超過發票金額`, 'receipts')
     setBusy(true); setUnknown(false)
     const upd = { ...f }
@@ -62,7 +63,8 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
     if (!isAdmin) delete upd.forecast_date
     if (upd.bill_date && !upd.invoice_date) upd.invoice_date = upd.bill_date
     const rows = rs.filter((r) => (r._del && r.id) || (!r._del && (!r.id || r._dirty)))
-      .map((r) => (r._del ? { id: r.id, del: true } : { id: r.id || null, receipt_date: r.receipt_date, amount: r.amount, note: r.note || null }))
+      .map((r) => (r._del ? { id: r.id, del: true } : { id: r.id || null, receipt_date: r.receipt_date, amount: r.amount, note: r.note || null,
+        pay_method: r.pay_method || null, due_date: r.pay_method === '支票' ? r.due_date || null : null }))
     // 項目欄位與收款一次存完；中途失敗就整筆不存
     const res = await runOp('save_item', { p_id: item.id, p_updated_at: item.updated_at, p_fields: upd, p_receipts: rows }, op)
     setBusy(false)
@@ -127,12 +129,13 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
         <div className="row" key={r.id || `n${idx}`}>
           <DateField label="收款日" value={r.receipt_date} onChange={(v) => setR(idx, 'receipt_date', v)} />
           <MoneyField label="收款金額" value={r.amount} onChange={(v) => setR(idx, 'amount', v)} error={r.amount === undefined ? '請輸入數字' : rBad(r) && r.amount == null ? '請填金額' : ''} />
+          <PayMethod idx={idx} r={r} setR={setR} bad={rBad(r)} />
           <button type="button" className="cz-btn cz-btn--sm" onClick={() => delR(idx)}>刪除這筆</button>
         </div>
       ))}
       <p className="muted" role="status">收款合計 {money(rsum)}{f.invoice_amount != null ? `／發票金額 ${money(f.invoice_amount)}${rsum >= Number(f.invoice_amount) - 1 && rsum > 0 ? '（已收齊）' : ''}` : ''}</p>
       <p><button type="button" className="cz-btn cz-btn--sm" disabled={!f.bill_date}
-        onClick={() => setRs((xs) => [...xs, { receipt_date: null, amount: f.invoice_amount != null ? Math.max(0, Number(f.invoice_amount) - rsum) : null }])}>
+        onClick={() => setRs((xs) => [...xs, { receipt_date: null, pay_method: '匯款', due_date: null, amount: f.invoice_amount != null ? Math.max(0, Number(f.invoice_amount) - rsum) : null }])}>
         ＋新增一筆收款</button>{!f.bill_date && <span className="muted"> 先填請款日才能登收款</span>}</p>
       <TextField label="備註" multiline value={f.note} onChange={set('note')} />
       {canStruct && (
@@ -148,3 +151,18 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
   )
 }
 
+
+// 收款方式：匯款／支票（支票要填到期日＝可兌現日，可能早於收款日）
+function PayMethod({ idx, r, setR, bad }) {
+  return <>
+    <div className="cz-field">
+      <label htmlFor={`pm${idx}`}>收款方式</label>
+      <select id={`pm${idx}`} value={r.pay_method || ''} onChange={(e) => setR(idx, 'pay_method', e.target.value || null)}>
+        {!r.pay_method && <option value="">未記錄</option>}
+        <option value="匯款">匯款</option>
+        <option value="支票">支票</option>
+      </select>
+    </div>
+    {r.pay_method === '支票' && <DateField label="票據到期日" value={r.due_date} onChange={(v) => setR(idx, 'due_date', v)} hint={bad && !r.due_date ? '請填到期日' : '財務通知上的到期日'} />}
+  </>
+}

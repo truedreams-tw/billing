@@ -211,7 +211,8 @@ function DateCells({ i, rs, today }) {
   const pd = planDate(i)
   const late = !i.bill_date && pd && pd < today
   const slip = siteSlip(i)
-  const last = rs.length ? rs[rs.length - 1].receipt_date : null
+  const lastR = rs.length ? rs[rs.length - 1] : null
+  const last = lastR?.receipt_date || null
   return <>
     <td className={`dcol half o4${pd ? '' : ' empty'}${late ? ' late' : ''}`} data-l="預估請款"
       title={i.site_forecast_date ? `內控 ${fmtDate(i.forecast_date) || '未填'}・工地 ${fmtDate(i.site_forecast_date)}` : '內控預估'}>
@@ -219,6 +220,6 @@ function DateCells({ i, rs, today }) {
       {i.site_forecast_date && <small className="dsub">工地{slip ? <b className={slip > 0 ? 'slip-late' : 'slip-early'}>・{slip > 0 ? `晚 ${slip} 天` : `早 ${-slip} 天`}</b> : ''}</small>}
     </td>
     <td className={`dcol half o4${i.bill_date ? '' : ' empty'}`} data-l="請款日">{md(i.bill_date, y) || '—'}</td>
-    <td className={`dcol half o4${last ? '' : ' empty'}`} data-l="收款日">{md(last, y) || '—'}{rs.length > 1 && <small className="dsub">共 {rs.length} 次</small>}</td>
+    <td className={`dcol half o4${last ? '' : ' empty'}`} data-l="收款日">{md(last, y) || '—'}{lastR?.pay_method === '支票' && <small className="dsub">支票・到期 {md(lastR.due_date, y)}</small>}{rs.length > 1 && <small className="dsub">共 {rs.length} 次</small>}</td>
   </>
 }

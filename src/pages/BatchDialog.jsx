@@ -13,6 +13,8 @@ export default function BatchDialog({ mode, c, items, all, onClose, onSaved }) {
   const [invDate, setInvDate] = useState(null)
   const [invNo, setInvNo] = useState('')
   const [exp, setExp] = useState(null)
+  const [pm, setPm] = useState('匯款')
+  const [due, setDue] = useState(null)
   const ded = Object.fromEntries(items.map((i) => [i.id, deductOf(i, all, c)]))
   const net = (i) => Math.round(Number(i.calc_amount || 0) - ded[i.id].pre - ded[i.id].ret)
   const [amt, setAmt] = useState(() => Object.fromEntries(items.map((i) => [i.id, bill ? net(i) : openAmount(i)])))
@@ -38,6 +40,7 @@ export default function BatchDialog({ mode, c, items, all, onClose, onSaved }) {
       const over = items.find((i) => Number(amt[i.id]) > openAmount(i) + 1)
       if (over) return setErr(`「${over.name}」收款 ${money(amt[over.id])} 超過未收 ${money(openAmount(over))}`), setBad(over.id), false
       if (!total) return setErr('收款金額合計為 0'), false
+      if (pm === '支票' && !due) return setErr('支票請填到期日'), false
     }
     return true
   }
@@ -46,7 +49,7 @@ export default function BatchDialog({ mode, c, items, all, onClose, onSaved }) {
     const r = bill
       ? await runOp('bill_items', { p_bill_date: d, p_invoice_date: invDate, p_invoice_no: invNo || null, p_expected: exp,
         p_rows: items.map((i) => ({ id: i.id, updated_at: i.updated_at, invoice_amount: amt[i.id], diff_reason: why[i.id] || null, prepay_deduct: ded[i.id].pre, retention_deduct: ded[i.id].ret })) }, op)
-      : await runOp('receive_items', { p_date: d, p_rows: items.map((i) => ({ id: i.id, amount: amt[i.id] })) }, op)
+      : await runOp('receive_items', { p_date: d, p_rows: items.map((i) => ({ id: i.id, amount: amt[i.id] })), p_method: pm, p_due: pm === '支票' ? due : null }, op)
     setBusy(false)
     if (r.ok) onSaved(); else { setErr(r.error); setUnknown(!!r.unknown); setConfirm(false) }
   }
@@ -67,6 +70,7 @@ export default function BatchDialog({ mode, c, items, all, onClose, onSaved }) {
             <dt>{bill ? '請款日' : '收款日'}</dt><dd>{fmtDate(d)}</dd>
             {bill && <><dt>發票日期</dt><dd>{fmtDate(invDate || d)}</dd></>}
             {bill && invNo && <><dt>發票號碼</dt><dd>{invNo}</dd></>}
+            {!bill && <><dt>收款方式</dt><dd>{pm}{pm === '支票' ? `（到期日 ${fmtDate(due)}）` : ''}</dd></>}
             <dt>項目數</dt><dd>{items.length} 項</dd>
             <dt>{bill ? '發票金額合計' : '收款合計'}</dt><dd><b>{money(total)}</b></dd>
             {!bill && <><dt>收款後這些項目還未收</dt><dd>{money(leftAfter)}</dd></>}
@@ -75,10 +79,15 @@ export default function BatchDialog({ mode, c, items, all, onClose, onSaved }) {
         </div>
       ) : (<>
         <div className="grid2">
-          <DateField label={bill ? '請款日' : '收款日'} value={d} onChange={setD} hint="可打 12/20、12.20 或 1220" />
+          <DateField label={bill ? '請款日' : '收款日'} value={d} onChange={setD} hint={bill ? '可打 12/20、12.20 或 1220' : '用財務通知上的日期（公司收到款項或票據）'} />
           {bill && <DateField label="發票日期" value={invDate} onChange={setInvDate} hint="空白＝同請款日" />}
           {bill && <TextField label="發票號碼" value={invNo} onChange={setInvNo} plain />}
           {bill && <DateField label="預計收款日" value={exp} onChange={setExp} />}
+          {!bill && <div className="cz-field">
+            <label htmlFor="bpm">收款方式</label>
+            <select id="bpm" value={pm} onChange={(e) => setPm(e.target.value)}><option value="匯款">匯款</option><option value="支票">支票</option></select>
+          </div>}
+          {!bill && pm === '支票' && <DateField label="票據到期日" value={due} onChange={setDue} hint="財務通知上的到期日，可早於收款日" />}
         </div>
         <h3>{bill ? '各項發票金額' : '各項收款金額'}</h3>
         {items.map((i) => {
