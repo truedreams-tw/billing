@@ -44,7 +44,7 @@ function Item({ it, token, needName, sent, onSent }) {
     )
   }
   return (
-    <div className="site-item">
+    <div className="site-item" onInput={() => setErr('')} onClick={(e) => { if (e.target.closest('.choice button')) setErr('') }}>
       <h3 className="mt0">{title}</h3>
       <p className="muted">{it.block_title}・目前預估請款日：{it.forecast_date ? fmtDate(it.forecast_date) : '未填'}{overdue && <> <span className="cz-tag cz-tag--danger">已過預估日</span></>}</p>
       <div className="choice" role="group" aria-label={`${title}的目前狀況`}>

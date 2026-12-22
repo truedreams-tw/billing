@@ -110,7 +110,7 @@ function nextOnEnter(e) {
 }
 
 // 對話框：手機全螢幕、按鈕列固定在底部；點背景不關閉；有修改時關閉前先確認
-export function Dialog({ title, onClose, children, actions, dirty, small, side }) {
+export function Dialog({ title, onClose, children, actions, dirty, small, side, onEdit }) {
   const box = useRef(null)
   const closeRef = useRef(onClose)
   const dirtyRef = useRef(dirty)
@@ -147,7 +147,7 @@ export function Dialog({ title, onClose, children, actions, dirty, small, side }
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </div>
-        <div className="dlg-body" onKeyDown={side ? nextOnEnter : undefined}>{children}</div>
+        <div className="dlg-body" onKeyDown={side ? nextOnEnter : undefined} onInput={onEdit} onClick={onEdit ? (e) => { if (e.target.closest('button[aria-pressed], input[type=checkbox], input[type=radio]')) onEdit() } : undefined}>{children}</div>
         {actions && <div className="cz-actions">{typeof actions === 'function' ? actions(requestClose) : actions}</div>}
       </div>
       {askEl}

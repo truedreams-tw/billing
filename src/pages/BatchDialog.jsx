@@ -55,7 +55,7 @@ export default function BatchDialog({ mode, c, items, all, onClose, onSaved }) {
   }
   const recheck = async () => { setBusy(true); const r = await checkOp(op); setBusy(false); if (r.ok) onSaved(); else { setErr(r.error); setUnknown(!!r.unknown) } }
   return (
-    <Dialog title={`${bill ? '批次請款' : '批次收款'}（${items.length} 項）`} onClose={onClose} dirty
+    <Dialog onEdit={() => { if (!unknown) setErr('') }} title={`${bill ? '批次請款' : '批次收款'}（${items.length} 項）`} onClose={onClose} dirty
       actions={(closeIt) => <>
         <button type="button" className="cz-btn" onClick={confirm ? () => setConfirm(false) : closeIt}>{confirm ? '回去修改' : '取消'}</button>
         {unknown ? <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={recheck}>{busy ? '查詢中…' : '查詢儲存結果'}</button>

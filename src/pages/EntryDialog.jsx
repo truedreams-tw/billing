@@ -89,7 +89,7 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
   }
   const rBad = (r) => errAt === 'receipts' && (!r.receipt_date || r.amount == null || (f.bill_date && r.receipt_date < f.bill_date))
   return (
-    <Dialog side title={`${item.case_name}｜${item.unit}｜${item.name}`} onClose={onClose} dirty={dirty}
+    <Dialog onEdit={() => { if (!unknown) { setErr(''); setErrAt('') } }} side title={`${item.case_name}｜${item.unit}｜${item.name}`} onClose={onClose} dirty={dirty}
       actions={(close) => <>
         <button type="button" className="cz-btn" onClick={close}>取消</button>
         {unknown ? <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={recheck}>{busy ? '查詢中…' : '查詢儲存結果'}</button>
@@ -199,7 +199,7 @@ function VoidMark({ item, hasReceipts, onSaved }) {
     if (r.ok) onSaved(); else setErr(r.error)
   }
   return (
-    <div className="void-mark">
+    <div className="void-mark" onInput={() => setErr('')}>
       <div className="cz-field">
         <label htmlFor="void-k">合約狀態（管理者）</label>
         <select id="void-k" value={kind} onChange={(e) => setKind(e.target.value)}>

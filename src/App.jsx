@@ -85,7 +85,7 @@ function Login() {
       <AppHeader />
       <main className="wrap narrow">
         <H1 doc="登入">登入</H1>
-        <form onSubmit={submit} className="form-stack">
+        <form onSubmit={submit} className="form-stack" onInput={() => setErr('')}>
           <TextField label="帳號" value={u} onChange={setU} autoComplete="username" plain hint="公司 email @ 前面的英數字" />
           <TextField label="密碼" type="password" value={p} onChange={setP} autoComplete="current-password" />
           {err && <p className="err" role="alert">{err}</p>}
