@@ -22,6 +22,17 @@ export const planDate = (i) => i.site_forecast_date || i.forecast_date || null
 export const siteSlip = (i) => (i.site_forecast_date && i.forecast_date ? dayDiff(i.site_forecast_date, i.forecast_date) : null)
 // 逾期未請：預估請款日已過還沒請
 export const isLateBill = (i, today) => isUnbilled(i) && !!planDate(i) && planDate(i) < today
+// 兩週內應請款：預估請款日在今天到 14 天後（含兩端）
+export const SOON_DAYS = 14
+export const isSoonBill = (i, today) => isUnbilled(i) && !!planDate(i) && planDate(i) >= today && planDate(i) <= addDays(today, SOON_DAYS)
+// 待補預估日：還沒請款、也沒有任何預估請款日
+export const needsForecast = (i) => isUnbilled(i) && !planDate(i)
+// 待辦與案件頁共用的三種請款篩選（同一套判斷）
+export const BILL_FILTERS = [
+  { k: 'late', t: '逾期未請款', hint: '預估請款日已過，還沒有請款日。', test: isLateBill },
+  { k: 'soon', t: '兩週內應請款', hint: '預估請款日在今天起 14 天內（含今天）。', test: isSoonBill },
+  { k: 'nofc', t: '待補預估日', hint: '還沒請款，也沒有內控或工地預估請款日。', test: (i) => needsForecast(i) },
+]
 // 已請款天數
 export const billedDays = (i, today) => (i.bill_date ? dayDiff(today, i.bill_date) : null)
 export const lateDays = (i, today) => (planDate(i) ? dayDiff(today, planDate(i)) : null)

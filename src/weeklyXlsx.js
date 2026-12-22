@@ -17,10 +17,11 @@ const payTerm = (rs) => {
   return rs.length && rs.every((r) => r.pay_method === '匯款') ? '匯款' : ''
 }
 function contractRows(items0, receipts, unit, mon, sun, today) {
-  const its = items0.filter((i) => i.unit === unit && inSheet(i) && !i.closed)
+  // 明細只列週表勾選的案件；下方統計照全部
+  const its = items0.filter((i) => i.unit === unit && inSheet(i) && !i.closed && i.in_weekly !== false)
   const blocks = new Map()
   for (const i of its) {
-    if (!blocks.has(i.block_id)) blocks.set(i.block_id, { id: i.block_id, case_id: i.case_id, case_name: i.case_name, title: i.block_title, kind: i.block_kind, contract: Number(i.contract_amount || 0), category: i.category, closed: i.closed, items: [] })
+    if (!blocks.has(i.block_id)) blocks.set(i.block_id, { id: i.block_id, case_id: i.case_id, case_sort: i.case_sort ?? 999, case_name: i.case_name, title: i.block_title, kind: i.block_kind, contract: Number(i.contract_amount || 0), category: i.category, closed: i.closed, items: [] })
     blocks.get(i.block_id).items.push(i)
   }
   const rec = new Map()
@@ -71,7 +72,7 @@ function contractRows(items0, receipts, unit, mon, sun, today) {
       })
     }
     if (!sub.length) sub.push({})
-    for (const s of sub) out.push({ ...base, pending: 0, ...s, case_id: b.case_id, self })
+    for (const s of sub) out.push({ ...base, pending: 0, ...s, case_id: b.case_id, case_sort: b.case_sort, self })
   }
   return out
 }
@@ -109,8 +110,8 @@ export async function weeklyBuffer({ items: items0, receipts: rec0, targets, bas
     })
     hr.height = 32
     const rows = contractRows(items, receipts, unit, mon, sun, today)
-    // 一般案在前、自建案在後，與原週表相同
-    rows.sort((a, b) => Number(a.self) - Number(b.self))
+    // 一般案在前、自建案在後，同類照週表頁設定的案件順序
+    rows.sort((a, b) => Number(a.self) - Number(b.self) || a.case_sort - b.case_sort)
     rows.forEach((r, k) => {
       const row = ws.addRow([k + 1, r.name, r.contract, r.changed, '', r.received, r.pending || 0, roc(r.billDate), r.billItems || '', roc(r.expDate),
         roc(r.recDate), r.recAmt ?? '', r.recItems || '', r.recTerm || '', r.billPct, r.payPct, r.left])

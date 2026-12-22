@@ -118,52 +118,73 @@ export function AddItemDialog({ block: b, items, onClose, onSaved }) {
 }
 
 // ---------- 拆分未請款項目 ----------
-// 最後一筆自動補足，合計一定等於原項目
+// 比例項目可以打比例或金額（兩格連動），最後一筆自動補足，合計一定等於原項目。
+// 只要有一筆是打金額（或原項目是固定金額），就整批用金額存，避免比例換算的 1 元尾差。
+const r8 = (x) => Math.round(x * 1e8) / 1e8
 export function SplitDialog({ item, onClose, onSaved }) {
   const byRatio = item.ratio != null
-  const total = byRatio ? Number(item.ratio) : Number(item.est_amount ?? item.calc_amount ?? 0)
-  const half = byRatio ? Math.round(total / 2 * 1e8) / 1e8 : Math.round(total / 2)
-  const [parts, setParts] = useState([{ name: `${item.name}-1`, v: half }, { name: `${item.name}-2`, v: null }])
+  const R = byRatio ? Number(item.ratio) : null
+  const A = byRatio ? Number(item.calc_amount ?? 0) : Number(item.est_amount ?? item.calc_amount ?? 0)
+  const dual = byRatio && A > 0
+  const ratioOf = (p) => (p.r != null ? p.r : r8((Number(p.amt || 0) / A) * R))
+  const init = dual ? { r: r8(R / 2), amt: Math.round(A / 2 * 1) } : byRatio ? { r: r8(R / 2) } : { amt: Math.round(A / 2) }
+  if (dual) init.amt = Math.round((init.r / R) * A)
+  const [parts, setParts] = useState([{ name: `${item.name}-1`, ...init }, { name: `${item.name}-2` }])
   const o = useOp()
   const head = parts.slice(0, -1)
-  const used = head.reduce((s, p) => s + Number(p.v || 0), 0)
-  const last = byRatio ? Math.round((total - used) * 1e8) / 1e8 : Math.round(total - used)
-  const vals = [...head.map((p) => p.v), last]
   const set = (k, patch) => setParts((ps) => ps.map((p, j) => (j === k ? { ...p, ...patch } : p)))
   const names = parts.map((p) => p.name.trim())
+  // 最後一筆＝原項目減前面各筆
+  const lastAmt = A - head.reduce((t, p) => t + Number(p.amt || 0), 0)
+  const lastR = byRatio ? r8(R - head.reduce((t, p) => t + (dual ? ratioOf(p) : Number(p.r || 0)), 0)) : null
+  const useAmt = dual && (!!item.amount_locked || head.some((p) => p.r == null))
+  const bad = (v) => v == null || Number.isNaN(v)
   const problem = names.some((n) => !n) ? '每一筆都要有名稱'
     : new Set(names).size < names.length ? '拆分後的名稱不可重複'
-      : vals.some((v) => v == null || v === undefined || Number.isNaN(v)) ? '請填每一筆的' + (byRatio ? '比例' : '金額')
-        : vals.some((v) => (byRatio ? v <= 0 : v === 0)) ? `最後一筆「${names[names.length - 1]}」會是 ${byRatio ? pct(last) : money(last)}，前面填太多了` : ''
+      : head.some((p) => (byRatio && !dual ? bad(p.r) : bad(p.amt) || p.amt === undefined)) ? '請填每一筆的' + (byRatio && !dual ? '比例' : '金額或比例')
+        : head.some((p) => (dual || !byRatio ? Number(p.amt) <= 0 && A > 0 : p.r <= 0)) ? '每一筆都要大於 0'
+          : (byRatio ? lastR <= 0 : lastAmt === 0) || (dual && lastAmt <= 0) ? `最後一筆「${names[names.length - 1]}」會是 ${byRatio && !dual ? pct(lastR) : money(lastAmt)}，前面填太多了` : ''
   const save = () => {
     if (problem) return o.setErr(problem)
-    return o.run('split_item', {
-      p_id: item.id, p_updated_at: item.updated_at,
-      p_parts: parts.map((p, k) => (byRatio ? { name: names[k], ratio: vals[k] } : { name: names[k], amount: vals[k] })),
-    }, (d) => onSaved(d?.ids || [item.id]))
+    const rows = parts.map((p, k) => {
+      const isLast = k === parts.length - 1
+      if (!byRatio) return { name: names[k], amount: isLast ? lastAmt : p.amt }
+      const ratio = isLast ? lastR : dual ? ratioOf(p) : p.r
+      return useAmt ? { name: names[k], ratio, amount: isLast ? lastAmt : p.amt } : { name: names[k], ratio }
+    })
+    return o.run('split_item', { p_id: item.id, p_updated_at: item.updated_at, p_parts: rows }, (d) => onSaved(d?.ids || [item.id]))
   }
-  const amtOf = (v) => (byRatio && item.contract_amount ? `＝ ${money(Math.round(v * item.contract_amount))} 元` : '')
+  const addRow = () => setParts((ps) => {
+    const last = { ...ps[ps.length - 1] }
+    if (dual) { last.amt = lastAmt > 0 ? lastAmt : null; last.r = lastAmt > 0 && !useAmt ? lastR : null } else if (byRatio) last.r = lastR > 0 ? lastR : null; else last.amt = lastAmt || null
+    return [...ps.slice(0, -1), last, { name: `${item.name}-${ps.length + 1}` }]
+  })
   return (
     <Dialog title={`拆分｜${item.name}`} onClose={onClose} dirty
       actions={(closeIt) => <SaveButtons o={o} closeIt={closeIt} label={`拆成 ${parts.length} 筆`} onSave={save} onOk={(d) => onSaved(d?.ids || [item.id])} />}>
-      <p>原項目{byRatio ? `比例 ${pct(total)}（${money(item.calc_amount)} 元）` : `金額 ${money(total)} 元`}。最後一筆會自動補足差額，合計一定等於原項目。</p>
+      <p>原項目{byRatio ? `比例 ${pct(R)}，金額 ${money(A)} 元` : `金額 ${money(A)} 元`}。{dual ? '每一筆可以打金額或比例，另一格會自動換算；' : ''}最後一筆自動補足差額，合計一定等於原項目。</p>
+      {useAmt && <p className="muted">有打金額{item.amount_locked ? '（或原項目是固定金額）' : ''}，存檔後各筆用你打的金額，比例只供參考。</p>}
       {parts.map((p, k) => {
         const isLast = k === parts.length - 1
         return (
-          <div key={k} className="split-row">
+          <div key={k} className={`split-row${dual ? ' dual' : ''}`}>
             <TextField label={`第 ${k + 1} 筆名稱`} value={p.name} onChange={(v) => set(k, { name: v })} />
             {isLast
-              ? <div className="cz-field"><span className="lbl">{byRatio ? '比例（自動補足）' : '金額（自動補足）'}</span>
-                <p className={`calc${(byRatio ? last <= 0 : last === 0) ? ' err' : ''}`}>{byRatio ? `${pctText(last)}%` : money(last)} <span className="muted">{byRatio ? amtOf(last) : ''}</span></p></div>
-              : byRatio
-                ? <TextField label="比例（%）" value={p.t ?? pctText(p.v)} plain hint={p.v ? amtOf(p.v) : ''}
-                  onChange={(t) => set(k, { t, v: parsePct(t) })} />
-                : <MoneyField label="金額" value={p.v} onChange={(v) => set(k, { v })} />}
+              ? <div className="cz-field"><span className="lbl">{dual ? '金額／比例（自動補足）' : byRatio ? '比例（自動補足）' : '金額（自動補足）'}</span>
+                <p className={`calc${problem.startsWith('最後') ? ' err' : ''}`}>{dual ? <>{money(lastAmt)} <span className="muted">{pctText(lastR)}%</span></> : byRatio ? `${pctText(lastR)}%` : money(lastAmt)}</p></div>
+              : dual ? <>
+                <MoneyField label="金額" value={p.amt} onChange={(v) => set(k, { amt: v, r: null, t: undefined })} />
+                <TextField label="比例（%）" value={p.t ?? pctText(ratioOf(p))} plain
+                  onChange={(t) => { const r = parsePct(t); set(k, { t, r, amt: r == null ? null : Math.round((r / R) * A) }) }} />
+              </>
+                : byRatio
+                  ? <TextField label="比例（%）" value={p.t ?? pctText(p.r)} plain onChange={(t) => set(k, { t, r: parsePct(t) })} />
+                  : <MoneyField label="金額" value={p.amt} onChange={(v) => set(k, { amt: v })} />}
             {parts.length > 2 && <button type="button" className="linkbtn" onClick={() => setParts((ps) => ps.filter((_, j) => j !== k))}>移除這筆</button>}
           </div>
         )
       })}
-      {parts.length < 10 && <button type="button" className="cz-btn cz-btn--sm" onClick={() => setParts((ps) => [...ps.slice(0, -1), { ...ps[ps.length - 1], v: last > 0 ? last : null, t: undefined }, { name: `${item.name}-${ps.length + 1}`, v: null }])}>＋再多拆一筆</button>}
+      {parts.length < 10 && <button type="button" className="cz-btn cz-btn--sm" onClick={addRow}>＋再多拆一筆</button>}
       {problem && <p className="warn-line" role="status">{problem}</p>}
       <OpError err={o.err} />
     </Dialog>
@@ -216,9 +237,14 @@ export function UnitSummary({ title, blocks, items }) {
   const w = (v) => `${Math.max(0, Math.min(100, (v / s.contract) * 100))}%`
   const recvPart = Math.min(s.recv, s.contract)
   const openPart = Math.min(s.open, Math.max(0, s.contract - recvPart))
+  // 「其它」不算進合約進度，另外提醒還有未收
+  const otherIds = new Set(blocks.filter((b) => b.kind === '其它').map((b) => b.id))
+  const otherOpen = items.filter((i) => otherIds.has(i.block_id) && i.bill_date && !i.excluded)
+    .reduce((t, i) => t + Math.max(0, Number(i.invoice_amount || 0) - Number(i.received || 0)), 0)
   return (
     <div className="unit-sum">
       <h2>{title}</h2>
+      <p className="muted sb-cap">合約收款進度（主約＋追加減＋平轉）</p>
       <div className="stack-bar" role="img" aria-label={`${title}：已收 ${pct(s.recv / s.contract)}，已請未收 ${pct(s.open / s.contract)}`}>
         <span className="sb-recv" style={{ width: w(recvPart) }} />
         <span className="sb-open" style={{ width: w(openPart) }} />
@@ -229,6 +255,7 @@ export function UnitSummary({ title, blocks, items }) {
         <div><dt><i className="dot sb-open" />已請未收</dt><dd>{money(s.open)}</dd></div>
         <div><dt><i className="dot sb-none" />未請款</dt><dd>{money(s.unbilled)}</dd></div>
       </dl>
+      {otherOpen > 0 && <p className="cz-hint cz-hint-warn">「其它」款項另有 {money(otherOpen)} 元已請未收，不在上面的進度內。</p>}
     </div>
   )
 }
