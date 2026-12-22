@@ -1,0 +1,40 @@
+/* 新增案件頁 */
+.nc-sec{margin-top:var(--space-8)}
+.nc-sec>h2{margin:0 0 var(--space-4)}
+@media (min-width:900px){.nc-sec>.grid2{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.nc-sec tr.sum td,.nc-sec tr.sum td:first-child{background:var(--surface-muted)}
+.nc-sec>.grid2{margin-bottom:var(--space-3)}
+.nc-sub{max-width:480px;margin:0 0 var(--space-4) 28px}
+.nc-add{display:flex;flex-wrap:wrap;gap:var(--space-3);margin:var(--space-3) 0}
+.nc-paste{display:grid;gap:var(--space-3);justify-items:start;margin:var(--space-4) 0}
+.nc-paste .cz-field{width:100%}
+.nc-paste textarea{min-height:140px;width:100%;font-family:inherit}
+.nc-pre{white-space:pre-line}
+.nc-card{margin-top:var(--space-6);padding:var(--space-5,20px);border:1px solid var(--line);border-top:3px solid var(--ink);background:var(--surface)}
+.nc-card .blk-hd .danger-link{margin-left:auto}
+.danger-link{color:var(--danger);min-height:44px}
+.nc-tax{margin:var(--space-4) 0}
+.nc-rows{margin:var(--space-4) 0 var(--space-3)}
+.nc-rows input{width:100%;min-height:44px;padding:0 10px;border:1px solid var(--control);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:400 15px/24px var(--font-sans)}
+.nc-rows input[aria-invalid=true]{border:2px solid var(--danger)}
+.nc-rows .cz-table td{padding:6px 8px;vertical-align:middle}
+.nc-rows .cz-table th{padding:8px}
+.nc-rows .nc-no{width:36px;color:var(--brand-grey);position:static}
+.nc-rows .nc-name{min-width:240px;width:45%;white-space:normal}
+.nc-rows .nc-pct{width:88px}
+.nc-rows .nc-amt{width:140px}
+.nc-rows .nc-date{width:120px}
+.nc-act{white-space:nowrap}
+.nc-act .linkbtn{min-height:44px}
+.nc-act .linkbtn+.linkbtn{margin-left:12px}
+.nc-probs{margin:var(--space-3) 0;padding:8px 12px 8px 32px;border-left:4px solid var(--warning);background:var(--warning-tint);font-size:14px;line-height:24px}
+.nc-probs.bad{border-left-color:var(--danger)}
+.nc-left{margin:var(--space-2) 0;font-size:14px;line-height:22px}
+@media (max-width:600px){
+  .nc-sub{margin-left:0}
+  .nc-add .cz-btn{width:100%}
+  .nc-card{padding:16px 12px}
+  .nc-rows .nc-no{display:none!important}
+  .nc-rows .nc-name{width:auto}
+  .nc-rows .nc-pct,.nc-rows .nc-amt,.nc-rows .nc-date{width:100%}
+}

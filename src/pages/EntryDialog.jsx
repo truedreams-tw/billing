@@ -49,6 +49,9 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
     setErr(''); setErrAt('')
     if (Object.values(f).some((v) => v === undefined) || rs.some((r) => !r._del && (r.receipt_date === undefined || r.amount === undefined))) return fail('有欄位格式不正確，請看紅字修正')
     if (f.bill_date && (f.invoice_amount == null)) return fail('有請款日時，請填發票金額', 'invoice_amount')
+    // 新登請款（含發票作廢後重開）一定要填預計收款日；以前請款但沒填的舊項目只提醒
+    if (!item.bill_date && f.bill_date && !f.expected_receipt_date) return fail('新登請款要填預計收款日', 'expected_receipt_date')
+    if (f.expected_receipt_date && f.bill_date && f.expected_receipt_date < f.bill_date) return fail('預計收款日不可早於請款日', 'expected_receipt_date')
     if (needReason && !(f.diff_reason || '').trim()) return fail(`發票金額與應請金額差 ${money(diff)} 元，請填差額原因`, 'diff_reason')
     const live = rs.filter((r) => !r._del)
     if (live.length && !f.bill_date) return fail('要先有請款日，才能登收款')
@@ -89,7 +92,7 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
   }
   const rBad = (r) => errAt === 'receipts' && (!r.receipt_date || r.amount == null || (f.bill_date && r.receipt_date < f.bill_date))
   return (
-    <Dialog side title={`${item.case_name}｜${item.unit}｜${item.name}`} onClose={onClose} dirty={dirty}
+    <Dialog onEdit={() => { if (!unknown) { setErr(''); setErrAt('') } }} side title={`${item.case_name}｜${item.unit}｜${item.name}`} onClose={onClose} dirty={dirty}
       actions={(close) => <>
         <button type="button" className="cz-btn" onClick={close}>取消</button>
         {unknown ? <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={recheck}>{busy ? '查詢中…' : '查詢儲存結果'}</button>
@@ -118,8 +121,8 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
       </div>
       {(showPre || showRet) && (
         <div className="grid2">
-          {showPre && <MoneyField label="扣回預付款" value={f.prepay_deduct} onChange={set('prepay_deduct')} hint={item.bill_date ? '' : '依同區塊已請款項目的比例預估，可修改'} />}
-          {showRet && <MoneyField label="扣保留款" value={f.retention_deduct} onChange={set('retention_deduct')} hint={item.bill_date ? '' : '依同區塊已請款項目的比例預估，可修改'} />}
+          {showPre && <MoneyField label="扣回預付款" value={f.prepay_deduct} onChange={set('prepay_deduct')} hint={item.bill_date ? '' : (c?.prepay_rate ? `依案件設定 ${pct(c.prepay_rate)} 估算，可修改` : '依同區塊已請款項目的比例預估，可修改')} />}
+          {showRet && <MoneyField label="扣保留款" value={f.retention_deduct} onChange={set('retention_deduct')} hint={item.bill_date ? '' : (c?.retention_rate ? `依案件設定 ${pct(c.retention_rate)} 估算，可修改` : '依同區塊已請款項目的比例預估，可修改')} />}
         </div>
       )}
       {(showPre || showRet) && <p className="muted">應請金額＝計算金額 {money(calc)}{showPre ? ` − 扣回預付款 ${money(f.prepay_deduct || 0)}` : ''}{showRet ? ` − 扣保留款 ${money(f.retention_deduct || 0)}` : ''} ＝ {money(net)}</p>}
@@ -129,7 +132,9 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
       <div className="grid2 mt4">
         <DateField label="發票日期" value={f.invoice_date} onChange={set('invoice_date')} hint="預設同請款日，跨年開發票時再改" />
         <TextField label="發票號碼" value={f.invoice_no} onChange={set('invoice_no')} plain />
-        <DateField label="預計收款日" value={f.expected_receipt_date} onChange={set('expected_receipt_date')} />
+        <DateField label={f.bill_date ? '預計收款日（必填）' : '預計收款日'} value={f.expected_receipt_date} onChange={set('expected_receipt_date')}
+          error={errAt === 'expected_receipt_date' ? err : ''}
+          hint={item.bill_date && f.bill_date && !f.expected_receipt_date ? '這筆以前請款時沒填，建議補上' : '依合約付款天數估，例如請款後 30 天'} />
       </div>
       <h3 className="sec-h">收款</h3>
       {rs.map((r, idx) => !r._del && (
@@ -199,7 +204,7 @@ function VoidMark({ item, hasReceipts, onSaved }) {
     if (r.ok) onSaved(); else setErr(r.error)
   }
   return (
-    <div className="void-mark">
+    <div className="void-mark" onInput={() => setErr('')}>
       <div className="cz-field">
         <label htmlFor="void-k">合約狀態（管理者）</label>
         <select id="void-k" value={kind} onChange={(e) => setKind(e.target.value)}>

@@ -12,7 +12,12 @@ import CaseSettings from './CaseSettings.jsx'
 async function load(id) {
   const { data: c, error } = await sb.from('cases').select('*').eq('id', id).maybeSingle()
   if (error) throw error
-  if (!c) throw new Error('找不到這個案件')
+  if (!c) {
+    // 案號改過：用舊案號的網址也能開，直接轉到新案號
+    const { data: moved } = await sb.from('cases').select('id').contains('old_ids', [id]).limit(1)
+    if (moved?.length) { location.replace(`#/case/${encodeURIComponent(moved[0].id)}`); return new Promise(() => {}) }
+    throw new Error('找不到這個案件')
+  }
   const { data: blocks, error: e2 } = await sb.from('blocks').select('*').eq('case_id', id).order('seq').order('id')
   if (e2) throw e2
   const items = await fetchAll(() => sb.from('v_items').select('*').eq('case_id', id).order('block_seq').order('seq').order('id'))
@@ -89,13 +94,13 @@ export default function CaseDetail({ id, profile, focus, params }) {
   const shown = unit === '合併' ? units : [unit]
   const shownIds = new Set(blocks.filter((b) => shown.includes(b.unit || units[0])).map((b) => b.id))
   const doneCount = items.filter((i) => shownIds.has(i.block_id) && settled(i)).length
-  const row = { today, canEdit, sel, hl, hide, receipts, onEdit: setEdit, onToggle: toggle }
+  const row = { c, today, canEdit, sel, hl, hide, receipts, onEdit: setEdit, onToggle: toggle }
   return (
     <>
       <p><a href="#/cases">← 全部案件</a></p>
       <H1 doc={c.name}>{c.name} <span className="muted">{c.id}・{c.company}・{c.category !== '一般' ? `${c.category}・` : ''}{modeLabel(c.mode)}{c.closed ? '・已結案' : ''}</span></H1>
       {c.payment_terms && <p className="muted">付款條件：{c.payment_terms}</p>}
-      {isAdmin && <CaseSettings c={c} onSaved={reload} />}
+      {isAdmin && <CaseSettings c={c} onSaved={reload} canDelete={!voids.length && !receipts.length && items.every((i) => !i.bill_date)} itemCount={items.length} />}
       {st.error && <p className="err" role="alert">重新讀取失敗：{st.error} <button type="button" className="linkbtn" onClick={reload}>重試</button></p>}
       <div className="case-bar">
         {units.length > 1 && (
@@ -176,7 +181,9 @@ function Block({ b, items: all, row, onAdd, unitTag }) {
   const bc = Number(b.contract_amount || 0)
   const rsum = all.reduce((s, i) => s + Number(i.ratio || 0), 0)
   const hasRatio = !['其它', '追加減'].includes(b.kind) && all.some((i) => i.ratio != null)
-  const ratioOver = hasRatio && rsum > 1.0001
+  // 預付款另計、逐期扣回的案件，合計會是 100%＋預付款比例，屬正常
+  const prepayExtra = row.c?.has_prepay && row.c.prepay_rate && Math.abs(rsum - 1 - Number(row.c.prepay_rate)) <= 0.0001
+  const ratioOver = hasRatio && rsum > 1.0001 && !prepayExtra
   const ratioLeft = hasRatio && rsum < 0.9999
   return (
     <div className="blk">

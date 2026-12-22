@@ -24,13 +24,17 @@ export function rememberCase(id) {
     localStorage.setItem('recentCases', JSON.stringify([id, ...xs].slice(0, 5)))
   } catch { /* 無法存就算了 */ }
 }
+// 案件改案號或刪除後，從「最近看過」拿掉舊案號
+export function forgetCase(id) {
+  try { localStorage.setItem('recentCases', JSON.stringify(recent().filter((x) => x !== id))) } catch { /* 無法存就算了 */ }
+}
 const recent = () => { try { return JSON.parse(localStorage.getItem('recentCases') || '[]') } catch { return [] } }
 
 // 篩選與待辦共用同一套判斷（rules.js BILL_FILTERS）
 const TABS = [['', '進行中'], ...BILL_FILTERS.map((x) => [x.k, x.t]), ['unpaid', '有逾期未收'], ['closed', '已結案']]
 const SORTS = { next: '下次預估請款日', open: '已請未收', billed: '已請比例' }
 
-export default function Cases({ params }) {
+export default function Cases({ params, isAdmin }) {
   const [st, reload] = useLoad(load, [])
   const [q, setQ0] = useState(params?.get('q') || '')
   const [tab, setTab0] = useState(params?.get('t') || '')
@@ -70,6 +74,7 @@ export default function Cases({ params }) {
   return (
     <>
       <H1 doc="案件">案件</H1>
+      {isAdmin && <p className="mob-full"><a className="cz-btn cz-btn--primary" href="#/new-case">＋新增案件</a></p>}
       {rc.length > 0 && <p className="recent">最近看過：{rc.map((c) => <a key={c.id} href={`#/case/${encodeURIComponent(c.id)}`}>{c.name}</a>)}</p>}
       <div className="tabs" role="group" aria-label="篩選">
         {TABS.map(([k, t]) => <button key={k} type="button" className="cz-btn cz-btn--sm" aria-pressed={tab === k} onClick={() => setTab(k)}>{t}</button>)}

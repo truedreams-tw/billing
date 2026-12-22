@@ -33,7 +33,7 @@ export default function SetPassword({ params }) {
       <main className="wrap narrow">
         <H1 doc="設定密碼">設定密碼</H1>
         {!u || !c ? <p>連結不完整，請向管理者重新索取。</p> : (
-          <form onSubmit={submit} className="form-stack">
+          <form onSubmit={submit} className="form-stack" onInput={() => setErr('')}>
             <p>帳號：<b>{u}</b>（之後用這個帳號登入）</p>
             <TextField label="新密碼（至少 8 個字元）" type="password" value={p1} onChange={setP1} autoComplete="new-password" />
             <TextField label="再輸入一次" type="password" value={p2} onChange={setP2} autoComplete="new-password" />

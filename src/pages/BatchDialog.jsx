@@ -31,6 +31,8 @@ export default function BatchDialog({ mode, c, items, all, onClose, onSaved }) {
     if (!d) return setErr(bill ? '請填請款日' : '請填收款日'), false
     const miss = items.find((i) => amt[i.id] == null)
     if (miss) return setErr(`「${miss.name}」沒有金額`), setBad(miss.id), false
+    if (bill && !exp) return setErr('請填預計收款日'), false
+    if (bill && exp < d) return setErr('預計收款日不可早於請款日'), false
     if (bill) {
       const need = items.find((i) => !isOther(i) && Math.abs(Number(amt[i.id]) - net(i)) > 100 && !(why[i.id] || '').trim())
       if (need) return setErr(`「${need.name}」發票金額與應請金額差超過 100 元，請填差額原因`), setBad(need.id), false
@@ -55,7 +57,7 @@ export default function BatchDialog({ mode, c, items, all, onClose, onSaved }) {
   }
   const recheck = async () => { setBusy(true); const r = await checkOp(op); setBusy(false); if (r.ok) onSaved(); else { setErr(r.error); setUnknown(!!r.unknown) } }
   return (
-    <Dialog title={`${bill ? '批次請款' : '批次收款'}（${items.length} 項）`} onClose={onClose} dirty
+    <Dialog onEdit={() => { if (!unknown) setErr('') }} title={`${bill ? '批次請款' : '批次收款'}（${items.length} 項）`} onClose={onClose} dirty
       actions={(closeIt) => <>
         <button type="button" className="cz-btn" onClick={confirm ? () => setConfirm(false) : closeIt}>{confirm ? '回去修改' : '取消'}</button>
         {unknown ? <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={recheck}>{busy ? '查詢中…' : '查詢儲存結果'}</button>
@@ -86,7 +88,7 @@ export default function BatchDialog({ mode, c, items, all, onClose, onSaved }) {
           <DateField label={bill ? '請款日' : '收款日'} value={d} onChange={setD} hint={bill ? '可打 12/20、12.20 或 1220' : '用財務通知上的日期（公司收到款項或票據）'} />
           {bill && <DateField label="發票日期" value={invDate} onChange={setInvDate} hint="空白＝同請款日" />}
           {bill && <TextField label="發票號碼" value={invNo} onChange={setInvNo} plain />}
-          {bill && <DateField label="預計收款日" value={exp} onChange={setExp} />}
+          {bill && <DateField label="預計收款日（必填）" value={exp} onChange={setExp} hint="依合約付款天數估，例如請款後 30 天" />}
           {!bill && <div className="cz-field">
             <label htmlFor="bpm">收款方式</label>
             <select id="bpm" value={pm} onChange={(e) => setPm(e.target.value)}><option value="匯款">匯款</option><option value="支票">支票</option></select>

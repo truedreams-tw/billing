@@ -12,15 +12,15 @@ export function OpError({ err }) {
 }
 
 // 把「12.5」「12.5%」轉成 0.125；空白回 null；不合法回 undefined
-function parsePct(t) {
+export function parsePct(t) {
   const s = String(t ?? '').replace(/[%％\s]/g, '')
   if (s === '') return null
   const n = Number(s)
   return Number.isFinite(n) ? Math.round(n * 1e6) / 1e8 : undefined
 }
-const pctText = (r) => (r == null ? '' : String(Math.round(r * 1e8) / 1e6))
+export const pctText = (r) => (r == null ? '' : String(Math.round(r * 1e8) / 1e6))
 
-function useOp() {
+export function useOp() {
   const [op] = useState(newOpId)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -37,10 +37,12 @@ function useOp() {
     setBusy(false)
     if (r.ok) onOk(r.data); else { setErr(r.error); setUnknown(!!r.unknown) }
   }
-  return { busy, err, setErr, unknown, run, recheck }
+  // 使用者一改內容就清掉上一次的錯誤（結果不明時保留，才能重新確認）
+  const clear = () => { if (!unknown) setErr('') }
+  return { busy, err, setErr, unknown, run, recheck, clear }
 }
 
-function SaveButtons({ o, closeIt, label, onSave, onOk }) {
+export function SaveButtons({ o, closeIt, label, onSave, onOk }) {
   return <>
     <button type="button" className="cz-btn" onClick={closeIt}>取消</button>
     {o.unknown
@@ -86,7 +88,7 @@ export function AddItemDialog({ block: b, items, onClose, onSaved }) {
     }, (d) => onSaved(d?.id))
   }
   return (
-    <Dialog title={`新增項目｜${b.unit}｜${b.title}`} onClose={onClose} dirty={!!(nm || ratioT || amount)}
+    <Dialog onEdit={o.clear} title={`新增項目｜${b.unit}｜${b.title}`} onClose={onClose} dirty={!!(nm || ratioT || amount)}
       actions={(closeIt) => <SaveButtons o={o} closeIt={closeIt} label="新增項目" onSave={save} onOk={(d) => onSaved(d?.id)} />}>
       <p className="muted">{b.kind}・合約 {money(b.contract_amount)}{byRatio ? `・目前比例合計 ${pct(rsum)}` : ''}</p>
       <TextField label="項目名稱" value={name} onChange={setName} hint={isAdj ? '例如：第 2 次補充合約（追加）' : '例如：第八期工程款、驗收款-2'} />
@@ -158,7 +160,7 @@ export function SupplementDialog({ block: b, items, onClose, onSaved }) {
       p_rows: list.map((r) => ({ name: r.name, amount: r.amt })), p_forecast: forecast, p_note: note || null }, (d) => onSaved(d?.ids || []))
   }
   return (
-    <Dialog title={`新增補充合約｜${b.unit}｜${b.title}`} onClose={onClose} dirty={total != null || rows.some((r) => r.name || r.amt)}
+    <Dialog onEdit={o.clear} title={`新增補充合約｜${b.unit}｜${b.title}`} onClose={onClose} dirty={total != null || rows.some((r) => r.name || r.amt)}
       actions={(closeIt) => <SaveButtons o={o} closeIt={closeIt} label="新增補充合約" onSave={save} onOk={(d) => onSaved(d?.ids || [])} />}>
       <p className="muted">只登已經製本的補充合約。{b.id ? `目前追加減合計 ${money(b.contract_amount)}。` : `這是這個案件第一次${b.unit}補充合約，存檔時會自動建立「${b.title}」。`}</p>
       <div className="grid2">
@@ -183,9 +185,10 @@ export function SupplementDialog({ block: b, items, onClose, onSaved }) {
         {!split && <p className="muted">若業主要先請一部分，新增後用「拆分」分成 -1、-2 再請款。</p>}
       </fieldset>
       {split && <>
+        <p className="muted">名稱空白會用「{base}-1」「{base}-2」…</p>
         {rows.map((r, k) => (
           <div className="split-row" key={k}>
-            <TextField label={`第 ${k + 1} 項名稱`} value={r.name} onChange={(v) => setRow(k, { name: v })} hint={r.name.trim() ? '' : `空白＝「${base}-${k + 1}」`} />
+            <TextField label={`第 ${k + 1} 項名稱`} value={r.name} onChange={(v) => setRow(k, { name: v })} />
             <MoneyField label="金額" value={r.amt} onChange={(v) => setRow(k, { amt: v })} />
             {rows.length > 2 && <button type="button" className="linkbtn" onClick={() => setRows((rs) => rs.filter((_, j) => j !== k))}>移除這項</button>}
           </div>
@@ -247,7 +250,7 @@ export function SplitDialog({ item, onClose, onSaved }) {
     return [...ps.slice(0, -1), last, { name: `${item.name}-${ps.length + 1}` }]
   })
   return (
-    <Dialog title={`拆分｜${item.name}`} onClose={onClose} dirty
+    <Dialog onEdit={o.clear} title={`拆分｜${item.name}`} onClose={onClose} dirty
       actions={(closeIt) => <SaveButtons o={o} closeIt={closeIt} label={`拆成 ${parts.length} 筆`} onSave={save} onOk={(d) => onSaved(d?.ids || [item.id])} />}>
       <p>原項目{byRatio ? `比例 ${pct(R)}，金額 ${money(A)} 元` : `金額 ${money(A)} 元`}。{dual ? '每一筆可以打金額或比例，另一格會自動換算；' : ''}最後一筆自動補足差額，合計一定等於原項目。</p>
       {useAmt && <p className="muted">有打金額{item.amount_locked ? '（或原項目是固定金額）' : ''}，存檔後各筆用你打的金額，比例只供參考。</p>}
@@ -292,7 +295,7 @@ export function ExcludeDialog({ items, onClose, onSaved }) {
   }
   const billed = items.filter((i) => i.bill_date).length
   return (
-    <Dialog title={`排除追蹤 ${items.length} 個項目`} onClose={onClose} small dirty={!!why}
+    <Dialog onEdit={() => setErr('')} title={`排除追蹤 ${items.length} 個項目`} onClose={onClose} small dirty={!!why}
       actions={(closeIt) => <>
         <button type="button" className="cz-btn" onClick={closeIt}>取消</button>
         <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={save}>{busy ? '儲存中…' : '排除追蹤'}</button>
@@ -492,7 +495,7 @@ export function InvoiceVoidDialog({ items, onClose, onSaved }) {
       (d) => onSaved(d?.ids || items.map((i) => i.id)))
   }
   return (
-    <Dialog title={`發票作廢（${items.length} 項）`} onClose={onClose} dirty={!!reason}
+    <Dialog onEdit={o.clear} title={`發票作廢（${items.length} 項）`} onClose={onClose} dirty={!!reason}
       actions={(closeIt) => <SaveButtons o={o} closeIt={closeIt} label="確認作廢" onSave={save} onOk={(d) => onSaved(d?.ids || [])} />}>
       <ul className="confirm-list">{items.map((i) => <li key={i.id}>{i.unit}｜{i.block_title}｜{i.name}：{money(i.invoice_amount)}（請款日 {fmtDate(i.bill_date)}）</li>)}</ul>
       <p>合計 <b>{money(total)}</b>。作廢後這些項目回到「未請款」，請款資料會留在下方「發票作廢紀錄」。重開時照一般請款登打即可。</p>

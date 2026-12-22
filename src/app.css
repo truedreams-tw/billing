@@ -40,7 +40,8 @@ h3{font-size:18px;line-height:28px;margin:var(--space-6) 0 var(--space-2)}
 select{padding:0 var(--space-3);border:1px solid var(--control);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:400 16px var(--font-sans)}
 input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--link)}
 .money{text-align:right;font-variant-numeric:tabular-nums}
-.date-pick{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.cz-field .inline{position:relative}
+.cz-field input.date-pick,.date-pick{position:absolute;right:0;bottom:0;opacity:0;width:1px;min-width:0;max-width:1px;height:1px;padding:0;border:0;pointer-events:none}
 .cz-btn{min-height:52px;padding:0 20px;font-size:16px;line-height:24px}
 .cz-btn.cal-btn{padding:0 12px}
 .cz-btn.cz-btn--sm{min-height:44px;padding:0 16px;font-size:14px;line-height:20px}
@@ -112,7 +113,7 @@ tr.click td.lead a:focus-visible,tr.click td.lead .linkbtn:focus-visible{color:v
 .site-done span{min-width:0}
 
 /* ---------- 對話框 ---------- */
-.dlg-back{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;justify-content:center;align-items:flex-start;overflow:auto;overscroll-behavior:contain;padding:var(--space-8) var(--space-4)}
+.dlg-back{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;justify-content:center;align-items:flex-start;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:var(--space-8) var(--space-4)}
 .dlg{display:flex;flex-direction:column;background:var(--surface);color:var(--ink);width:min(720px,100%);max-height:calc(100dvh - 64px);padding:0;border-radius:var(--radius-none);outline:0}
 .dlg-hd{display:flex;align-items:flex-start;gap:var(--space-2);padding:24px 16px 8px 24px}
 .dlg-hd h2{margin:0;flex:1;font-size:22px;line-height:32px}
@@ -263,7 +264,7 @@ dialog.ask .cz-actions{margin:0}
 .seg{display:flex;gap:0}
 .seg .cz-btn{border-radius:0}
 .seg .cz-btn[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
-.split-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:var(--space-2) var(--space-4);align-items:end;margin-bottom:var(--space-3)}
+.split-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:var(--space-2) var(--space-4);align-items:start;margin-bottom:var(--space-3)}
 .split-row .calc{margin:0;min-height:44px;display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums;font-weight:700}
 .split-row .lbl{font-size:14px;line-height:20px;font-weight:700}
 @media (max-width:600px){.split-row{grid-template-columns:1fr}}
@@ -452,3 +453,5 @@ fieldset.cz-field legend{padding:0;margin-bottom:4px;font-size:14px;line-height:
 .hdr-right a,.hdr-right button{white-space:nowrap}
 
 .ok-line{color:var(--done);font-weight:700;margin:var(--space-2) 0}
+.split-row>.linkbtn{align-self:start;margin-top:28px;min-height:44px}
+@media (max-width:600px){.split-row>.linkbtn{margin-top:0}}

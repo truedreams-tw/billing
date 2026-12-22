@@ -65,3 +65,4 @@ export const MODES = [['土機合併', '土機合併'], ['土機分開', '土機
 export const modeLabel = (m) => (m === '合併' ? '土機合併' : (MODES.find((x) => x[0] === m) || [m, m])[1])
 export const unitsOf = (m) => (m === '土建' || m === '機電' ? [m] : ['土建', '機電'])
 export const canMergeMode = (m) => m === '土機合併' || m === '合併'
+export const COMPANIES = ['晨禎', '晨睿', '晨祥', '晨詮']

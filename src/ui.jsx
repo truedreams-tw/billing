@@ -33,7 +33,7 @@ let idSeq = 0
 const newId = () => `f${++idSeq}`
 
 // 日期欄：可直接打 12/6，也可用日期選擇器
-export function DateField({ label, value, onChange, hint, required }) {
+export function DateField({ label, value, onChange, hint, required, error }) {
   const [text, setText] = useState(fmtDate(value))
   const [msg, setMsg] = useState('')
   const [bad, setBad] = useState(false)
@@ -50,7 +50,7 @@ export function DateField({ label, value, onChange, hint, required }) {
     <div className="cz-field">
       <label htmlFor={id}>{label}{required ? '' : ''}</label>
       <div className="inline">
-        <input id={id} value={text} inputMode="decimal" enterKeyHint="next" placeholder="例如 12/20 或 1220" aria-invalid={bad}
+        <input id={id} value={text} inputMode="decimal" enterKeyHint="next" placeholder="例如 12/20 或 1220" aria-invalid={bad || !!error}
           onChange={(e) => setText(e.target.value)} onBlur={(e) => commit(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(e.currentTarget.value) } }} />
         <button type="button" className="cz-btn cal-btn" aria-label={`${label}：用日曆選`}
@@ -60,7 +60,7 @@ export function DateField({ label, value, onChange, hint, required }) {
         <input ref={pick} type="date" tabIndex={-1} aria-hidden="true" value={value || ''} className="date-pick"
           onChange={(e) => { setBad(false); setMsg(''); onChange(e.target.value || null) }} />
       </div>
-      {bad ? <p className="cz-error">{msg}</p> : msg ? <p className="cz-hint cz-hint-warn">{msg}</p> : hint ? <p className="cz-hint">{hint}</p> : null}
+      {bad ? <p className="cz-error">{msg}</p> : error ? <p className="cz-error">{error}</p> : msg ? <p className="cz-hint cz-hint-warn">{msg}</p> : hint ? <p className="cz-hint">{hint}</p> : null}
     </div>
   )
 }
@@ -110,7 +110,7 @@ function nextOnEnter(e) {
 }
 
 // 對話框：手機全螢幕、按鈕列固定在底部；點背景不關閉；有修改時關閉前先確認
-export function Dialog({ title, onClose, children, actions, dirty, small, side }) {
+export function Dialog({ title, onClose, children, actions, dirty, small, side, onEdit }) {
   const box = useRef(null)
   const closeRef = useRef(onClose)
   const dirtyRef = useRef(dirty)
@@ -147,7 +147,7 @@ export function Dialog({ title, onClose, children, actions, dirty, small, side }
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </div>
-        <div className="dlg-body" onKeyDown={side ? nextOnEnter : undefined}>{children}</div>
+        <div className="dlg-body" onKeyDown={side ? nextOnEnter : undefined} onInput={onEdit} onClick={onEdit ? (e) => { if (e.target.closest('button[aria-pressed], input[type=checkbox], input[type=radio]')) onEdit() } : undefined}>{children}</div>
         {actions && <div className="cz-actions">{typeof actions === 'function' ? actions(requestClose) : actions}</div>}
       </div>
       {askEl}
