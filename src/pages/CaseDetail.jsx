@@ -119,6 +119,15 @@ export default function CaseDetail({ id, profile, focus, params }) {
             <Block key={b.id} b={b} items={items.filter((i) => i.block_id === b.id)} row={row} onAdd={canEdit ? () => setAdding(b) : null} />
           ))}
           {blocks.every((b) => (b.unit || units[0]) !== unit) && <p className="muted none">沒有{unit}區塊。</p>}
+          {canEdit && !blocks.some((b) => (b.unit || units[0]) === unit && b.kind === '追加減') && (
+            <div className="blk">
+              <div className="blk-hd">
+                <h3>{unit}-追加減</h3>
+                <span className="muted">這個案件還沒有{unit}補充合約</span>
+                <button type="button" className="cz-btn cz-btn--sm blk-add" onClick={() => setAdding({ id: null, case_id: c.id, unit, kind: '追加減', title: `${unit}-追加減工程付款期款表`, contract_amount: 0 })}>＋新增補充合約</button>
+              </div>
+            </div>
+          )}
         </section>
       )}
       {voids.length > 0 && <VoidLog voids={voids} items={items} />}
