@@ -82,7 +82,7 @@ export function AddItemDialog({ block: b, items, onClose, onSaved }) {
     if ((!byRatio || mode === 'amount') && !amount) return o.setErr(isAdj ? '請填金額（追減請填負數）' : '請填金額')
     if (problems.length) return o.setErr(problems[0])
     return o.run('add_item', {
-      p_block: b.id, p_after: after ? Number(after) : null, p_name: nm,
+      p_block: b.id, p_case: b.id ? null : b.case_id, p_unit: b.id ? null : b.unit, p_after: after ? Number(after) : null, p_name: nm,
       p_ratio: byRatio && mode === 'ratio' ? r : null, p_amount: byRatio && mode === 'ratio' ? null : amount,
       p_forecast: forecast, p_note: note || null,
     }, (d) => onSaved(d?.id))
@@ -90,8 +90,8 @@ export function AddItemDialog({ block: b, items, onClose, onSaved }) {
   return (
     <Dialog onEdit={o.clear} title={`新增項目｜${b.unit}｜${b.title}`} onClose={onClose} dirty={!!(nm || ratioT || amount)}
       actions={(closeIt) => <SaveButtons o={o} closeIt={closeIt} label="新增項目" onSave={save} onOk={(d) => onSaved(d?.id)} />}>
-      <p className="muted">{b.kind}・合約 {money(b.contract_amount)}{byRatio ? `・目前比例合計 ${pct(rsum)}` : ''}</p>
-      <TextField label="項目名稱" value={name} onChange={setName} hint={isAdj ? '例如：第 2 次補充合約（追加）' : '例如：第八期工程款、驗收款-2'} />
+      <p className="muted">{!b.id ? `這個案件還沒有「${b.title}」，存檔時會自動建立。` : `${b.kind}・合約 ${money(b.contract_amount)}${byRatio ? `・目前比例合計 ${pct(rsum)}` : ''}`}{b.kind === '其它' ? '其它款項預設不計營業額，需要列入時請管理者在單筆登打勾選。' : ''}</p>
+      <TextField label="項目名稱" value={name} onChange={setName} hint={isAdj ? '例如：第 2 次補充合約（追加）' : b.kind === '其它' ? '例如：開工空汙費、台電外線補助費' : '例如：第八期工程款、驗收款-2'} />
       {byRatio && contract > 0 && (
         <div className="seg" role="group" aria-label="輸入方式">
           <button type="button" className="cz-btn cz-btn--sm" aria-pressed={mode === 'ratio'} onClick={() => setMode('ratio')}>依比例</button>
@@ -104,6 +104,7 @@ export function AddItemDialog({ block: b, items, onClose, onSaved }) {
           hint={byRatio && amount && contract ? `約佔合約 ${pct(amount / contract)}` : isAdj ? '新增後會一併更新追加減合計' : ''} />}
       <div className="grid2">
         <DateField label="預估請款日" value={forecast} onChange={setForecast} hint="可打 1/15 或 115，不知道可空白" />
+        {items.length > 0 && (
         <div className="cz-field">
           <label htmlFor="add-after">放在哪一項後面</label>
           <select id="add-after" value={after} onChange={(e) => setAfter(e.target.value)}>
@@ -111,6 +112,7 @@ export function AddItemDialog({ block: b, items, onClose, onSaved }) {
             {items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
           </select>
         </div>
+        )}
       </div>
       <TextField label="備註" value={note} onChange={setNote} />
       {problems.length > 0 && <p className="warn-line" role="status">{problems[0]}</p>}

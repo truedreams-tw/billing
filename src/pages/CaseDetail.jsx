@@ -133,6 +133,15 @@ export default function CaseDetail({ id, profile, focus, params }) {
               </div>
             </div>
           )}
+          {canEdit && !blocks.some((b) => (b.unit || units[0]) === unit && b.kind === '其它') && (
+            <div className="blk">
+              <div className="blk-hd">
+                <h3>{unit}-其它</h3>
+                <span className="muted">空汙費、台水台電等合約外款項</span>
+                <button type="button" className="cz-btn cz-btn--sm blk-add" onClick={() => setAdding({ id: null, case_id: c.id, unit, kind: '其它', title: `${unit}-其它`, contract_amount: null })}>＋新增其它款項</button>
+              </div>
+            </div>
+          )}
         </section>
       )}
       {voids.length > 0 && <VoidLog voids={voids} items={items} />}
