@@ -75,6 +75,10 @@ export default function BatchDialog({ mode, c, items, all, onClose, onSaved }) {
             <dt>{bill ? '發票金額合計' : '收款合計'}</dt><dd><b>{money(total)}</b></dd>
             {!bill && <><dt>收款後這些項目還未收</dt><dd>{money(leftAfter)}</dd></>}
           </dl>
+          {bill && (() => {
+            const low = items.filter((i) => !isOther(i) && net(i) > 0 && Number(amt[i.id]) < net(i) - 1)
+            return low.length > 0 && <p className="warn-line" role="status">有 {low.length} 項發票金額比應請少（{low.map((i) => i.name).join('、')}）。如果只是先請一部分，請按「回去修改」，先到案件頁把這些項目「拆分」，再請第一筆。</p>
+          })()}
           <ul className="confirm-list">{items.map((i) => <li key={i.id}>{i.unit}｜{i.block_title}｜{i.name}：{money(amt[i.id])}</li>)}</ul>
         </div>
       ) : (<>

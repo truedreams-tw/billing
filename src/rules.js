@@ -50,6 +50,7 @@ export const agingBucket = (i, today) => {
 }
 // 顯示用狀態：資料庫狀態＋逾期
 export function statusOf(i, today) {
+  if (i.void_kind) return { t: i.void_kind === '作廢' ? '已作廢' : '已併入主約', k: 'muted' }
   if (i.excluded) return { t: '排除追蹤', k: 'muted' }
   if (!i.bill_date) return isLateBill(i, today) ? { t: `逾期 ${lateDays(i, today)} 天`, k: 'danger' } : { t: '未請款', k: '' }
   if (isPaidUp(i)) return { t: '已收齊', k: 'done' }

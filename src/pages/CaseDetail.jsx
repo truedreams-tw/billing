@@ -3,7 +3,7 @@ import { sb, fetchAll, money, pct, fmtDate, fmtMD, todayISO, replaceQuery, pgTex
 import { Loading, LoadError, useLoad, ItemStatus, useAsk, H1 } from '../ui.jsx'
 import { settled, isPaidUp, openAmount, planDate, siteSlip, modeLabel, unitsOf, canMergeMode } from '../rules.js'
 import { rememberCase } from './Cases.jsx'
-import { AddItemDialog, SplitDialog, ExcludeDialog, MergedView, UnitSummary, samePeriodCandidates } from './caseParts.jsx'
+import { AddItemDialog, SupplementDialog, SplitDialog, ExcludeDialog, MergedView, UnitSummary, samePeriodCandidates } from './caseParts.jsx'
 import { isOther } from './caseCalc.js'
 import BatchDialog from './BatchDialog.jsx'
 import EntryDialog from './EntryDialog.jsx'
@@ -78,7 +78,7 @@ export default function CaseDetail({ id, profile, focus, params }) {
   const selTotal = selItems.reduce((s, i) => s + (i.bill_date ? openAmount(i) : Number(i.calc_amount || 0)), 0)
   const restore = async () => {
     if (!await ask({ title: `恢復追蹤 ${selItems.length} 個項目？`, body: '恢復後會重新出現在待辦、未收帳款與帳齡中。', ok: '恢復追蹤', safe: true })) return
-    const { error } = await sb.from('items').update({ excluded: false, excluded_note: null }).in('id', selItems.map((i) => i.id))
+    const { error } = await sb.from('items').update({ excluded: false, excluded_note: null }).in('id', selItems.filter((i) => !i.void_kind).map((i) => i.id))
     if (error) { setBErr(pgText(error)); return }
     setBErr(''); setSel(new Set()); saved(selItems.map((i) => i.id))
   }
@@ -145,7 +145,8 @@ export default function CaseDetail({ id, profile, focus, params }) {
       {batch && <BatchDialog mode={batch} c={c} items={selItems} all={items} onClose={() => setBatch('')} onSaved={() => { setBatch(''); setSel(new Set()); saved(selItems.map((i) => i.id)) }} />}
       {edit && <EntryDialog item={edit} all={items} c={c} profile={profile} receipts={receipts.filter((r) => r.item_id === edit.id)} isAdmin={isAdmin}
         onClose={close} onSaved={() => { close(); saved([edit.id]) }} onSplit={() => { setSplitting(edit); close() }} />}
-      {adding && <AddItemDialog block={adding} items={items.filter((i) => i.block_id === adding.id)} onClose={() => setAdding(null)} onSaved={(nid) => { setAdding(null); saved([nid]) }} />}
+      {adding && adding.kind === '追加減' && <SupplementDialog block={adding} items={items.filter((i) => i.block_id === adding.id)} onClose={() => setAdding(null)} onSaved={(ids) => { setAdding(null); saved(ids) }} />}
+      {adding && adding.kind !== '追加減' && <AddItemDialog block={adding} items={items.filter((i) => i.block_id === adding.id)} onClose={() => setAdding(null)} onSaved={(nid) => { setAdding(null); saved([nid]) }} />}
       {splitting && <SplitDialog item={splitting} onClose={() => setSplitting(null)} onSaved={(ids) => { setSplitting(null); saved(ids) }} />}
       {excluding && <ExcludeDialog items={excluding} onClose={() => setExcluding(null)} onSaved={() => { setExcluding(null); setSel(new Set()); saved(excluding.map((i) => i.id)) }} />}
     </>
@@ -167,7 +168,7 @@ function Block({ b, items: all, row, onAdd, unitTag }) {
       <div className="blk-hd">
         <h3>{unitTag && b.unit ? `${b.unit}｜` : ''}{b.title}</h3>
         <span className="muted">{b.kind}・合約 {money(b.contract_amount)}{bc ? `・已請 ${pct(bBilled / bc)}・已收 ${pct(bRecv / bc)}` : ''}{b.tax_type ? `・${b.tax_type}` : ''}{!b.counts_revenue ? '・不計營業額' : ''}</span>
-        {onAdd && <button type="button" className="cz-btn cz-btn--sm blk-add" onClick={onAdd}>＋新增項目</button>}
+        {onAdd && <button type="button" className="cz-btn cz-btn--sm blk-add" onClick={onAdd}>{b.kind === '追加減' ? '＋新增補充合約' : '＋新增項目'}</button>}
       </div>
       {ratioOver && <p className="warn-line">比例合計 {pct(rsum)}，超過 100%，請確認是否多列項目。</p>}
       {ratioLeft && <p className="muted">比例合計 {pct(rsum)}，還有 {pct(1 - rsum)} 尚未列項目{onAdd ? '，可用「＋新增項目」補上' : ''}。</p>}

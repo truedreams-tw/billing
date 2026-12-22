@@ -56,6 +56,8 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
     if (live.some((r) => r.receipt_date < f.bill_date)) return fail('收款日不可早於請款日', 'receipts')
     if (live.some((r) => r.pay_method === '支票' && !r.due_date)) return fail('支票請填到期日', 'receipts')
     if (f.invoice_amount != null && rsum > Number(f.invoice_amount) + 1) return fail(`收款合計 ${money(rsum)} 超過發票金額`, 'receipts')
+    if (!item.bill_date && f.bill_date && !other && net > 0 && Number(f.invoice_amount) < net - 1 && canStruct
+      && !(await ask({ title: '是否只請部分？', body: `發票金額 ${money(f.invoice_amount)} 比應請金額 ${money(net)} 少 ${money(net - Number(f.invoice_amount))}。如果這次只請一部分，請按「回去拆分」，先用「拆分這個項目」分成兩筆，再登第一筆請款；如果業主就是核這個金額，按「照這個金額存」。`, ok: '照這個金額存', cancel: '回去拆分', safe: true }))) return
     setBusy(true); setUnknown(false)
     const upd = { ...f }
     if (!upd.bill_date) { delete upd.prepay_deduct; delete upd.retention_deduct } else {
@@ -145,6 +147,7 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
         onClick={() => setRs((xs) => [...xs, { receipt_date: null, pay_method: '匯款', due_date: null, amount: f.invoice_amount != null ? Math.max(0, Number(f.invoice_amount) - rsum) : null }])}>
         ＋新增一筆收款</button>{!f.bill_date && <span className="muted"> 先填請款日才能登收款</span>}</p>
       <TextField label="備註" multiline value={f.note} onChange={set('note')} />
+      {isAdmin && <VoidMark item={item} hasReceipts={receipts.length > 0} onSaved={onSaved} />}
       {canStruct && (
         <div className="struct-acts">
           <button type="button" className="cz-btn cz-btn--sm" onClick={onSplit}>拆分這個項目</button>
@@ -172,4 +175,37 @@ function PayMethod({ idx, r, setR, bad }) {
     </div>
     {r.pay_method === '支票' && <DateField label="票據到期日" value={r.due_date} onChange={(v) => setR(idx, 'due_date', v)} hint={bad && !r.due_date ? '請填到期日' : '財務通知上的到期日'} />}
   </>
+}
+
+// 管理者：標記「作廢」（合約作廢）或「已併入主約」；標記後不計營業額、不追蹤，追加減合計會扣掉
+function VoidMark({ item, hasReceipts, onSaved }) {
+  const [op] = useState(newOpId)
+  const [kind, setKind] = useState(item.void_kind || '')
+  const [why, setWhy] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const changed = (kind || null) !== (item.void_kind || null)
+  if (hasReceipts && !item.void_kind) return null
+  const apply = async () => {
+    setBusy(true); setErr('')
+    const r = await runOp('set_item_void', { p_id: item.id, p_updated_at: item.updated_at, p_kind: kind || null, p_note: why || null }, op)
+    setBusy(false)
+    if (r.ok) onSaved(); else setErr(r.error)
+  }
+  return (
+    <div className="void-mark">
+      <div className="cz-field">
+        <label htmlFor="void-k">合約狀態（管理者）</label>
+        <select id="void-k" value={kind} onChange={(e) => setKind(e.target.value)}>
+          <option value="">正常</option>
+          <option value="作廢">作廢（合約取消）</option>
+          <option value="併入主約">已併入主約</option>
+        </select>
+        <p className="cz-hint">作廢或併入主約的項目不計營業額、不追蹤，也不算進追加減合計。不用再另外登一筆負數。</p>
+      </div>
+      {changed && kind && <TextField label="原因" value={why} onChange={setWhy} />}
+      {changed && <p className="mob-full"><button type="button" className="cz-btn cz-btn--sm" disabled={busy} onClick={apply}>{busy ? '處理中…' : kind ? `標記為「${kind}」` : '恢復正常'}</button></p>}
+      {err && <p className="err" role="alert">{err}</p>}
+    </div>
+  )
 }

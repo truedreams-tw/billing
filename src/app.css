@@ -439,3 +439,8 @@ tr.tm-late td,.lg.tm-late{background:#fde9d4}
   .dlg-body{min-height:0}
   .dlg .cz-actions .cz-btn--primary{flex-grow:1}
 }
+
+/* 補充合約視窗、合約狀態 */
+fieldset.cz-field{border:0;padding:0;margin:0 0 var(--space-4);min-width:0}
+fieldset.cz-field legend{padding:0;margin-bottom:4px;font-size:14px;line-height:20px;font-weight:700}
+.void-mark{border-top:1px solid var(--line);margin-top:var(--space-4);padding-top:var(--space-3)}
