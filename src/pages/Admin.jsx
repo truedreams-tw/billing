@@ -79,7 +79,7 @@ function Users() {
   return (
     <>
       <p className="muted">新增帳號後，把「設定密碼連結」私訊給同仁，同仁第一次打開時自己設定密碼。連結 14 天內有效、只能用一次。忘記密碼時按「重設密碼」產生新連結。</p>
-      <p><button type="button" className="cz-btn cz-btn--primary" onClick={() => setAdding(true)}>＋從通訊錄新增帳號</button></p>
+      <p className="mob-full"><button type="button" className="cz-btn cz-btn--primary" onClick={() => setAdding(true)}>＋從通訊錄新增帳號</button></p>
       {err && <p className="err" role="alert">{err}</p>}
       <div className="cz-tablewrap stack">
         <table className="cz-table">
@@ -91,7 +91,7 @@ function Users() {
                 <td className="half" data-l="權限"><select aria-label={`${u.name} 的權限`} value={u.role} onChange={(e) => changeRole(u, e.target.value)}>
                   {Object.entries(ROLES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></td>
                 <td className="half" data-l="狀態">{u.active ? '啟用' : <span className="cz-tag cz-tag--danger">停用</span>}</td>
-                <td><div className="inline">
+                <td><div className="inline row-acts">
                   <button type="button" className="cz-btn cz-btn--sm" onClick={() => reset(u)}>重設密碼</button>
                   <button type="button" className={`cz-btn cz-btn--sm${u.active ? ' cz-btn--danger' : ''}`} onClick={() => toggle(u)}>{u.active ? '停用' : '啟用'}</button>
                 </div></td>

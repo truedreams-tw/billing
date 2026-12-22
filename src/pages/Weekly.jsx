@@ -101,7 +101,7 @@ export default function Weekly({ params, profile }) {
         {isAdmin && <button type="button" className="cz-btn tb-wide" onClick={() => setPicking(true)}>週表案件與順序</button>}
         <button type="button" className="cz-btn cz-btn--primary" disabled={busyX} onClick={exportX}>{busyX ? '產生中…' : '匯出 Excel'}</button>
       </div>
-      <div className="cz-focus">
+      <div className="cz-focus wk-focus">
         <div className="cz-focus__main"><p><a href="#w-bill" onClick={jump('w-bill')}>所選週請款</a></p><b>{money(sum(R1, 4))}</b></div>
         <div><p><a href="#w-recv" onClick={jump('w-recv')}>所選週收款</a></p><b>{money(sum(R2, 4))}</b></div>
       </div>

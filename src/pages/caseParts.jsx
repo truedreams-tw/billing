@@ -184,7 +184,7 @@ export function SplitDialog({ item, onClose, onSaved }) {
           </div>
         )
       })}
-      {parts.length < 10 && <button type="button" className="cz-btn cz-btn--sm" onClick={addRow}>＋再多拆一筆</button>}
+      {parts.length < 10 && <button type="button" className="cz-btn cz-btn--sm mob-wide" onClick={addRow}>＋再多拆一筆</button>}
       {problem && <p className="warn-line" role="status">{problem}</p>}
       <OpError err={o.err} />
     </Dialog>

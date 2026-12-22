@@ -141,7 +141,7 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
         </div>
       ))}
       <p className="muted" role="status">收款合計 {money(rsum)}{f.invoice_amount != null ? `／發票金額 ${money(f.invoice_amount)}${rsum >= Number(f.invoice_amount) - 1 && rsum > 0 ? '（已收齊）' : ''}` : ''}</p>
-      <p><button type="button" className="cz-btn cz-btn--sm" disabled={!f.bill_date}
+      <p className="mob-full"><button type="button" className="cz-btn cz-btn--sm" disabled={!f.bill_date}
         onClick={() => setRs((xs) => [...xs, { receipt_date: null, pay_method: '匯款', due_date: null, amount: f.invoice_amount != null ? Math.max(0, Number(f.invoice_amount) - rsum) : null }])}>
         ＋新增一筆收款</button>{!f.bill_date && <span className="muted"> 先填請款日才能登收款</span>}</p>
       <TextField label="備註" multiline value={f.note} onChange={set('note')} />
