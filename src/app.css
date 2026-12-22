@@ -394,7 +394,7 @@ tr.tm-late td,.lg.tm-late{background:#fde9d4}
 .wkc-tags{display:flex;gap:4px;flex-wrap:wrap}
 .wkc-tags .cz-tag{font-size:12px;line-height:18px;padding:0 6px}
 /* 手機：工具列改成兩欄格線，按鈕等寬等高、整齊換行 */
-@media (max-width:600px){
+@media (max-width:899px){
   .toolbar{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2);align-items:end}
   .toolbar>.cz-field{min-width:0;margin:0}
   .toolbar>.cz-field:only-of-type,.toolbar>.tb-wide,.toolbar>.cz-btn--primary{grid-column:1/-1}
@@ -409,7 +409,7 @@ tr.tm-late td,.lg.tm-late{background:#fde9d4}
 }
 
 /* ---------- 手機全站一致：按鈕同寬同高、換行整齊（12/22 盤點） ---------- */
-@media (max-width:600px){
+@media (max-width:899px){
   /* 單獨一顆的動作按鈕佔滿整列 */
   .mob-full .cz-btn,.mob-wide,.blk-add,.rcpt-act .cz-btn,.struct-acts .cz-btn{width:100%}
   .blk-hd .blk-add{order:9}
@@ -444,3 +444,9 @@ tr.tm-late td,.lg.tm-late{background:#fde9d4}
 fieldset.cz-field{border:0;padding:0;margin:0 0 var(--space-4);min-width:0}
 fieldset.cz-field legend{padding:0;margin-bottom:4px;font-size:14px;line-height:20px;font-weight:700}
 .void-mark{border-top:1px solid var(--line);margin-top:var(--space-4);padding-top:var(--space-3)}
+
+/* 平板直向（601–899px）：同一套整齊規則，批次列三欄 */
+@media (min-width:601px) and (max-width:899px){
+  .batch-bar{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+.hdr-right a,.hdr-right button{white-space:nowrap}

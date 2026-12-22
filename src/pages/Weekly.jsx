@@ -45,7 +45,7 @@ export default function Weekly({ params, profile }) {
   const setDay = (v) => { setDay0(v); replaceQuery('/reports', { tab: 'weekly', d: mondayOf(v) }) }
   if (st.loading && !st.data) return <Loading what="週表資料" />
   if (st.error) return <LoadError error={st.error} onRetry={reload} />
-  const { items, receipts, basis, targets, cases } = st.data
+  const { items, receipts, adj, basis, targets, cases } = st.data
   const mon = mondayOf(day || todayISO())
   const sun = addDays(mon, 6)
   const in4w = addDays(sun, 28)
