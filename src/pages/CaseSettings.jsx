@@ -1,33 +1,62 @@
 import { useEffect, useState } from 'react'
-import { sb, errText, fetchAll } from '../lib.js'
-import { TextField, Dialog } from '../ui.jsx'
-import { MODES } from '../rules.js'
+import { sb, fetchAll } from '../lib.js'
+import { TextField, Dialog, useAsk } from '../ui.jsx'
+import { MODES, COMPANIES } from '../rules.js'
+import { useOp, SaveButtons, parsePct, pctText } from './caseParts.jsx'
+import { forgetCase } from './Cases.jsx'
 
-// 案件設定（管理者）
-export default function CaseSettings({ c, onSaved }) {
+// 案件設定（管理者）。每次打開都是新的一次作業（新的作業編號），連續改兩次才不會被當成重送
+export default function CaseSettings(props) {
   const [open, setOpen] = useState(false)
+  if (open) return <SettingsDialog {...props} onClose={() => setOpen(false)} />
+  return <p className="mob-full"><button type="button" className="cz-btn cz-btn--sm" onClick={() => setOpen(true)}>案件設定（管理者）</button></p>
+}
+
+function SettingsDialog({ c, onSaved, onClose, canDelete, itemCount }) {
   const [f, setF] = useState(c)
-  const [err, setErr] = useState('')
-  const [busy, setBusy] = useState(false)
-  useEffect(() => setF(c), [c])
-  const save = async () => {
-    setBusy(true); setErr('')
-    const { error } = await sb.from('cases').update({
-      site_manager: f.site_manager, site_email: f.site_email, payment_terms: f.payment_terms, has_prepay: f.has_prepay, has_retention: f.has_retention,
-      closed: f.closed, mep_revenue_basis: f.mep_revenue_basis, owner_name: f.owner_name, mode: f.mode,
-    }).eq('id', c.id)
-    setBusy(false)
-    if (error) setErr(errText(error)); else { setOpen(false); onSaved() }
+  const [askEl, ask] = useAsk()
+  const o = useOp()
+  const del = useOp()
+  const { err, setErr } = o
+  const [preT, setPreT] = useState(pctText(c.prepay_rate))
+  const [retT, setRetT] = useState(pctText(c.retention_rate))
+  const nid = (f.id || '').trim()
+  // 存好後：案號有改就換到新網址，並更新這台電腦的「最近看過」
+  const done = (d) => {
+    onClose()
+    if (d?.id && d.id !== c.id) { forgetCase(c.id); location.hash = `#/case/${encodeURIComponent(d.id)}` } else onSaved()
   }
-  if (!open) return <p className="mob-full"><button type="button" className="cz-btn cz-btn--sm" onClick={() => setOpen(true)}>案件設定（管理者）</button></p>
-  const dirty = JSON.stringify(f) !== JSON.stringify(c)
+  const save = async () => {
+    const pre = parsePct(preT); const ret = parsePct(retT)
+    if (!nid) return setErr('請填案號')
+    if (!(f.name || '').trim()) return setErr('請填案名')
+    if (f.has_prepay && (pre === undefined || (pre != null && (pre <= 0 || pre >= 1)))) return setErr('扣回預付款比例請填 0 到 100 之間的數字')
+    if (f.has_retention && (ret === undefined || (ret != null && (ret <= 0 || ret >= 1)))) return setErr('保留款比例請填 0 到 100 之間的數字')
+    if (nid !== c.id && !(await ask({ title: `案號改成 ${nid}？`, body: `原案號 ${c.id}。請款、收款資料和已發出的工地回報連結都會跟著，不用重發。Excel 裡的案號要另外改。`, ok: '確定改案號', safe: true }))) return
+    return o.run('update_case', { p_id: c.id, p_fields: {
+      id: nid, name: f.name, company: f.company, site_manager: f.site_manager, site_email: f.site_email, payment_terms: f.payment_terms,
+      has_prepay: !!f.has_prepay, prepay_rate: f.has_prepay ? pre : null, has_retention: !!f.has_retention, retention_rate: f.has_retention ? ret : null,
+      closed: f.closed, mep_revenue_basis: f.mep_revenue_basis, owner_name: f.owner_name, mode: f.mode,
+    } }, done)
+  }
+  const remove = async () => {
+    if (!await ask({ title: `刪除「${c.name}」？`, body: `案號 ${c.id}，共 ${itemCount} 個項目，都還沒有請款。刪除後不能復原，要重新匯入。`, ok: '刪除案件' })) return
+    del.run('delete_case', { p_id: c.id }, () => { forgetCase(c.id); location.hash = '#/cases' })
+  }
+  const dirty = JSON.stringify(f) !== JSON.stringify(c) || preT !== pctText(c.prepay_rate) || retT !== pctText(c.retention_rate)
   return (
-    <Dialog onEdit={() => setErr('')} title={`案件設定：${c.name}`} onClose={() => { setF(c); setOpen(false) }} dirty={dirty}
+    <Dialog onEdit={() => { if (!o.unknown) setErr(''); del.setErr('') }} title={`案件設定：${c.name}`} onClose={onClose} dirty={dirty}
       actions={(close) => <>
-        <button type="button" className="cz-btn" onClick={close}>取消</button>
-        <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={save}>{busy ? '儲存中…' : '儲存'}</button>
+        <SaveButtons o={o} closeIt={close} label="儲存" onSave={save} onOk={done} />
       </>}>
       <div className="grid2">
+        <TextField label="案號" value={f.id} onChange={(v) => setF({ ...f, id: v })} plain hint={nid !== c.id ? `原案號 ${c.id}；請收款資料和工地連結會跟著改` : ''} />
+        <TextField label="案名" value={f.name} onChange={(v) => setF({ ...f, name: v })} />
+        <div className="cz-field"><label htmlFor="cco">公司別</label>
+          <select id="cco" value={f.company || ''} onChange={(e) => setF({ ...f, company: e.target.value || null })}>
+            <option value="">未設定</option>{COMPANIES.map((x) => <option key={x}>{x}</option>)}
+          </select>
+        </div>
         <TextField label="業主" value={f.owner_name} onChange={(v) => setF({ ...f, owner_name: v })} />
         <ManagerPick c={c} value={f.site_manager} onPick={(name, email) => setF({ ...f, site_manager: name, site_email: email ?? f.site_email })} />
         <TextField label="工地主任 Email（寄工地回報連結用）" type="email" plain value={f.site_email} onChange={(v) => setF({ ...f, site_email: v })} hint="從通訊錄選人會自動帶入" />
@@ -49,13 +78,17 @@ export default function CaseSettings({ c, onSaved }) {
       <label className="check">
         <input type="checkbox" checked={!!f.has_prepay} onChange={(e) => setF({ ...f, has_prepay: e.target.checked })} /> 請款時扣回預付款
       </label>
+      {f.has_prepay && <TextField label="扣回預付款比例（%）" value={preT} onChange={setPreT} plain hint="每期請款金額扣回幾 %；空白＝依已請款項目推估" />}
       <label className="check">
         <input type="checkbox" checked={!!f.has_retention} onChange={(e) => setF({ ...f, has_retention: e.target.checked })} /> 請款時扣保留款
       </label>
+      {f.has_retention && <TextField label="保留款比例（%）" value={retT} onChange={setRetT} plain hint="每期請款金額扣幾 %；空白＝依已請款項目推估" />}
       <label className="check">
         <input type="checkbox" checked={!!f.closed} onChange={(e) => setF({ ...f, closed: e.target.checked })} /> 已結案
       </label>
-      {err && <p className="err" role="alert">{err}</p>}
+      {canDelete && <p><button type="button" className="linkbtn danger-link" disabled={del.busy} onClick={remove}>{del.busy ? '刪除中…' : '建錯了，刪除這個案件'}</button></p>}
+      {(err || del.err) && <p className="err" role="alert">{err || del.err}</p>}
+      {askEl}
     </Dialog>
   )
 }

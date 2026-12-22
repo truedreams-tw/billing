@@ -12,15 +12,15 @@ export function OpError({ err }) {
 }
 
 // 把「12.5」「12.5%」轉成 0.125；空白回 null；不合法回 undefined
-function parsePct(t) {
+export function parsePct(t) {
   const s = String(t ?? '').replace(/[%％\s]/g, '')
   if (s === '') return null
   const n = Number(s)
   return Number.isFinite(n) ? Math.round(n * 1e6) / 1e8 : undefined
 }
-const pctText = (r) => (r == null ? '' : String(Math.round(r * 1e8) / 1e6))
+export const pctText = (r) => (r == null ? '' : String(Math.round(r * 1e8) / 1e6))
 
-function useOp() {
+export function useOp() {
   const [op] = useState(newOpId)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -42,7 +42,7 @@ function useOp() {
   return { busy, err, setErr, unknown, run, recheck, clear }
 }
 
-function SaveButtons({ o, closeIt, label, onSave, onOk }) {
+export function SaveButtons({ o, closeIt, label, onSave, onOk }) {
   return <>
     <button type="button" className="cz-btn" onClick={closeIt}>取消</button>
     {o.unknown

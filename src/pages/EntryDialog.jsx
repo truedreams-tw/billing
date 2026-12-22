@@ -121,8 +121,8 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
       </div>
       {(showPre || showRet) && (
         <div className="grid2">
-          {showPre && <MoneyField label="扣回預付款" value={f.prepay_deduct} onChange={set('prepay_deduct')} hint={item.bill_date ? '' : '依同區塊已請款項目的比例預估，可修改'} />}
-          {showRet && <MoneyField label="扣保留款" value={f.retention_deduct} onChange={set('retention_deduct')} hint={item.bill_date ? '' : '依同區塊已請款項目的比例預估，可修改'} />}
+          {showPre && <MoneyField label="扣回預付款" value={f.prepay_deduct} onChange={set('prepay_deduct')} hint={item.bill_date ? '' : (c?.prepay_rate ? `依案件設定 ${pct(c.prepay_rate)} 估算，可修改` : '依同區塊已請款項目的比例預估，可修改')} />}
+          {showRet && <MoneyField label="扣保留款" value={f.retention_deduct} onChange={set('retention_deduct')} hint={item.bill_date ? '' : (c?.retention_rate ? `依案件設定 ${pct(c.retention_rate)} 估算，可修改` : '依同區塊已請款項目的比例預估，可修改')} />}
         </div>
       )}
       {(showPre || showRet) && <p className="muted">應請金額＝計算金額 {money(calc)}{showPre ? ` − 扣回預付款 ${money(f.prepay_deduct || 0)}` : ''}{showRet ? ` − 扣保留款 ${money(f.retention_deduct || 0)}` : ''} ＝ {money(net)}</p>}

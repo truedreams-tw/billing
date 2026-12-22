@@ -3,6 +3,7 @@ import { sb, USER_DOMAIN, errText } from './lib.js'
 import { AppHeader, Loading, TextField, H1 } from './ui.jsx'
 import Todo from './pages/Todo.jsx'
 import Cases from './pages/Cases.jsx'
+import NewCase from './pages/NewCase.jsx'
 import CaseDetail from './pages/CaseDetail.jsx'
 import Reports from './pages/Reports.jsx'
 import Admin from './pages/Admin.jsx'
@@ -49,10 +50,11 @@ function Authed({ path, params }) {
   if (!profile) return <div className="wrap"><Loading what="帳號資料" /></div>
   const isAdmin = profile.role === 'admin'
   const nav = [['/', '我的待辦'], ['/cases', '案件'], ['/reports', '報表'], ...(isAdmin ? [['/overview', '總覽'], ['/admin', '管理']] : [])]
-  const cur = path.startsWith('/case/') ? '/cases' : path === '/weekly' ? '/reports' : path
+  const cur = path.startsWith('/case/') || path === '/new-case' ? '/cases' : path === '/weekly' ? '/reports' : path
   let page
   if (path === '/' || path === '') page = <Todo profile={profile} params={params} />
-  else if (path === '/cases') page = <Cases params={params} />
+  else if (path === '/cases') page = <Cases params={params} isAdmin={isAdmin} />
+  else if (path === '/new-case' && isAdmin) page = <NewCase />
   else if (path.startsWith('/case/')) page = <CaseDetail id={decodeURIComponent(path.slice(6))} profile={profile} focus={params.get('item')} params={params} />
   else if (path === '/reports' || path === '/weekly') page = <Reports params={params} profile={profile} />  // 舊網址 #/weekly 仍可用
   else if (path === '/admin' && isAdmin) page = <Admin params={params} />
