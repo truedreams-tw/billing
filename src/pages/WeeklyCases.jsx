@@ -44,19 +44,22 @@ export default function WeeklyCasesDialog({ cases, items, in4w, onClose, onSaved
     else onSaved()
   }
   const on = list.filter((c) => c.on).length
+  // 每案會出現在週表的哪一張（土建／機電）：平轉案未採用的那組與「其它」不算
+  const unitsOf = (id) => ['土建', '機電'].filter((u) => items.some((i) => i.case_id === id && i.unit === u && !i.pz_shadow && i.block_kind !== '其它' && i.block_counts_revenue !== false))
   return (
     <Dialog title="週表案件與順序" onClose={onClose} dirty={dirty}
       actions={(close) => <>
         <button type="button" className="cz-btn" onClick={close}>取消</button>
         <button type="button" className="cz-btn cz-btn--primary" disabled={busy || !dirty} onClick={save}>{busy ? '儲存中…' : '儲存'}</button>
       </>}>
-      <p className="muted">勾選要列在週表明細的案件（{on}／{list.length}），用上移、下移{window.matchMedia('(pointer: fine)').matches ? '或拖拉' : ''}調整順序。順序同時套用到週表與月報；月報明細一律全列，下方統計、總覽、待辦都不受勾選影響；已結案的案件不會列入。所有人共用這個設定。</p>
+      <p className="muted">勾選要列在週表明細的案件（{on}／{list.length}），用上移、下移{window.matchMedia('(pointer: fine)').matches ? '或拖拉' : ''}調整順序；案名下方標示這案出現在週表的土建表、機電表或兩張都有。順序同時套用到週表與月報；月報明細一律全列，下方統計、總覽、待辦都不受勾選影響；已結案的案件不會列入。所有人共用這個設定。</p>
       <ol className="wkc">
         {list.map((c, k) => (
           <li key={c.id} draggable onDragStart={() => setDrag(k)} onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => { e.preventDefault(); if (drag != null) move(drag, k); setDrag(null) }} className={drag === k ? 'dragging' : ''}>
             <label className="wkc-name"><input type="checkbox" checked={c.on} onChange={() => toggle(k)} />
-              <span>{k + 1}. {c.name}</span>{c.category !== '一般' && <span className="cz-tag">{c.category}</span>}</label>
+              <span className="wkc-t"><span>{k + 1}. {c.name}</span>
+                <span className="wkc-tags">{unitsOf(c.id).map((u) => <span key={u} className={`cz-tag ${u === '土建' ? 'cz-tag--info' : 'cz-tag--done'}`}>{u}</span>)}{c.category !== '一般' && <span className="cz-tag">{c.category}</span>}</span></span></label>
             <span className="wkc-btns">
               <button type="button" className="cz-btn cz-btn--sm" aria-label={`${c.name} 上移`} disabled={k === 0} onClick={() => move(k, k - 1)}>上移</button>
               <button type="button" className="cz-btn cz-btn--sm" aria-label={`${c.name} 下移`} disabled={k === list.length - 1} onClick={() => move(k, k + 1)}>下移</button>

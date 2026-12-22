@@ -236,7 +236,7 @@ dialog.ask .cz-actions{margin:0}
   .stack .cz-table.items-t td.ck{position:absolute;top:12px;right:0;left:auto;width:44px;height:44px;display:flex;align-items:center;justify-content:center}
   .stack .cz-table.items-t td.lead{padding-right:52px}
   .stack .cz-table.items-t td{text-align:left}
-  .batch-bar{bottom:64px}
+  .batch-bar{bottom:calc(57px + env(safe-area-inset-bottom));margin-bottom:0}
   .unit-sw{width:100%}.unit-sw .cz-btn{flex:1;min-width:0}
 }
 
@@ -390,3 +390,63 @@ tr.tm-late td,.lg.tm-late{background:#fde9d4}
   .cz-table{font-size:11px}
   tr.tm-ok td,tr.tm-late td,.lg{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+.wkc-t{display:flex;flex-direction:column;gap:2px}
+.wkc-tags{display:flex;gap:4px;flex-wrap:wrap}
+.wkc-tags .cz-tag{font-size:12px;line-height:18px;padding:0 6px}
+/* 手機：工具列改成兩欄格線，按鈕等寬等高、整齊換行 */
+@media (max-width:899px){
+  .toolbar{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2);align-items:end}
+  .toolbar>.cz-field{min-width:0;margin:0}
+  .toolbar>.cz-field:only-of-type,.toolbar>.tb-wide,.toolbar>.cz-btn--primary{grid-column:1/-1}
+  .toolbar>.cz-btn{width:100%;min-height:52px;padding:0 8px;margin:0}
+  .filters{display:grid;grid-template-columns:1fr;gap:var(--space-2)}
+  .filters .search{max-width:none;min-width:0;width:100%}
+  .filters .sort{justify-content:space-between}
+  .filters .sort select,.filters>select{width:100%}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2)}
+  .tabs .cz-btn{width:100%;white-space:normal}
+  .wkc-btns .cz-btn{padding:0 10px}
+}
+
+/* ---------- 手機全站一致：按鈕同寬同高、換行整齊（12/22 盤點） ---------- */
+@media (max-width:899px){
+  /* 單獨一顆的動作按鈕佔滿整列 */
+  .mob-full .cz-btn,.mob-wide,.blk-add,.rcpt-act .cz-btn,.struct-acts .cz-btn{width:100%}
+  .blk-hd .blk-add{order:9}
+  /* 分段切換（管理頁籤、依比例／依金額）：等寬整列 */
+  .seg{display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;width:100%}
+  .seg .cz-btn{width:100%;padding:0 6px;white-space:normal}
+  /* 案件排序：標題在上、選單在下，和其他欄位一樣 */
+  .filters .sort{display:grid;gap:4px;justify-content:stretch}
+  /* 帳號列：權限選單與兩顆按鈕等寬 */
+  .stack .cz-table td select{width:100%}
+  .row-acts{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2);width:100%}
+  .row-acts .cz-btn{width:100%}
+  /* 批次列：說明一行，按鈕兩欄等寬 */
+  .batch-bar{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2)}
+  .batch-bar>.sel-sum,.batch-bar>.err{grid-column:1/-1}
+  .batch-bar .cz-btn{width:100%;white-space:normal}
+  /* 待辦：每列的登打按鈕佔滿 */
+  .stack .cz-table td.act{text-align:left}
+  .stack .cz-table td.act .cz-btn{width:100%}
+  /* 週表：請款、收款兩格對齊 */
+  .wk-focus{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-4)}
+  .wk-focus .cz-focus__main b{font-size:22px;line-height:32px}
+}
+@media (max-width:899px){
+  /* 對話框固定一個螢幕高，內容捲動、按鈕列永遠看得到；取消／儲存等寬 */
+  .dlg-back:not(.sm) .dlg{height:100dvh;min-height:0}
+  .dlg-body{min-height:0}
+  .dlg .cz-actions .cz-btn--primary{flex-grow:1}
+}
+
+/* 補充合約視窗、合約狀態 */
+fieldset.cz-field{border:0;padding:0;margin:0 0 var(--space-4);min-width:0}
+fieldset.cz-field legend{padding:0;margin-bottom:4px;font-size:14px;line-height:20px;font-weight:700}
+.void-mark{border-top:1px solid var(--line);margin-top:var(--space-4);padding-top:var(--space-3)}
+
+/* 平板直向（601–899px）：同一套整齊規則，批次列三欄 */
+@media (min-width:601px) and (max-width:899px){
+  .batch-bar{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+.hdr-right a,.hdr-right button{white-space:nowrap}

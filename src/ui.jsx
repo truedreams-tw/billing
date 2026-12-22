@@ -167,7 +167,7 @@ export function useAsk() {
       <h2 id="ask-t">{st.title}</h2>
       <p id="ask-b">{st.body}</p>
       <div className="cz-actions">
-        <button type="button" className="cz-btn" onClick={() => done(false)}>取消</button>
+        <button type="button" className="cz-btn" onClick={() => done(false)}>{st.cancel || '取消'}</button>
         <button type="button" className={`cz-btn ${st.safe ? 'cz-btn--primary' : 'cz-btn--danger'}`} onClick={() => done(true)}>{st.ok}</button>
       </div>
     </dialog>

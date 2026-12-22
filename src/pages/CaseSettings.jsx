@@ -19,7 +19,7 @@ export default function CaseSettings({ c, onSaved }) {
     setBusy(false)
     if (error) setErr(errText(error)); else { setOpen(false); onSaved() }
   }
-  if (!open) return <p><button type="button" className="cz-btn cz-btn--sm" onClick={() => setOpen(true)}>案件設定（管理者）</button></p>
+  if (!open) return <p className="mob-full"><button type="button" className="cz-btn cz-btn--sm" onClick={() => setOpen(true)}>案件設定（管理者）</button></p>
   const dirty = JSON.stringify(f) !== JSON.stringify(c)
   return (
     <Dialog title={`案件設定：${c.name}`} onClose={() => { setF(c); setOpen(false) }} dirty={dirty}

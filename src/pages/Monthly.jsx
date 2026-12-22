@@ -1,24 +1,24 @@
 import { useState } from 'react'
-import { sb, fetchAll, money, pct, fmtDate, fmtYM, rocY, todayISO, replaceQuery } from '../lib.js'
+import { sb, fetchAll, money, pct, fmtDate, fmtYM, rocY, todayISO, replaceQuery, loadRevAdj } from '../lib.js'
 import { Loading, LoadError, useLoad, H1 } from '../ui.jsx'
 import { monthReport, ymAdd, UNITS } from '../monthly.js'
 
 // 月報（管理者）：當月請款／收款明細、累積營業額與目標、每月請收款折線圖
 // 產出方式兩種：網頁檢視後列印（存 PDF），或匯出 Excel（版面同原月表、圖表為 Excel 原生圖表）
 async function load() {
-  const [items, receipts, history, { data: s, error: e1 }, { data: targets, error: e2 }, { data: cases, error: e3 }] = await Promise.all([
+  const [items, receipts, history, { data: s, error: e1 }, { data: targets, error: e2 }, { data: cases, error: e3 }, adj] = await Promise.all([
     fetchAll(() => sb.from('v_items')
       .select('id,case_id,case_name,unit,block_title,name,bill_date,invoice_date,invoice_amount,expected_receipt_date,received,counts_revenue,excluded')
       .order('id')),
     fetchAll(() => sb.from('receipts').select('id,item_id,receipt_date,amount,pay_method,due_date').order('receipt_date').order('id')),
     fetchAll(() => sb.from('monthly_history').select('ym,unit,billed,received,note').order('ym')),
-    sb.from('settings').select('*'), sb.from('annual_targets').select('*'), sb.from('cases').select('id,sort'),
+    sb.from('settings').select('*'), sb.from('annual_targets').select('*'), sb.from('cases').select('id,sort'), loadRevAdj(),
   ])
   if (e1) throw new Error(`讀不到營業額認列設定（${e1.message}），暫停計算`)
   if (e2) throw new Error(`讀不到年度目標（${e2.message}），暫停計算`)
   if (e3) throw e3
   const basis = (s || []).find((x) => x.key === 'revenue_date_basis')?.value || '請款日'
-  return { items, receipts, history, basis, targets: targets || [], caseSort: new Map((cases || []).map((c) => [c.id, c.sort])) }
+  return { items: [...items, ...adj.map((a) => ({ ...a, received: 0, expected_receipt_date: null }))], receipts, history, basis, targets: targets || [], caseSort: new Map((cases || []).map((c) => [c.id, c.sort])) }
 }
 
 const nowYm = () => todayISO().slice(0, 7)
@@ -46,19 +46,19 @@ export default function Monthly({ params }) {
     <div className="monthly">
       <H1 doc="月報">月報 {ymText(ym)}</H1>
       <div className="toolbar no-print">
-        <label className="sort">年
-          <select value={ym.slice(0, 4)} onChange={(e) => setYm(`${e.target.value}-${ym.slice(5, 7)}`)}>
+        <div className="cz-field"><label htmlFor="m-yr">年</label>
+          <select id="m-yr" value={ym.slice(0, 4)} onChange={(e) => setYm(`${e.target.value}-${ym.slice(5, 7)}`)}>
             {years.map((y) => <option key={y} value={y}>{rocY(y)} 年</option>)}
           </select>
-        </label>
-        <label className="sort">月
-          <select value={ym.slice(5, 7)} onChange={(e) => setYm(`${ym.slice(0, 4)}-${e.target.value}`)}>
+        </div>
+        <div className="cz-field"><label htmlFor="m-mo">月</label>
+          <select id="m-mo" value={ym.slice(5, 7)} onChange={(e) => setYm(`${ym.slice(0, 4)}-${e.target.value}`)}>
             {Array.from({ length: 12 }, (_, k) => String(k + 1).padStart(2, '0')).map((m) => <option key={m} value={m}>{Number(m)} 月</option>)}
           </select>
-        </label>
+        </div>
         <button type="button" className="cz-btn" onClick={() => setYm(ymAdd(ym, -1))}>上個月</button>
         <button type="button" className="cz-btn" disabled={ym >= nowYm()} onClick={() => setYm(ymAdd(ym, 1))}>下個月</button>
-        <button type="button" className="cz-btn" onClick={() => window.print()}>列印／存成 PDF</button>
+        <button type="button" className="cz-btn tb-wide" onClick={() => window.print()}>列印／存成 PDF</button>
         <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={exportX}>{busy ? '產生中…' : '匯出 Excel'}</button>
       </div>
       {xerr && <p className="err" role="alert">{xerr}</p>}

@@ -7,6 +7,8 @@ const median = (xs) => { if (!xs.length) return 0; const a = [...xs].sort((x, y)
 export function deductOf(item, all, c) {
   const calc = Number(item.calc_amount || 0)
   if (item.bill_date || isOther(item)) return { pre: Number(item.prepay_deduct || 0), ret: Number(item.retention_deduct || 0) }
+  // 沒有比例的「核退保留款／尾款」本身就是退還扣款，不再估算扣回預付款、保留款
+  if (item.ratio == null && /保留款|尾款/.test(item.name || '')) return { pre: Number(item.prepay_deduct || 0), ret: Number(item.retention_deduct || 0) }
   const sib = all.filter((i) => i.block_id === item.block_id && i.bill_date && Number(i.calc_amount) > 0)
   const rate = (k) => median(sib.map((i) => Number(i[k] || 0) / Number(i.calc_amount)).filter((x) => x > 0 && x < 0.5))
   return {

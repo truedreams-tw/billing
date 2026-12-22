@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { sb, money, pct, newOpId, runOp, checkOp, pgText } from '../lib.js'
-import { Dialog, DateField, MoneyField, TextField } from '../ui.jsx'
+import { sb, money, pct, newOpId, runOp, checkOp, pgText, todayISO, fmtDate } from '../lib.js'
+import { Dialog, DateField, MoneyField, TextField, useAsk } from '../ui.jsx'
 import { settled, isPaidUp } from '../rules.js'
 
 // 有比例表的區塊：可用比例或金額新增；追加減、其它：只填金額
@@ -117,6 +117,93 @@ export function AddItemDialog({ block: b, items, onClose, onSaved }) {
   )
 }
 
+// ---------- 新增補充合約（追加減區塊）----------
+// 12/22 Elvis 定：比照合約項目拆分。合約有分項就一項一列；沒分項就一列全額，要先請一部分時用「拆分」。
+// 檢核：各項合計要等於總額（擋下）、金額不可空白或 0（擋下）、同一次已登過（提醒）、可選「已併入主約」。
+const CN = '〇一二三四五六七八九十'
+function cnNum(n) { if (n <= 10) return CN[n]; if (n < 20) return '十' + CN[n - 10]; if (n < 100) return CN[Math.floor(n / 10)] + '十' + (n % 10 ? CN[n % 10] : ''); return String(n) }
+export function sameSupplement(items, no) {
+  if (!no) return []
+  const keys = [`第${no}次`, `第${cnNum(no)}次`]
+  return items.filter((i) => i.supp_no === no || (i.supp_no == null && keys.some((k) => (i.name || '').includes(k))))
+}
+export function SupplementDialog({ block: b, items, onClose, onSaved }) {
+  const used = items.map((i) => i.supp_no || 0)
+  const [noT, setNoT] = useState(String(Math.max(0, ...used) + 1 || 1))
+  const no = /^\d{1,3}$/.test(noT.trim()) ? Number(noT.trim()) : null
+  const [total, setTotal] = useState(null)
+  const [merged, setMerged] = useState(false)
+  const [split, setSplit] = useState(false)
+  const [rows, setRows] = useState([{ name: '', amt: null }, { name: '', amt: null }])
+  const [forecast, setForecast] = useState(null)
+  const [note, setNote] = useState('')
+  const [askEl, ask] = useAsk()
+  const o = useOp()
+  const base = no ? `第${cnNum(no)}次補充合約` : '補充合約'
+  const list = split ? rows.map((r, k) => ({ name: r.name.trim() || `${base}-${k + 1}`, amt: r.amt })) : [{ name: base, amt: total }]
+  const sum = list.reduce((t, r) => t + Number(r.amt || 0), 0)
+  const names = list.map((r) => r.name)
+  const dup = sameSupplement(items, no)
+  const problem = !no ? '請填第幾次（數字）'
+    : total == null ? '請填補充合約總額（追減請填負數）' : total === undefined ? '總額請填數字' : total === 0 ? '總額不可為 0'
+      : split && list.some((r) => r.amt == null || r.amt === undefined || Number(r.amt) === 0) ? '每個分項都要填金額，不可空白或 0'
+        : split && sum !== total ? `各分項合計 ${money(sum)}，和總額 ${money(total)} 差 ${money(total - sum)}，要相等才能存`
+          : new Set(names).size < names.length ? '分項名稱不可重複'
+            : names.find((n) => items.some((i) => i.name === n)) ? `這個區塊已經有「${names.find((n) => items.some((i) => i.name === n))}」，請改名稱` : ''
+  const setRow = (k, patch) => setRows((rs) => rs.map((r, j) => (j === k ? { ...r, ...patch } : r)))
+  const save = async () => {
+    if (problem) return o.setErr(problem)
+    if (dup.length && !(await ask({ title: `第 ${no} 次補充合約好像已經登過了`, body: `這個區塊已經有：${dup.map((i) => i.name).join('、')}。確定還要再新增嗎？`, ok: '確定新增', safe: true }))) return
+    return o.run('add_supplement', { p_block: b.id, p_no: no, p_total: total, p_merged: merged,
+      p_rows: list.map((r) => ({ name: r.name, amount: r.amt })), p_forecast: forecast, p_note: note || null }, (d) => onSaved(d?.ids || []))
+  }
+  return (
+    <Dialog title={`新增補充合約｜${b.unit}｜${b.title}`} onClose={onClose} dirty={total != null || rows.some((r) => r.name || r.amt)}
+      actions={(closeIt) => <SaveButtons o={o} closeIt={closeIt} label="新增補充合約" onSave={save} onOk={(d) => onSaved(d?.ids || [])} />}>
+      <p className="muted">只登已經製本的補充合約。目前追加減合計 {money(b.contract_amount)}。</p>
+      <div className="grid2">
+        <TextField label="第幾次" value={noT} onChange={setNoT} plain hint={no ? `名稱預設「${base}」` : '填數字，例如 3'} />
+        <MoneyField label="補充合約總額（含稅）" value={total} onChange={setTotal} hint="追減請填負數" />
+      </div>
+      {dup.length > 0 && <p className="warn-line" role="status">這個區塊已經有第 {no} 次：{dup.map((i) => i.name).join('、')}。請確認不是重複登打。</p>}
+      <fieldset className="cz-field">
+        <legend>金額怎麼算</legend>
+        <div className="seg" role="group" aria-label="金額怎麼算">
+          <button type="button" className="cz-btn cz-btn--sm" aria-pressed={!merged} onClick={() => setMerged(false)}>金額另計</button>
+          <button type="button" className="cz-btn cz-btn--sm" aria-pressed={merged} onClick={() => setMerged(true)}>已併入主約</button>
+        </div>
+        <p className="muted">{merged ? '金額已含在主約：這幾筆只留紀錄，不計營業額、不追蹤請收款，也不加進追加減合計。' : '照一般追加減請款、計營業額。'}</p>
+      </fieldset>
+      <fieldset className="cz-field">
+        <legend>合約上有沒有分項目</legend>
+        <div className="seg" role="group" aria-label="合約上有沒有分項目">
+          <button type="button" className="cz-btn cz-btn--sm" aria-pressed={!split} onClick={() => setSplit(false)}>沒有分項（一筆全額）</button>
+          <button type="button" className="cz-btn cz-btn--sm" aria-pressed={split} onClick={() => setSplit(true)}>有分項</button>
+        </div>
+        {!split && <p className="muted">若業主要先請一部分，新增後用「拆分」分成 -1、-2 再請款。</p>}
+      </fieldset>
+      {split && <>
+        {rows.map((r, k) => (
+          <div className="split-row" key={k}>
+            <TextField label={`第 ${k + 1} 項名稱`} value={r.name} onChange={(v) => setRow(k, { name: v })} hint={r.name.trim() ? '' : `空白＝「${base}-${k + 1}」`} />
+            <MoneyField label="金額" value={r.amt} onChange={(v) => setRow(k, { amt: v })} />
+            {rows.length > 2 && <button type="button" className="linkbtn" onClick={() => setRows((rs) => rs.filter((_, j) => j !== k))}>移除這項</button>}
+          </div>
+        ))}
+        {rows.length < 30 && <button type="button" className="cz-btn cz-btn--sm mob-wide" onClick={() => setRows((rs) => [...rs, { name: '', amt: null }])}>＋再加一項</button>}
+        <p className={total != null && sum !== total ? 'warn-line' : 'muted'} role="status">分項合計 {money(sum)}{total != null ? `／總額 ${money(total)}${sum === total ? '（相符）' : `（差 ${money(total - sum)}）`}` : ''}</p>
+      </>}
+      <div className="grid2">
+        <DateField label="預估請款日" value={forecast} onChange={setForecast} hint="可打 1/15 或 115，不知道可空白" />
+        <TextField label="備註" value={note} onChange={setNote} />
+      </div>
+      {problem && (total != null || split) && <p className="warn-line" role="status">{problem}</p>}
+      <OpError err={o.err} />
+      {askEl}
+    </Dialog>
+  )
+}
+
 // ---------- 拆分未請款項目 ----------
 // 比例項目可以打比例或金額（兩格連動），最後一筆自動補足，合計一定等於原項目。
 // 只要有一筆是打金額（或原項目是固定金額），就整批用金額存，避免比例換算的 1 元尾差。
@@ -184,7 +271,7 @@ export function SplitDialog({ item, onClose, onSaved }) {
           </div>
         )
       })}
-      {parts.length < 10 && <button type="button" className="cz-btn cz-btn--sm" onClick={addRow}>＋再多拆一筆</button>}
+      {parts.length < 10 && <button type="button" className="cz-btn cz-btn--sm mob-wide" onClick={addRow}>＋再多拆一筆</button>}
       {problem && <p className="warn-line" role="status">{problem}</p>}
       <OpError err={o.err} />
     </Dialog>
@@ -388,4 +475,70 @@ export function samePeriodCandidates(selItems, items) {
     }
   })
   return [...out.values()]
+}
+
+// ---------- 請款發票作廢（業主退回、改時間重開）----------
+// 12/22 Elvis 定：項目保留、只作廢那次請款；營業額原月份不動、作廢當月扣回、重開再計入（方案 A）
+export function InvoiceVoidDialog({ items, onClose, onSaved }) {
+  const [date, setDate] = useState(todayISO())
+  const [doc, setDoc] = useState('作廢')
+  const [reason, setReason] = useState('')
+  const o = useOp()
+  const total = items.reduce((s, i) => s + Number(i.invoice_amount || 0), 0)
+  const save = () => {
+    if (!date) return o.setErr('請填作廢日期')
+    if (!reason.trim()) return o.setErr('請填作廢原因')
+    return o.run('void_invoices', { p_rows: items.map((i) => ({ id: i.id, updated_at: i.updated_at })), p_void_date: date, p_doc: doc, p_reason: reason.trim() },
+      (d) => onSaved(d?.ids || items.map((i) => i.id)))
+  }
+  return (
+    <Dialog title={`發票作廢（${items.length} 項）`} onClose={onClose} dirty={!!reason}
+      actions={(closeIt) => <SaveButtons o={o} closeIt={closeIt} label="確認作廢" onSave={save} onOk={(d) => onSaved(d?.ids || [])} />}>
+      <ul className="confirm-list">{items.map((i) => <li key={i.id}>{i.unit}｜{i.block_title}｜{i.name}：{money(i.invoice_amount)}（請款日 {fmtDate(i.bill_date)}）</li>)}</ul>
+      <p>合計 <b>{money(total)}</b>。作廢後這些項目回到「未請款」，請款資料會留在下方「發票作廢紀錄」。重開時照一般請款登打即可。</p>
+      <p className="muted">營業額：原請款月份不變，作廢日期那個月扣回，重開時再算進重開的月份。</p>
+      <div className="grid2">
+        <DateField label="作廢日期" value={date} onChange={setDate} hint="財務收回發票或開立折讓單的日期" />
+        <div className="cz-field">
+          <label htmlFor="iv-doc">方式</label>
+          <select id="iv-doc" value={doc} onChange={(e) => setDoc(e.target.value)}>
+            <option value="作廢">作廢發票（營業稅還沒申報）</option>
+            <option value="折讓證明單">銷貨退回／折讓證明單（已申報）</option>
+          </select>
+          <p className="cz-hint">實際開哪一種以財務或會計師為準</p>
+        </div>
+      </div>
+      <TextField label="原因" value={reason} onChange={setReason} hint="例如：業主退回、改 1 月開立、金額錯誤" />
+      <OpError err={o.err} />
+    </Dialog>
+  )
+}
+
+export function VoidLog({ voids, items }) {
+  const byId = new Map(items.map((i) => [i.id, i]))
+  return (
+    <section>
+      <h2>發票作廢紀錄（{voids.length}）</h2>
+      <div className="cz-tablewrap stack">
+        <table className="cz-table">
+          <thead><tr><th>項目</th><th>原請款日</th><th className="num">原發票金額</th><th>作廢日期</th><th>方式</th><th>原因</th></tr></thead>
+          <tbody>
+            {voids.map((v) => {
+              const i = byId.get(v.item_id)
+              return (
+                <tr key={v.id}>
+                  <td className="lead wrap-txt">{i ? `${i.unit}｜${i.block_title}｜${i.name}` : `項目 ${v.item_id}`}</td>
+                  <td className="half" data-l="原請款日">{fmtDate(v.bill_date)}</td>
+                  <td className="num half" data-l="原發票金額">{money(v.invoice_amount)}</td>
+                  <td className="half" data-l="作廢日期">{fmtDate(v.void_date)}</td>
+                  <td className="half" data-l="方式">{v.doc_type}</td>
+                  <td className="wrap-txt" data-l="原因">{v.reason}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
 }

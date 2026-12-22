@@ -1,23 +1,23 @@
 import { useState, useRef, useEffect } from 'react'
 import * as XLSX from 'xlsx'
-import { sb, fetchAll, money, pct, fmtDate, fmtYM, rocY, todayISO, addDays, downloadXlsx, replaceQuery } from '../lib.js'
+import { sb, fetchAll, money, pct, fmtDate, fmtYM, rocY, todayISO, addDays, downloadXlsx, replaceQuery, loadRevAdj } from '../lib.js'
 import { Loading, LoadError, useLoad, H1 } from '../ui.jsx'
 import { isUnbilled, planDate, revDate as revDateOf, usesFallbackDate, AGING, agingBucket, isOpenAR, openAmount, billedDays } from '../rules.js'
 
 // 管理者總覽：年度請款／收款、每月趨勢、未收帳款帳齡、逾期未請
 async function load() {
   // 互不相關的資料同時讀取。設定或年度目標讀不到時整頁顯示「讀取失敗、重試」，不用預設值硬算
-  const [items, receipts, { data: s, error: e1 }, { data: targets, error: e2 }] = await Promise.all([
+  const [items, receipts, { data: s, error: e1 }, { data: targets, error: e2 }, adj] = await Promise.all([
     fetchAll(() => sb.from('v_items')
       .select('id,case_id,case_name,company,unit,block_title,name,bill_date,invoice_date,invoice_amount,calc_amount,forecast_date,site_forecast_date,received,status,counts_revenue,closed,pz_shadow,excluded,excluded_note,excluded_at,excluded_by_name')
       .order('id')),
     fetchAll(() => sb.from('receipts').select('id,item_id,receipt_date,amount').order('id')),
-    sb.from('settings').select('*'), sb.from('annual_targets').select('*'),
+    sb.from('settings').select('*'), sb.from('annual_targets').select('*'), loadRevAdj(),
   ])
   if (e1) throw new Error(`讀不到營業額認列設定（${e1.message}），暫停計算`)
   if (e2) throw new Error(`讀不到年度目標（${e2.message}），暫停計算`)
   const basis = (s || []).find((x) => x.key === 'revenue_date_basis')?.value || '請款日'
-  return { items, receipts, basis, targets: targets || [], at: new Date() }
+  return { items, receipts, adj, basis, targets: targets || [], at: new Date() }
 }
 
 const UNITS = ['土建', '機電']
@@ -38,11 +38,11 @@ export default function Overview({ params }) {
   useEffect(() => { if (drill) drillRef.current?.scrollIntoView({ block: 'nearest' }) }, [drill])
   if (st.loading && !st.data) return <Loading what="總覽資料" />
   if (st.error) return <LoadError error={st.error} onRetry={reload} />
-  const { items, receipts, basis, targets, at } = st.data
+  const { items, receipts, adj, basis, targets, at } = st.data
   const today = todayISO()
   const Y = String(year)
   const byId = Object.fromEntries(items.map((i) => [i.id, i]))
-  const rev = items.filter((i) => i.counts_revenue)
+  const rev = [...items, ...adj].filter((i) => i.counts_revenue)
   const revDate = (i) => revDateOf(i, basis)
   const fallback = rev.filter((i) => usesFallbackDate(i, basis) && revDate(i)?.startsWith(Y))
 

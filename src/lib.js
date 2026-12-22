@@ -151,3 +151,6 @@ export function pgText(e) {
   if (/Could not find the function/i.test(m)) return '系統還沒更新完成，請稍後再試或洽管理者'
   return m.replace(/^.*?ERROR:\s*/, '')
 }
+
+// 發票作廢的營業額調整列（每次作廢兩列：原請款＋作廢當月扣回），各頁加總營業額時併入
+export const loadRevAdj = () => fetchAll(() => sb.from('v_revenue_adj').select('*').order('id'))

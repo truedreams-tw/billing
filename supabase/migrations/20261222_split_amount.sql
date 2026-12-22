@@ -49,12 +49,12 @@ begin
       where id = p_id;
       ids := ids || p_id;
     else
-      insert into items(block_id, seq, name, ratio, est_amount, amount_locked, forecast_date, site_forecast_date, tax_type, note, created_by, created_at)
+      insert into items(block_id, seq, name, ratio, est_amount, amount_locked, forecast_date, site_forecast_date, tax_type, note, created_by, created_at, supp_no)
       values (it.block_id, it.seq + k, trim(p->>'name'),
         case when byratio then (p->>'ratio')::numeric end,
         case when byamt then round((p->>'amount')::numeric) when byratio then (case when b.contract_amount is not null then round((p->>'ratio')::numeric * b.contract_amount) end) else round((p->>'amount')::numeric) end,
         case when byamt then true else it.amount_locked end,
-        it.forecast_date, it.site_forecast_date, it.tax_type, it.note, auth.uid(), now()) returning id into nid;
+        it.forecast_date, it.site_forecast_date, it.tax_type, it.note, auth.uid(), now(), it.supp_no) returning id into nid;
       ids := ids || nid;
     end if;
     k := k + 1;
