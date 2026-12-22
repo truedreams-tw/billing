@@ -144,6 +144,15 @@ export default function CaseDetail({ id, profile, focus, params }) {
           )}
         </section>
       )}
+      {isAdmin && (
+        <div className="blk">
+          <div className="blk-hd">
+            <h3>變更設計、附約、平轉合約</h3>
+            <span className="muted">另有付款比例表的合約，限管理者新增</span>
+            <a className="cz-btn cz-btn--sm blk-add" href={`#/add-table?case=${encodeURIComponent(c.id)}`}>＋新增合約表</a>
+          </div>
+        </div>
+      )}
       {voids.length > 0 && <VoidLog voids={voids} items={items} />}
       {canEdit && sel.size > 0 && (
         <div className="batch-bar" role="region" aria-label="批次處理">

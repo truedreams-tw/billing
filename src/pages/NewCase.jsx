@@ -12,8 +12,9 @@ const DRAFT = 'newCaseDraft'
 let keySeq = 0
 const nk = () => `k${Date.now().toString(36)}${++keySeq}`
 const emptyRow = () => ({ k: nk(), name: '', ratioT: '', amount: null, forecast: null, note: '' })
-const emptyTable = () => ({ k: nk(), title: '', use: '', kind: '主約', tax: '', civ: null, mep: null, hasPz: false, pz: null, partial: false, rows: [emptyRow(), emptyRow(), emptyRow()], from: '', hint: null, warns: [], skipped: [] })
+export const emptyTable = () => ({ k: nk(), title: '', use: '', kind: '主約', tax: '', civ: null, mep: null, hasPz: false, pz: null, partial: false, rows: [emptyRow(), emptyRow(), emptyRow()], from: '', hint: null, warns: [], skipped: [] })
 const blank = () => ({ id: '', name: '', company: '', category: '一般', owner: '', terms: '', prepay: false, preT: '', retention: false, retT: '', retRow: true, basis: '平轉', other: true, tables: [] })
+const KIND_L = { 主約: '主約', 附約: '附約（獨立小合約）', 變更設計: '變更設計', 平轉: '機電平轉合約' }
 const USES = [['土建', '土建'], ['機電', '機電'], ['共用', '土建＋機電共用同一張表']]
 
 function fromParsed(t, base) {
@@ -31,10 +32,13 @@ function fromParsed(t, base) {
 const taxed = (v, tax) => (v == null ? null : Math.round(tax === '未稅' ? Number(v) * (1 + TAX_RATE) : Number(v)))
 const isPreRow = (n) => /預付款|^(工程)?訂金款?$/.test(n || '')
 const rateOf = (t) => { const r = parsePct(t); return r > 0 && r < 1 ? r : null }
-const defTitle = (t) => t.title.trim() || (t.kind === '平轉' ? '平轉合約付款比例表' : `${t.use === '共用' ? '土建' : t.use || '土建'}工程付款比例表`)
+// 沒填名稱時的表名；變更設計、附約要和主約分得出來
+const autoTitle = (unit, kind) => (kind === '平轉' ? '平轉合約付款比例表' : kind === '變更設計' || kind === '附約' ? `${unit}-${kind}工程付款比例表` : `${unit}工程付款比例表`)
+export const defTitle = (t) => t.title.trim() || autoTitle(t.use === '機電' ? '機電' : '土建', t.kind)
 
 // 畫面上的一張表 → 要建立的區塊（共用的表拆成土建、機電兩個；有平轉再多一個）
-export function toBlocks(f) {
+// taken：案件裡已經有的表名，新的表同名時加序號
+export function toBlocks(f, taken = []) {
   const ret = f.retention && f.retRow ? rateOf(f.retT) : null
   const out = []
   for (const t of f.tables) {
@@ -49,13 +53,13 @@ export function toBlocks(f) {
     }
     const shared = t.use === '共用'
     const suffix = t.title.trim() && shared ? `${t.title.trim()}-` : ''
-    if (shared || t.use === '土建') out.push(mk('土建', t.kind, t.civ, shared ? `${suffix}土建工程付款比例表` : defTitle(t)))
-    if (shared || t.use === '機電') out.push(mk('機電', t.kind, t.mep, shared ? `${suffix}機電工程付款比例表` : defTitle(t)))
+    if (shared || t.use === '土建') out.push(mk('土建', t.kind, t.civ, shared ? `${suffix}${autoTitle('土建', t.kind)}` : defTitle(t)))
+    if (shared || t.use === '機電') out.push(mk('機電', t.kind, t.mep, shared ? `${suffix}${autoTitle('機電', t.kind)}` : defTitle(t)))
     if (t.hasPz && t.use !== '土建' && t.kind === '主約') out.push(mk('機電', '平轉', t.pz, `${suffix}平轉合約付款比例表`))
   }
   // 同名的表加上序號，案件頁才分得出來
-  const seen = {}
-  out.forEach((b) => { seen[b.title] = (seen[b.title] || 0) + 1; if (seen[b.title] > 1) b.title = `${b.title}（${seen[b.title]}）` })
+  const seen = new Set(taken)
+  out.forEach((b) => { const t0 = b.title; for (let n = 2; seen.has(b.title); n++) b.title = `${t0}（${n}）`; seen.add(b.title) })
   return out
 }
 export function modeOf(f) {
@@ -68,6 +72,7 @@ export const ratioSum = (t) => t.rows.reduce((s, r) => s + (parsePct(r.ratioT) |
 // 一張表的問題（擋下建立）
 export function tableProblems(t, f) {
   const p = []
+  if (!t.kind) p.push('請選合約性質')
   if (!t.use) p.push('請選這張表是土建、機電還是共用')
   if (!t.tax) p.push('請選合約金額是含稅還是未稅')
   const need = [[t.use === '共用' || t.use === '土建', t.civ, '土建合約金額'], [t.use === '共用' || t.use === '機電', t.mep, t.kind === '平轉' ? '平轉合約金額' : '機電合約金額'], [t.hasPz && t.use !== '土建' && t.kind === '主約', t.pz, '平轉合約金額']]
@@ -112,13 +117,9 @@ export default function NewCase() {
   const [f, setF] = useState(() => { try { return { ...blank(), ...JSON.parse(sessionStorage.getItem(DRAFT) || '{}') } } catch { return blank() } })
   const [restored] = useState(() => { try { return !!sessionStorage.getItem(DRAFT) } catch { return false } })
   const [ids, setIds] = useState([])
-  const [reading, setReading] = useState(false)
-  const [ferr, setFerr] = useState('')
-  const [paste, setPaste] = useState(null)
   const [tried, setTried] = useState(false)
   const [askEl, ask] = useAsk()
   const o = useOp()
-  const fileRef = useRef(null)
   const saved = useRef(false)
   const dirty = !!(f.id || f.name || f.tables.length)
   useEffect(() => { sb.from('cases').select('id,name').then(({ data }) => setIds(data || [])) }, [])
@@ -126,22 +127,6 @@ export default function NewCase() {
   const set = (patch) => { o.setErr(''); setF((x) => ({ ...x, ...patch })) }
   const setT = (k, patch) => { o.setErr(''); setF((x) => ({ ...x, tables: x.tables.map((t) => (t.k === k ? { ...t, ...patch } : t)) })) }
   const add = (ts) => setF((x) => ({ ...x, tables: [...x.tables, ...ts] }))
-
-  const onFiles = async (list) => {
-    setFerr(''); setReading(true)
-    const errs = []
-    for (const file of list) {
-      try { const { base, tables } = await readRatioFile(file); add(tables.map((t) => fromParsed(t, base))) } catch (e) { errs.push(`${file.name}：${e.message}`) }
-    }
-    setReading(false); setFerr(errs.join('\n'))
-    if (fileRef.current) fileRef.current.value = ''
-  }
-  const onPaste = () => {
-    const ts = parsePaste(paste || '')
-    if (!ts.length) return setFerr('貼上的內容看不出項目和比例，請連標題列一起複製')
-    setFerr(''); setPaste(null); add(ts.map((t) => fromParsed(t, '')))
-    return undefined
-  }
 
   const dupId = ids.find((c) => c.id.toUpperCase() === f.id.trim().toUpperCase())
   const dupName = ids.find((c) => c.name === f.name.trim())
@@ -170,7 +155,7 @@ export default function NewCase() {
   }
   const clear = async () => {
     if (!await ask({ title: '清除重填？', body: '目前填的案件資料和比例表都會清掉。', ok: '清除' })) return
-    setF(blank()); setTried(false); setFerr(''); o.setErr('')
+    setF(blank()); setTried(false); o.setErr('')
   }
 
   return (
@@ -203,18 +188,7 @@ export default function NewCase() {
 
       <section className="nc-sec">
         <h2>2. 付款比例表</h2>
-        <p className="muted">可以一次選多個檔案；檔案只在這台電腦的瀏覽器裡讀，不會上傳。</p>
-        <div className="nc-add">
-          <input ref={fileRef} id="nc-file" className="sr-only" type="file" multiple accept=".xlsx,.xlsm,.xls,.pdf" onChange={(e) => onFiles([...e.target.files])} />
-          <button type="button" className="cz-btn cz-btn--primary" disabled={reading} onClick={() => fileRef.current.click()}>{reading ? '讀取中…' : '上傳 Excel 或 PDF'}</button>
-          <button type="button" className="cz-btn" onClick={() => setPaste(paste == null ? '' : null)}>從 Excel 貼上</button>
-          <button type="button" className="cz-btn" onClick={() => add([emptyTable()])}>手動新增一張表</button>
-        </div>
-        {paste != null && <div className="nc-paste">
-          <TextField label="把比例表（含標題列）複製後貼在這裡" multiline value={paste} onChange={setPaste} />
-          <button type="button" className="cz-btn cz-btn--sm" disabled={!paste.trim()} onClick={onPaste}>帶入</button>
-        </div>}
-        {ferr && <p className="err nc-pre" role="alert">{ferr}</p>}
+        <TableSource onAdd={add} />
         {f.tables.map((t, i) => <TableCard key={t.k} t={t} no={i + 1} f={f} probs={tProbs[i]} tried={tried}
           set={(p) => setT(t.k, p)} onRemove={async () => { if (await ask({ title: `移除第 ${i + 1} 張表？`, body: `${t.from || defTitle(t)}，共 ${t.rows.length} 列。`, ok: '移除' })) set({ tables: f.tables.filter((x) => x.k !== t.k) }) }} />)}
       </section>
@@ -241,7 +215,47 @@ export default function NewCase() {
   )
 }
 
-function TableCard({ t, no, f, probs, tried, set, onRemove }) {
+// 比例表的三種來源：上傳檔案、從 Excel 貼上、手動（新增案件和既有案件加合約共用）
+export function TableSource({ onAdd: add, children }) {
+  const [reading, setReading] = useState(false)
+  const [ferr, setFerr] = useState('')
+  const [paste, setPaste] = useState(null)
+  const fileRef = useRef(null)
+  const onFiles = async (list) => {
+    setFerr(''); setReading(true)
+    const errs = []
+    for (const file of list) {
+      try { const { base, tables } = await readRatioFile(file); add(tables.map((t) => fromParsed(t, base))) } catch (e) { errs.push(`${file.name}：${e.message}`) }
+    }
+    setReading(false); setFerr(errs.join('\n'))
+    if (fileRef.current) fileRef.current.value = ''
+  }
+  const onPaste = () => {
+    const ts = parsePaste(paste || '')
+    if (!ts.length) return setFerr('貼上的內容看不出項目和比例，請連標題列一起複製')
+    setFerr(''); setPaste(null); add(ts.map((t) => fromParsed(t, '')))
+    return undefined
+  }
+  return (
+    <>
+      <p className="muted">可以一次選多個檔案；檔案只在這台電腦的瀏覽器裡讀，不會上傳。</p>
+      <div className="nc-add">
+        <input ref={fileRef} id="nc-file" className="sr-only" type="file" multiple accept=".xlsx,.xlsm,.xls,.pdf" onChange={(e) => onFiles([...e.target.files])} />
+        <button type="button" className="cz-btn cz-btn--primary" disabled={reading} onClick={() => fileRef.current.click()}>{reading ? '讀取中…' : '上傳 Excel 或 PDF'}</button>
+        <button type="button" className="cz-btn" onClick={() => setPaste(paste == null ? '' : null)}>從 Excel 貼上</button>
+        <button type="button" className="cz-btn" onClick={() => add([emptyTable()])}>手動新增一張表</button>
+        {children}
+      </div>
+      {paste != null && <div className="nc-paste">
+        <TextField label="把比例表（含標題列）複製後貼在這裡" multiline value={paste} onChange={setPaste} />
+        <button type="button" className="cz-btn cz-btn--sm" disabled={!paste.trim()} onClick={onPaste}>帶入</button>
+      </div>}
+      {ferr && <p className="err nc-pre" role="alert">{ferr}</p>}
+    </>
+  )
+}
+
+export function TableCard({ t, no, f, probs, tried, set, onRemove, kinds = ['主約', '附約', '平轉'] }) {
   const base = t.use === '機電' ? taxed(t.mep, t.tax) : taxed(t.civ, t.tax)
   const mep = t.use === '共用' ? taxed(t.mep, t.tax) : null
   const sum = ratioSum(t)
@@ -265,8 +279,11 @@ function TableCard({ t, no, f, probs, tried, set, onRemove }) {
             set({ use, ...(use === '土建' ? { civ: v, mep: null } : use === '機電' ? { mep: t.use === '共用' ? t.mep : v, civ: null } : {}) })
           }}><option value="">請選擇</option>{USES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
         <div className="cz-field"><label htmlFor={`d${t.k}`}>合約性質</label>
-          <select id={`d${t.k}`} value={t.kind} onChange={(e) => set({ kind: e.target.value, hasPz: false })}><option value="主約">主約</option><option value="附約">附約（獨立小合約）</option><option value="平轉">機電平轉合約</option></select></div>
-        <TextField label="表的名稱" value={t.title} onChange={(v) => set({ title: v })} hint={t.title.trim() ? '' : t.use === '共用' ? '空白＝土建／機電工程付款比例表' : `空白＝「${defTitle(t)}」`} />
+          <select id={`d${t.k}`} value={t.kind} onChange={(e) => {
+            const kind = e.target.value
+            set({ kind, hasPz: false, ...(kind === '平轉' && t.use !== '機電' ? { use: '機電', mep: t.mep ?? t.civ, civ: null } : {}) })
+          }}>{!t.kind && <option value="">請選擇</option>}{kinds.map((k) => <option key={k} value={k}>{KIND_L[k]}</option>)}</select></div>
+        <TextField label="表的名稱" value={t.title} onChange={(v) => set({ title: v })} hint={t.title.trim() ? '' : t.use === '共用' ? `空白＝「${autoTitle('土建', t.kind)}」和「${autoTitle('機電', t.kind)}」` : `空白＝「${defTitle(t)}」`} />
       </div>
       <fieldset className="cz-field nc-tax">
         <legend>合約金額是含稅還是未稅</legend>
