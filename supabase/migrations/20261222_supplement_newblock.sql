@@ -1,5 +1,5 @@
 -- 12/22 驗收：案件還沒有追加減區塊時，第一次新增補充合約會自動建立該工種的追加減區塊
--- 舊的 8 參數版本保留（網頁一律帶 p_case、p_unit 呼叫新版）
+DROP FUNCTION IF EXISTS public.add_supplement(uuid, bigint, int, numeric, boolean, jsonb, date, text);
 CREATE OR REPLACE FUNCTION public.add_supplement(p_op uuid, p_block bigint, p_no int, p_total numeric, p_merged boolean,
   p_rows jsonb, p_forecast date, p_note text, p_case text DEFAULT NULL, p_unit text DEFAULT NULL)
  RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
