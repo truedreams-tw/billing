@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { sb, fetchAll, money, pct, fmtDate, todayISO, addDays, replaceQuery } from '../lib.js'
+import { sb, fetchAll, money, pct, fmtDate, todayISO, replaceQuery } from '../lib.js'
 import { Loading, LoadError, useLoad, H1 } from '../ui.jsx'
-import { isUnbilled, planDate, isLateUnpaid, isLateBill, modeLabel } from '../rules.js'
+import { isUnbilled, planDate, isLateUnpaid, modeLabel, BILL_FILTERS } from '../rules.js'
 import { summarize } from './caseParts.jsx'
 
 async function load() {
@@ -26,7 +26,8 @@ export function rememberCase(id) {
 }
 const recent = () => { try { return JSON.parse(localStorage.getItem('recentCases') || '[]') } catch { return [] } }
 
-const TABS = [['', '進行中'], ['soon', '兩週內要請'], ['late', '有逾期未收'], ['closed', '已結案']]
+// 篩選與待辦共用同一套判斷（rules.js BILL_FILTERS）
+const TABS = [['', '進行中'], ...BILL_FILTERS.map((x) => [x.k, x.t]), ['unpaid', '有逾期未收'], ['closed', '已結案']]
 const SORTS = { next: '下次預估請款日', open: '已請未收', billed: '已請比例' }
 
 export default function Cases({ params }) {
@@ -43,19 +44,19 @@ export default function Cases({ params }) {
   if (st.loading && !st.data) return <Loading what="案件" />
   if (st.error) return <LoadError error={st.error} onRetry={reload} />
   const today = todayISO()
-  const soon = addDays(today, 14)
   const { cases, blocks, items } = st.data
   const rows = cases.map((c) => {
     const bs = blocks.filter((b) => b.case_id === c.id)
     const its = items.filter((i) => i.case_id === c.id)
     const s = summarize(bs, its)
     const next = its.filter((i) => isUnbilled(i) && planDate(i)).map((i) => planDate(i)).sort()[0] || null
-    return { ...c, ...s, next, lateBill: its.some((i) => isLateBill(i, today)), lateUnpaid: its.filter((i) => isLateUnpaid(i, today)).length }
+    const hit = Object.fromEntries(BILL_FILTERS.map((f) => [f.k, its.filter((i) => f.test(i, today)).length]))
+    return { ...c, ...s, next, hit, lateBill: hit.late > 0, lateUnpaid: its.filter((i) => isLateUnpaid(i, today)).length }
   })
   const qq = q.trim().toLowerCase()
   const list = rows.filter((c) => (tab === 'closed' ? c.closed : !c.closed)
-    && (tab !== 'soon' || (c.next && c.next <= soon))
-    && (tab !== 'late' || c.lateUnpaid > 0)
+    && (!BILL_FILTERS.some((f) => f.k === tab) || c.hit[tab] > 0)
+    && (tab !== 'unpaid' || c.lateUnpaid > 0)
     && (!co || c.company === co)
     && (!qq || c.name.toLowerCase().includes(qq) || c.id.toLowerCase().includes(qq)))
   const cmp = {
@@ -85,7 +86,7 @@ export default function Cases({ params }) {
       {list.length === 0 ? <p className="muted none">找不到符合的案件。</p> : (
         <div className="cz-tablewrap stack">
           <table className="cz-table cases-t">
-            <thead><tr><th className="lead">案件</th><th className="num">合約（含追加減）</th><th>請款／收款進度</th><th className="num">已請未收</th><th>下次預估請款</th><th>狀況</th></tr></thead>
+            <thead><tr><th className="lead">案件</th><th className="num">合約（含追加減）</th><th>合約收款進度</th><th className="num">已請未收</th><th>下次預估請款</th><th>狀況</th></tr></thead>
             <tbody>{list.map((c) => {
               const href = `#/case/${encodeURIComponent(c.id)}`
               const w = (v) => `${c.contract ? Math.max(0, Math.min(100, (v / c.contract) * 100)) : 0}%`
@@ -99,7 +100,7 @@ export default function Cases({ params }) {
                     <small className="muted">已請 {pct(c.billed / c.contract)}・已收 {pct(c.recv / c.contract)}</small></> : <span className="muted">—</span>}</td>
                   <td className="num" data-l="已請未收">{c.open ? money(c.open) : ''}</td>
                   <td className="dt" data-l="下次預估請款">{fmtDate(c.next)}{c.lateBill && <> <span className="cz-tag cz-tag--danger">有逾期</span></>}</td>
-                  <td data-l="狀況">{c.lateUnpaid > 0 ? <span className="cz-tag cz-tag--warning">{c.lateUnpaid} 筆逾期未收</span> : c.closed ? <span className="cz-tag cz-tag--muted">已結案</span> : ''}</td>
+                  <td data-l="狀況">{c.hit[tab] > 0 && <><span className="cz-tag">{c.hit[tab]} 筆{TABS.find((t) => t[0] === tab)[1]}</span> </>}{c.lateUnpaid > 0 ? <span className="cz-tag cz-tag--warning">{c.lateUnpaid} 筆逾期未收</span> : c.closed ? <span className="cz-tag cz-tag--muted">已結案</span> : ''}</td>
                 </tr>
               )
             })}</tbody>

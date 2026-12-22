@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { sb, fetchAll, money, fmtDate, todayISO, addDays, replaceQuery } from '../lib.js'
 import { Loading, LoadError, useLoad, H1 } from '../ui.jsx'
-import { isUnbilled, planDate, isLateBill, isLateUnpaid, openAmount, billedDays, lateDays } from '../rules.js'
+import { planDate, isLateUnpaid, openAmount, billedDays, lateDays, BILL_FILTERS } from '../rules.js'
 
 async function load() {
   const items = await fetchAll(() => sb.from('v_items')
@@ -14,9 +14,11 @@ async function load() {
   return { items, reports: reports || [] }
 }
 
+const BF = Object.fromEntries(BILL_FILTERS.map((x) => [x.k, x]))
 const GROUPS = [
-  { k: 'late', t: '逾期未請款', hint: '預估請款日已過，還沒有請款日。', kind: 'danger', act: 'bill' },
-  { k: 'soon', t: '兩週內應請款', hint: '預估請款日在今天起兩週內。', kind: 'info', act: 'bill' },
+  { ...BF.late, kind: 'danger', act: 'bill' },
+  { ...BF.soon, kind: 'info', act: 'bill' },
+  { ...BF.nofc, kind: 'plain', act: 'fc', onlyPicked: true },
   { k: 'unpaid', t: '請款超過 30 天未收齊', hint: '請款日起算超過 30 天，還沒收齊。', kind: 'warning', act: 'recv' },
   { k: 'rep', t: '工地新回報', hint: '近兩週工地回報的進度與預估日變更。', kind: '', act: 'view' },
 ]
@@ -32,11 +34,11 @@ export default function Todo({ profile, params }) {
   const setUnit = (v) => { setUnit0(v); replaceQuery('/', { g, u: v }) }
   const { items, reports } = st.data
   const today = todayISO()
-  const soon = addDays(today, 14)
   const byId = Object.fromEntries(items.map((r) => [r.id, r]))
   const all = {
-    late: items.filter((r) => isLateBill(r, today)).sort((a, b) => planDate(a).localeCompare(planDate(b))),
-    soon: items.filter((r) => isUnbilled(r) && planDate(r) && planDate(r) >= today && planDate(r) <= soon).sort((a, b) => planDate(a).localeCompare(planDate(b))),
+    late: items.filter((r) => BF.late.test(r, today)).sort((a, b) => planDate(a).localeCompare(planDate(b))),
+    soon: items.filter((r) => BF.soon.test(r, today)).sort((a, b) => planDate(a).localeCompare(planDate(b))),
+    nofc: items.filter((r) => BF.nofc.test(r, today)),
     unpaid: items.filter((r) => isLateUnpaid(r, today)).sort((a, b) => a.bill_date.localeCompare(b.bill_date)),
     rep: reports.filter((x) => byId[x.item_id]).map((x) => ({ ...byId[x.item_id], rep: x, key: `r${x.id}` })),
   }
@@ -45,7 +47,7 @@ export default function Todo({ profile, params }) {
   const rows = Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v.filter(pass)]))
   const amt = (k, r) => (k === 'unpaid' ? openAmount(r) : Number(r.calc_amount || 0))
   const total = (k) => rows[k].reduce((s, r) => s + amt(k, r), 0)
-  const shown = GROUPS.filter((x) => !g || x.k === g)
+  const shown = GROUPS.filter((x) => (g ? x.k === g : !x.onlyPicked))
   return (
     <>
       <H1 doc="我的待辦">{profile.name}，你好</H1>
@@ -66,6 +68,7 @@ export default function Todo({ profile, params }) {
         <input type="search" className="search" placeholder="搜尋案件、項目" aria-label="搜尋案件、項目" value={q} onChange={(e) => setQ(e.target.value)} />
         {g && <button type="button" className="linkbtn" onClick={() => setG('')}>顯示全部分類</button>}
       </div>
+      {!g && rows.nofc.length > 0 && <p className="muted">另有 {rows.nofc.length} 筆還沒有預估請款日，點上方「待補預估日」查看。</p>}
       {shown.map((x) => <Group key={x.k} g={x} rows={rows[x.k]} today={today} amt={(r) => amt(x.k, r)} />)}
     </>
   )
@@ -79,7 +82,7 @@ function Group({ g, rows, today, amt }) {
       <p className="muted">{g.hint}</p>
       <div className="cz-tablewrap stack">
         <table className="cz-table todo-t">
-          <thead><tr><th className="lead">案件／項目</th><th>{g.k === 'unpaid' ? '請款日' : g.k === 'rep' ? '回報' : '預估請款日'}</th><th className="num">{g.k === 'unpaid' ? '未收金額' : '金額'}</th><th>狀況</th><th><span className="sr-only">動作</span></th></tr></thead>
+          <thead><tr><th className="lead">案件／項目</th><th>{g.k === 'unpaid' ? '請款日' : g.k === 'rep' ? '回報' : g.k === 'nofc' ? '狀態' : '預估請款日'}</th><th className="num">{g.k === 'unpaid' ? '未收金額' : '金額'}</th><th>狀況</th><th><span className="sr-only">動作</span></th></tr></thead>
           <tbody>
             {rows.map((r) => {
               const href = `#/case/${encodeURIComponent(r.case_id)}?item=${r.id}${r.unit === '機電' ? '&u=機電' : ''}`
@@ -88,7 +91,7 @@ function Group({ g, rows, today, amt }) {
                   <td className="lead wrap-txt"><a href={`#/case/${encodeURIComponent(r.case_id)}${r.unit === '機電' ? '?u=機電' : ''}`}>{r.case_name}</a> <span className="cz-tag">{r.unit}</span>
                     <div className="muted">{r.block_title ? `${r.block_title}｜` : ''}{r.name}</div></td>
                   <td className="dt" data-l={g.k === 'unpaid' ? '請款日' : g.k === 'rep' ? '回報' : '預估請款日'}>
-                    {g.k === 'unpaid' ? fmtDate(r.bill_date) : g.k === 'rep' ? `${r.rep.status}（${r.rep.reporter_name}）` : fmtDate(planDate(r))}</td>
+                    {g.k === 'unpaid' ? fmtDate(r.bill_date) : g.k === 'rep' ? `${r.rep.status}（${r.rep.reporter_name}）` : g.k === 'nofc' ? '未填預估日' : fmtDate(planDate(r))}</td>
                   <td className="num" data-l={g.k === 'unpaid' ? '未收金額' : '金額'}>{money(amt(r))}</td>
                   <td data-l="狀況">
                     {g.k === 'late' && <span className="cz-tag cz-tag--danger">逾期 {lateDays(r, today)} 天</span>}
@@ -96,7 +99,7 @@ function Group({ g, rows, today, amt }) {
                     {g.k === 'unpaid' && <span className="cz-tag cz-tag--warning">已請 {billedDays(r, today)} 天</span>}
                     {g.k === 'rep' && <span className="muted">{r.rep.old_date !== r.rep.new_date ? `${fmtDate(r.rep.old_date) || '未填'} → ${fmtDate(r.rep.new_date) || '未填'}` : ''}{r.rep.reason ? ` ${r.rep.reason}` : ''}</span>}
                   </td>
-                  <td className="act"><a className="cz-btn cz-btn--sm" href={href}>{g.act === 'bill' ? '登打請款' : g.act === 'recv' ? '登打收款' : '查看'}</a></td>
+                  <td className="act"><a className="cz-btn cz-btn--sm" href={href}>{g.act === 'bill' ? '登打請款' : g.act === 'recv' ? '登打收款' : g.act === 'fc' ? '補預估日' : '查看'}</a></td>
                 </tr>
               )
             })}

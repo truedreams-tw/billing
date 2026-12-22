@@ -4,7 +4,7 @@ import { AppHeader, Loading, TextField, H1 } from './ui.jsx'
 import Todo from './pages/Todo.jsx'
 import Cases from './pages/Cases.jsx'
 import CaseDetail from './pages/CaseDetail.jsx'
-import Weekly from './pages/Weekly.jsx'
+import Reports from './pages/Reports.jsx'
 import Admin from './pages/Admin.jsx'
 import Overview from './pages/Overview.jsx'
 import SitePage from './pages/SitePage.jsx'
@@ -48,13 +48,13 @@ function Authed({ path, params }) {
   if (perr) return <div className="wrap"><p className="err">{perr}</p><button className="cz-btn" onClick={() => sb.auth.signOut()}>登出</button></div>
   if (!profile) return <div className="wrap"><Loading what="帳號資料" /></div>
   const isAdmin = profile.role === 'admin'
-  const nav = [['/', '我的待辦'], ['/cases', '案件'], ['/weekly', '週表'], ...(isAdmin ? [['/overview', '總覽'], ['/admin', '管理']] : [])]
-  const cur = path.startsWith('/case/') ? '/cases' : path
+  const nav = [['/', '我的待辦'], ['/cases', '案件'], ['/reports', '報表'], ...(isAdmin ? [['/overview', '總覽'], ['/admin', '管理']] : [])]
+  const cur = path.startsWith('/case/') ? '/cases' : path === '/weekly' ? '/reports' : path
   let page
   if (path === '/' || path === '') page = <Todo profile={profile} params={params} />
   else if (path === '/cases') page = <Cases params={params} />
   else if (path.startsWith('/case/')) page = <CaseDetail id={decodeURIComponent(path.slice(6))} profile={profile} focus={params.get('item')} params={params} />
-  else if (path === '/weekly') page = <Weekly params={params} />
+  else if (path === '/reports' || path === '/weekly') page = <Reports params={params} profile={profile} />  // 舊網址 #/weekly 仍可用
   else if (path === '/admin' && isAdmin) page = <Admin params={params} />
   else if (path === '/overview' && isAdmin) page = <Overview params={params} />
   else page = <p>找不到這個頁面。<a href="#/">回到我的待辦</a></p>

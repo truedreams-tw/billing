@@ -13,6 +13,7 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
     forecast_date: item.forecast_date, site_forecast_date: item.site_forecast_date, bill_date: item.bill_date, invoice_date: item.invoice_date,
     invoice_amount: item.invoice_amount, invoice_no: item.invoice_no, expected_receipt_date: item.expected_receipt_date,
     diff_reason: item.diff_reason, note: item.note,
+    ...(isOther(item) ? { revenue_included: !!item.revenue_included } : {}),
   }
   Object.keys(init).forEach((k) => { if (init[k] === undefined) init[k] = null })
   const [f, setF] = useState(init)
@@ -60,7 +61,7 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
     if (!upd.bill_date) { delete upd.prepay_deduct; delete upd.retention_deduct } else {
       upd.prepay_deduct = Number(upd.prepay_deduct || 0); upd.retention_deduct = Number(upd.retention_deduct || 0)
     }
-    if (!isAdmin) delete upd.forecast_date
+    if (!isAdmin) { delete upd.forecast_date; delete upd.revenue_included }
     if (upd.bill_date && !upd.invoice_date) upd.invoice_date = upd.bill_date
     const rows = rs.filter((r) => (r._del && r.id) || (!r._del && (!r.id || r._dirty)))
       .map((r) => (r._del ? { id: r.id, del: true } : { id: r.id || null, receipt_date: r.receipt_date, amount: r.amount, note: r.note || null,
@@ -102,6 +103,10 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
         {f.site_forecast_date && f.forecast_date && f.site_forecast_date !== f.forecast_date ? <p className="cz-hint cz-hint-warn">工地預估比內控{f.site_forecast_date > f.forecast_date ? '晚' : '早'} {Math.abs(Math.round((new Date(f.site_forecast_date) - new Date(f.forecast_date)) / 86400000))} 天</p> : null}
       </div>
       <p className="muted">{other ? `${item.block_title}・其它款項，不依比例計算${calc ? `・登錄金額 ${money(calc)} 元` : ''}` : `${item.block_title}・比例 ${item.ratio != null ? pct(item.ratio) : '-'}・計算金額 ${money(calc)} 元${item.amount_locked ? '（固定金額）' : ''}`}</p>
+      {other && (isAdmin
+        ? <label className="chk-line"><input type="checkbox" checked={!!f.revenue_included} onChange={(e) => set('revenue_included')(e.target.checked)} />
+          <span>列入營業額<span className="muted">（「其它」款項原則上不計，金額大或有特殊性才勾）</span></span></label>
+        : <p className="muted">{f.revenue_included ? '這筆「其它」款項列入營業額（管理者設定）' : '「其它」款項不計營業額'}</p>)}
       <h3 className="sec-h">請款</h3>
       <div className="grid2">
         <DateField label="請款日" value={f.bill_date} onChange={(v) => setF((x) => ({ ...x, bill_date: v, invoice_date: x.invoice_date && x.invoice_date !== x.bill_date ? x.invoice_date : v }))} hint="可打 12/20、12.20 或 1220" />
@@ -126,11 +131,13 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
       </div>
       <h3 className="sec-h">收款</h3>
       {rs.map((r, idx) => !r._del && (
-        <div className="row" key={r.id || `n${idx}`}>
-          <DateField label="收款日" value={r.receipt_date} onChange={(v) => setR(idx, 'receipt_date', v)} />
-          <MoneyField label="收款金額" value={r.amount} onChange={(v) => setR(idx, 'amount', v)} error={r.amount === undefined ? '請輸入數字' : rBad(r) && r.amount == null ? '請填金額' : ''} />
-          <PayMethod idx={idx} r={r} setR={setR} bad={rBad(r)} />
-          <button type="button" className="cz-btn cz-btn--sm" onClick={() => delR(idx)}>刪除這筆</button>
+        <div className="rcpt" key={r.id || `n${idx}`}>
+          <div className="rcpt-grid">
+            <DateField label="收款日" value={r.receipt_date} onChange={(v) => setR(idx, 'receipt_date', v)} />
+            <MoneyField label="收款金額" value={r.amount} onChange={(v) => setR(idx, 'amount', v)} error={r.amount === undefined ? '請輸入數字' : rBad(r) && r.amount == null ? '請填金額' : ''} />
+            <PayMethod idx={idx} r={r} setR={setR} bad={rBad(r)} />
+          </div>
+          <div className="rcpt-act"><button type="button" className="cz-btn cz-btn--sm" onClick={() => delR(idx)}>刪除這筆收款</button></div>
         </div>
       ))}
       <p className="muted" role="status">收款合計 {money(rsum)}{f.invoice_amount != null ? `／發票金額 ${money(f.invoice_amount)}${rsum >= Number(f.invoice_amount) - 1 && rsum > 0 ? '（已收齊）' : ''}` : ''}</p>
