@@ -236,7 +236,7 @@ dialog.ask .cz-actions{margin:0}
   .stack .cz-table.items-t td.ck{position:absolute;top:12px;right:0;left:auto;width:44px;height:44px;display:flex;align-items:center;justify-content:center}
   .stack .cz-table.items-t td.lead{padding-right:52px}
   .stack .cz-table.items-t td{text-align:left}
-  .batch-bar{bottom:64px}
+  .batch-bar{bottom:calc(57px + env(safe-area-inset-bottom));margin-bottom:0}
   .unit-sw{width:100%}.unit-sw .cz-btn{flex:1;min-width:0}
 }
 
