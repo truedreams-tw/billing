@@ -4,7 +4,7 @@ import { DateField, MoneyField, TextField, Dialog, useAsk } from '../ui.jsx'
 import { isOther, deductOf } from './caseCalc.js'
 
 // 單筆登打：請款、發票、收款；項目欄位與多筆收款一次存
-export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, onClose, onSaved, onSplit }) {
+export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, onClose, onSaved, onSplit, onVoidInv }) {
   const [op] = useState(newOpId)
   const [unknown, setUnknown] = useState(false)
   const d0 = deductOf(item, all, c)
@@ -147,6 +147,12 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
         onClick={() => setRs((xs) => [...xs, { receipt_date: null, pay_method: '匯款', due_date: null, amount: f.invoice_amount != null ? Math.max(0, Number(f.invoice_amount) - rsum) : null }])}>
         ＋新增一筆收款</button>{!f.bill_date && <span className="muted"> 先填請款日才能登收款</span>}</p>
       <TextField label="備註" multiline value={f.note} onChange={set('note')} />
+      {item.bill_date && !receipts.length && onVoidInv && (
+        <div className="struct-acts">
+          <button type="button" className="cz-btn cz-btn--sm" onClick={onVoidInv}>發票作廢</button>
+          <span className="muted">業主退回、要改時間或金額重開時用。原請款會留在作廢紀錄，項目回到未請款。</span>
+        </div>
+      )}
       {isAdmin && <VoidMark item={item} hasReceipts={receipts.length > 0} onSaved={onSaved} />}
       {canStruct && (
         <div className="struct-acts">

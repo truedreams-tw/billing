@@ -77,7 +77,7 @@ function contractRows(items0, receipts, unit, mon, sun, today) {
   return out
 }
 
-export async function weeklyBuffer({ items: items0, receipts: rec0, targets, basis, mon, sun, today }, ExcelJS) {
+export async function weeklyBuffer({ items: items0, receipts: rec0, adj = [], targets, basis, mon, sun, today }, ExcelJS) {
   if (!ExcelJS) ExcelJS = (await import('exceljs')).default
   // 以統計週最後一天為基準：之後的請款、收款都不算（看過去的週表時數字才對）
   const receipts = rec0.filter((r) => r.receipt_date <= sun)
@@ -132,7 +132,8 @@ export async function weeklyBuffer({ items: items0, receipts: rec0, targets, bas
       const ids = new Set(its.map((i) => i.id))
       const rs = uRec.filter((r) => ids.has(r.item_id))
       const sumR = (f) => rs.filter(f).reduce((s, r) => s + Number(r.amount), 0)
-      const sumB = (f) => its.filter((i) => revDate(i) && f(revDate(i))).reduce((s, i) => s + Number(i.invoice_amount || 0), 0)
+      const adjs = adj.filter((a) => a.unit === unit && !a.pz_shadow && (a.counts_revenue || (isSelf(a.category) && a.block_counts_revenue)) && isSelf(a.category) === self && a.bill_date <= sun)
+      const sumB = (f) => [...its, ...adjs].filter((i) => revDate(i) && f(revDate(i))).reduce((s, i) => s + Number(i.invoice_amount || 0), 0)
       const lastWeek = sumR((r) => r.receipt_date >= mon && r.receipt_date <= sun)
       const monthRec = sumR((r) => r.receipt_date.startsWith(ym) && r.receipt_date <= sun)
       const expMonth = its.filter((i) => !i.excluded && i.bill_date && i.expected_receipt_date?.startsWith(ym) && Number(i.received || 0) < Number(i.invoice_amount || 0) - 1)

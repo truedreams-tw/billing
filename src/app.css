@@ -411,7 +411,7 @@ tr.tm-late td,.lg.tm-late{background:#fde9d4}
 /* ---------- 手機全站一致：按鈕同寬同高、換行整齊（12/22 盤點） ---------- */
 @media (max-width:600px){
   /* 單獨一顆的動作按鈕佔滿整列 */
-  .mob-full .cz-btn,.mob-wide,.blk-add,.rcpt-act .cz-btn{width:100%}
+  .mob-full .cz-btn,.mob-wide,.blk-add,.rcpt-act .cz-btn,.struct-acts .cz-btn{width:100%}
   .blk-hd .blk-add{order:9}
   /* 分段切換（管理頁籤、依比例／依金額）：等寬整列 */
   .seg{display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;width:100%}

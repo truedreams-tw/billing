@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { sb, money, pct, newOpId, runOp, checkOp, pgText } from '../lib.js'
+import { sb, money, pct, newOpId, runOp, checkOp, pgText, todayISO, fmtDate } from '../lib.js'
 import { Dialog, DateField, MoneyField, TextField, useAsk } from '../ui.jsx'
 import { settled, isPaidUp } from '../rules.js'
 
@@ -475,4 +475,70 @@ export function samePeriodCandidates(selItems, items) {
     }
   })
   return [...out.values()]
+}
+
+// ---------- 請款發票作廢（業主退回、改時間重開）----------
+// 12/22 Elvis 定：項目保留、只作廢那次請款；營業額原月份不動、作廢當月扣回、重開再計入（方案 A）
+export function InvoiceVoidDialog({ items, onClose, onSaved }) {
+  const [date, setDate] = useState(todayISO())
+  const [doc, setDoc] = useState('作廢')
+  const [reason, setReason] = useState('')
+  const o = useOp()
+  const total = items.reduce((s, i) => s + Number(i.invoice_amount || 0), 0)
+  const save = () => {
+    if (!date) return o.setErr('請填作廢日期')
+    if (!reason.trim()) return o.setErr('請填作廢原因')
+    return o.run('void_invoices', { p_rows: items.map((i) => ({ id: i.id, updated_at: i.updated_at })), p_void_date: date, p_doc: doc, p_reason: reason.trim() },
+      (d) => onSaved(d?.ids || items.map((i) => i.id)))
+  }
+  return (
+    <Dialog title={`發票作廢（${items.length} 項）`} onClose={onClose} dirty={!!reason}
+      actions={(closeIt) => <SaveButtons o={o} closeIt={closeIt} label="確認作廢" onSave={save} onOk={(d) => onSaved(d?.ids || [])} />}>
+      <ul className="confirm-list">{items.map((i) => <li key={i.id}>{i.unit}｜{i.block_title}｜{i.name}：{money(i.invoice_amount)}（請款日 {fmtDate(i.bill_date)}）</li>)}</ul>
+      <p>合計 <b>{money(total)}</b>。作廢後這些項目回到「未請款」，請款資料會留在下方「發票作廢紀錄」。重開時照一般請款登打即可。</p>
+      <p className="muted">營業額：原請款月份不變，作廢日期那個月扣回，重開時再算進重開的月份。</p>
+      <div className="grid2">
+        <DateField label="作廢日期" value={date} onChange={setDate} hint="財務收回發票或開立折讓單的日期" />
+        <div className="cz-field">
+          <label htmlFor="iv-doc">方式</label>
+          <select id="iv-doc" value={doc} onChange={(e) => setDoc(e.target.value)}>
+            <option value="作廢">作廢發票（營業稅還沒申報）</option>
+            <option value="折讓證明單">銷貨退回／折讓證明單（已申報）</option>
+          </select>
+          <p className="cz-hint">實際開哪一種以財務或會計師為準</p>
+        </div>
+      </div>
+      <TextField label="原因" value={reason} onChange={setReason} hint="例如：業主退回、改 1 月開立、金額錯誤" />
+      <OpError err={o.err} />
+    </Dialog>
+  )
+}
+
+export function VoidLog({ voids, items }) {
+  const byId = new Map(items.map((i) => [i.id, i]))
+  return (
+    <section>
+      <h2>發票作廢紀錄（{voids.length}）</h2>
+      <div className="cz-tablewrap stack">
+        <table className="cz-table">
+          <thead><tr><th>項目</th><th>原請款日</th><th className="num">原發票金額</th><th>作廢日期</th><th>方式</th><th>原因</th></tr></thead>
+          <tbody>
+            {voids.map((v) => {
+              const i = byId.get(v.item_id)
+              return (
+                <tr key={v.id}>
+                  <td className="lead wrap-txt">{i ? `${i.unit}｜${i.block_title}｜${i.name}` : `項目 ${v.item_id}`}</td>
+                  <td className="half" data-l="原請款日">{fmtDate(v.bill_date)}</td>
+                  <td className="num half" data-l="原發票金額">{money(v.invoice_amount)}</td>
+                  <td className="half" data-l="作廢日期">{fmtDate(v.void_date)}</td>
+                  <td className="half" data-l="方式">{v.doc_type}</td>
+                  <td className="wrap-txt" data-l="原因">{v.reason}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
 }

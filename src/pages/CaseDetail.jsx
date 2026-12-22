@@ -3,7 +3,7 @@ import { sb, fetchAll, money, pct, fmtDate, fmtMD, todayISO, replaceQuery, pgTex
 import { Loading, LoadError, useLoad, ItemStatus, useAsk, H1 } from '../ui.jsx'
 import { settled, isPaidUp, openAmount, planDate, siteSlip, modeLabel, unitsOf, canMergeMode } from '../rules.js'
 import { rememberCase } from './Cases.jsx'
-import { AddItemDialog, SupplementDialog, SplitDialog, ExcludeDialog, MergedView, UnitSummary, samePeriodCandidates } from './caseParts.jsx'
+import { AddItemDialog, SupplementDialog, InvoiceVoidDialog, VoidLog, SplitDialog, ExcludeDialog, MergedView, UnitSummary, samePeriodCandidates } from './caseParts.jsx'
 import { isOther } from './caseCalc.js'
 import BatchDialog from './BatchDialog.jsx'
 import EntryDialog from './EntryDialog.jsx'
@@ -18,7 +18,8 @@ async function load(id) {
   const items = await fetchAll(() => sb.from('v_items').select('*').eq('case_id', id).order('block_seq').order('seq').order('id'))
   const ids = items.map((i) => i.id)
   const receipts = ids.length ? await fetchAll(() => sb.from('receipts').select('*').in('item_id', ids).order('receipt_date').order('id')) : []
-  return { c, blocks, items, receipts }
+  const voids = ids.length ? await fetchAll(() => sb.from('invoice_voids').select('*').in('item_id', ids).order('void_date').order('id')) : []
+  return { c, blocks, items, receipts, voids }
 }
 
 export default function CaseDetail({ id, profile, focus, params }) {
@@ -31,6 +32,7 @@ export default function CaseDetail({ id, profile, focus, params }) {
   const [adding, setAdding] = useState(null)
   const [splitting, setSplitting] = useState(null)
   const [excluding, setExcluding] = useState(null)
+  const [voiding, setVoiding] = useState(null)
   const [hl, setHl] = useState(() => new Set())
   const [askEl, ask] = useAsk()
   const [bErr, setBErr] = useState('')
@@ -47,7 +49,7 @@ export default function CaseDetail({ id, profile, focus, params }) {
   useEffect(() => { if (!hl.size) return undefined; const t = setTimeout(() => setHl(new Set()), 4000); return () => clearTimeout(t) }, [hl])
   if (st.loading && !st.data) return <Loading what="案件資料" />
   if (st.error && !st.data) return <LoadError error={st.error} onRetry={reload} />
-  const { c, blocks, items, receipts } = st.data
+  const { c, blocks, items, receipts, voids } = st.data
   const today = todayISO()
   const units = unitsOf(c.mode)
   // 只有「土機合併」（同一付款比例表）的案件提供合併檢視；土機分開的案件兩邊各看
@@ -75,6 +77,7 @@ export default function CaseDetail({ id, profile, focus, params }) {
   const notReceivable = selItems.filter((i) => !i.bill_date || isPaidUp(i) || i.excluded)
   const canBill = selItems.length > 0 && notBillable.length === 0
   const canRecv = selItems.length > 0 && notReceivable.length === 0
+  const canVoidInv = selItems.length > 0 && selItems.every((i) => i.bill_date && !receipts.some((r) => r.item_id === i.id))
   const selTotal = selItems.reduce((s, i) => s + (i.bill_date ? openAmount(i) : Number(i.calc_amount || 0)), 0)
   const restore = async () => {
     if (!await ask({ title: `恢復追蹤 ${selItems.length} 個項目？`, body: '恢復後會重新出現在待辦、未收帳款與帳齡中。', ok: '恢復追蹤', safe: true })) return
@@ -118,6 +121,7 @@ export default function CaseDetail({ id, profile, focus, params }) {
           {blocks.every((b) => (b.unit || units[0]) !== unit) && <p className="muted none">沒有{unit}區塊。</p>}
         </section>
       )}
+      {voids.length > 0 && <VoidLog voids={voids} items={items} />}
       {canEdit && sel.size > 0 && (
         <div className="batch-bar" role="region" aria-label="批次處理">
           <div className="sel-sum">
@@ -131,6 +135,7 @@ export default function CaseDetail({ id, profile, focus, params }) {
           </div>
           <button type="button" className="cz-btn cz-btn--primary" disabled={!canBill} onClick={() => setBatch('bill')}>批次請款</button>
           <button type="button" className="cz-btn" disabled={!canRecv} onClick={() => setBatch('recv')}>批次收款</button>
+          {canVoidInv && <button type="button" className="cz-btn" onClick={() => setVoiding(selItems)}>發票作廢</button>}
           {isAdmin && (selItems.every((i) => i.excluded)
             ? <button type="button" className="cz-btn" onClick={restore}>恢復追蹤</button>
             : <button type="button" className="cz-btn" onClick={() => setExcluding(selItems.filter((i) => !i.excluded))}>排除追蹤</button>)}
@@ -144,7 +149,8 @@ export default function CaseDetail({ id, profile, focus, params }) {
       {askEl}
       {batch && <BatchDialog mode={batch} c={c} items={selItems} all={items} onClose={() => setBatch('')} onSaved={() => { setBatch(''); setSel(new Set()); saved(selItems.map((i) => i.id)) }} />}
       {edit && <EntryDialog item={edit} all={items} c={c} profile={profile} receipts={receipts.filter((r) => r.item_id === edit.id)} isAdmin={isAdmin}
-        onClose={close} onSaved={() => { close(); saved([edit.id]) }} onSplit={() => { setSplitting(edit); close() }} />}
+        onClose={close} onSaved={() => { close(); saved([edit.id]) }} onSplit={() => { setSplitting(edit); close() }} onVoidInv={() => { setVoiding([edit]); close() }} />}
+      {voiding && <InvoiceVoidDialog items={voiding} onClose={() => setVoiding(null)} onSaved={(ids) => { setVoiding(null); setSel(new Set()); saved(ids) }} />}
       {adding && adding.kind === '追加減' && <SupplementDialog block={adding} items={items.filter((i) => i.block_id === adding.id)} onClose={() => setAdding(null)} onSaved={(ids) => { setAdding(null); saved(ids) }} />}
       {adding && adding.kind !== '追加減' && <AddItemDialog block={adding} items={items.filter((i) => i.block_id === adding.id)} onClose={() => setAdding(null)} onSaved={(nid) => { setAdding(null); saved([nid]) }} />}
       {splitting && <SplitDialog item={splitting} onClose={() => setSplitting(null)} onSaved={(ids) => { setSplitting(null); saved(ids) }} />}
