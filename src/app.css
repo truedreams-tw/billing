@@ -390,3 +390,20 @@ tr.tm-late td,.lg.tm-late{background:#fde9d4}
   .cz-table{font-size:11px}
   tr.tm-ok td,tr.tm-late td,.lg{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+.wkc-t{display:flex;flex-direction:column;gap:2px}
+.wkc-tags{display:flex;gap:4px;flex-wrap:wrap}
+.wkc-tags .cz-tag{font-size:12px;line-height:18px;padding:0 6px}
+/* 手機：工具列改成兩欄格線，按鈕等寬等高、整齊換行 */
+@media (max-width:600px){
+  .toolbar{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2);align-items:end}
+  .toolbar>.cz-field{min-width:0;margin:0}
+  .toolbar>.cz-field:only-of-type,.toolbar>.tb-wide,.toolbar>.cz-btn--primary{grid-column:1/-1}
+  .toolbar>.cz-btn{width:100%;min-height:52px;padding:0 8px;margin:0}
+  .filters{display:grid;grid-template-columns:1fr;gap:var(--space-2)}
+  .filters .search{max-width:none;min-width:0;width:100%}
+  .filters .sort{justify-content:space-between}
+  .filters .sort select,.filters>select{width:100%}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2)}
+  .tabs .cz-btn{width:100%;white-space:normal}
+  .wkc-btns .cz-btn{padding:0 10px}
+}

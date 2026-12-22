@@ -97,8 +97,8 @@ export default function Weekly({ params, profile }) {
         <DateField label="選擇週內任一天" value={day} onChange={(v) => v && setDay(v)} />
         <button type="button" className="cz-btn" onClick={() => setDay(addDays(mon, -7))}>上一週</button>
         <button type="button" className="cz-btn" onClick={() => setDay(addDays(mon, 7))}>下一週</button>
-        {!isNow && <button type="button" className="cz-btn" onClick={() => setDay(todayISO())}>回到本週</button>}
-        {isAdmin && <button type="button" className="cz-btn" onClick={() => setPicking(true)}>週表案件與順序</button>}
+        {!isNow && <button type="button" className="cz-btn tb-wide" onClick={() => setDay(todayISO())}>回到本週</button>}
+        {isAdmin && <button type="button" className="cz-btn tb-wide" onClick={() => setPicking(true)}>週表案件與順序</button>}
         <button type="button" className="cz-btn cz-btn--primary" disabled={busyX} onClick={exportX}>{busyX ? '產生中…' : '匯出 Excel'}</button>
       </div>
       <div className="cz-focus">

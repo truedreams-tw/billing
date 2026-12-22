@@ -46,19 +46,19 @@ export default function Monthly({ params }) {
     <div className="monthly">
       <H1 doc="月報">月報 {ymText(ym)}</H1>
       <div className="toolbar no-print">
-        <label className="sort">年
-          <select value={ym.slice(0, 4)} onChange={(e) => setYm(`${e.target.value}-${ym.slice(5, 7)}`)}>
+        <div className="cz-field"><label htmlFor="m-yr">年</label>
+          <select id="m-yr" value={ym.slice(0, 4)} onChange={(e) => setYm(`${e.target.value}-${ym.slice(5, 7)}`)}>
             {years.map((y) => <option key={y} value={y}>{rocY(y)} 年</option>)}
           </select>
-        </label>
-        <label className="sort">月
-          <select value={ym.slice(5, 7)} onChange={(e) => setYm(`${ym.slice(0, 4)}-${e.target.value}`)}>
+        </div>
+        <div className="cz-field"><label htmlFor="m-mo">月</label>
+          <select id="m-mo" value={ym.slice(5, 7)} onChange={(e) => setYm(`${ym.slice(0, 4)}-${e.target.value}`)}>
             {Array.from({ length: 12 }, (_, k) => String(k + 1).padStart(2, '0')).map((m) => <option key={m} value={m}>{Number(m)} 月</option>)}
           </select>
-        </label>
+        </div>
         <button type="button" className="cz-btn" onClick={() => setYm(ymAdd(ym, -1))}>上個月</button>
         <button type="button" className="cz-btn" disabled={ym >= nowYm()} onClick={() => setYm(ymAdd(ym, 1))}>下個月</button>
-        <button type="button" className="cz-btn" onClick={() => window.print()}>列印／存成 PDF</button>
+        <button type="button" className="cz-btn tb-wide" onClick={() => window.print()}>列印／存成 PDF</button>
         <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={exportX}>{busy ? '產生中…' : '匯出 Excel'}</button>
       </div>
       {xerr && <p className="err" role="alert">{xerr}</p>}
