@@ -450,3 +450,5 @@ fieldset.cz-field legend{padding:0;margin-bottom:4px;font-size:14px;line-height:
   .batch-bar{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 .hdr-right a,.hdr-right button{white-space:nowrap}
+
+.ok-line{color:var(--done);font-weight:700;margin:var(--space-2) 0}

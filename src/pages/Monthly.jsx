@@ -1,3 +1,4 @@
+import { revDate } from '../rules.js'
 import { useState } from 'react'
 import { sb, fetchAll, money, pct, fmtDate, fmtYM, rocY, todayISO, replaceQuery, loadRevAdj } from '../lib.js'
 import { Loading, LoadError, useLoad, H1 } from '../ui.jsx'
@@ -33,7 +34,9 @@ export default function Monthly({ params }) {
   if (st.loading && !st.data) return <Loading what="月報資料" />
   if (st.error) return <LoadError error={st.error} onRetry={reload} />
   const data = st.data
-  const reps = UNITS.map((unit) => monthReport({ ...data, ym, unit, nowYm: nowYm() }))
+  // 已經有請款（例如年底請款、隔年開發票）的未來月份也可以看
+  const lastYm = data.items.reduce((m, i) => { const d = i.counts_revenue && revDate(i, data.basis); return d && d.slice(0, 7) > m ? d.slice(0, 7) : m }, nowYm())
+  const reps = UNITS.map((unit) => monthReport({ ...data, ym, unit, nowYm: lastYm }))
   const exportX = async () => {
     setBusy(true); setXerr('')
     try {
@@ -41,7 +44,7 @@ export default function Monthly({ params }) {
       await buildMonthlyXlsx({ reps, ym, basis: data.basis })
     } catch (e) { setXerr(`匯出失敗：${e.message || e}`) } finally { setBusy(false) }
   }
-  const years = [...new Set([Number(nowYm().slice(0, 4)), Number(nowYm().slice(0, 4)) - 1, Number(nowYm().slice(0, 4)) - 2])]
+  const years = [...new Set([Number(lastYm.slice(0, 4)), Number(nowYm().slice(0, 4)), Number(nowYm().slice(0, 4)) - 1, Number(nowYm().slice(0, 4)) - 2])]
   return (
     <div className="monthly">
       <H1 doc="月報">月報 {ymText(ym)}</H1>
@@ -57,7 +60,7 @@ export default function Monthly({ params }) {
           </select>
         </div>
         <button type="button" className="cz-btn" onClick={() => setYm(ymAdd(ym, -1))}>上個月</button>
-        <button type="button" className="cz-btn" disabled={ym >= nowYm()} onClick={() => setYm(ymAdd(ym, 1))}>下個月</button>
+        <button type="button" className="cz-btn" disabled={ym >= lastYm} onClick={() => setYm(ymAdd(ym, 1))}>下個月</button>
         <button type="button" className="cz-btn tb-wide" onClick={() => window.print()}>列印／存成 PDF</button>
         <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={exportX}>{busy ? '產生中…' : '匯出 Excel'}</button>
       </div>

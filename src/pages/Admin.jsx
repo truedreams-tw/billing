@@ -230,12 +230,13 @@ async function loadSettings() {
 function Settings() {
   const [st, reload] = useLoad(loadSettings, [])
   const [err, setErr] = useState('')
+  const [ok, setOk] = useState('')
   if (st.loading && !st.data) return <Loading what="設定" />
   if (st.error) return <LoadError error={st.error} onRetry={reload} />
   const save = async (key, value) => {
-    setErr('')
+    setErr(''); setOk('')
     const { error } = await sb.from('settings').upsert({ key, value })
-    if (error) setErr(errText(error)); else reload()
+    if (error) setErr(errText(error)); else { reload(); setOk(`已儲存：營業額改依「${value}」歸月（${new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })}）。總覽、週表、月報重新整理後就會用新的依據。`) }
   }
   const basis = st.data.revenue_date_basis || '請款日'
   return (
@@ -245,9 +246,10 @@ function Settings() {
         <select id="rdb" value={basis} onChange={(e) => save('revenue_date_basis', e.target.value)}>
           <option value="請款日">請款日</option><option value="發票日期">發票日期</option>
         </select>
-        <p className="cz-hint">週表的月統計依這個日期把請款歸到月份。</p>
+        <p className="cz-hint">總覽、週表、月報都依這個日期把請款歸到月份。例如 12/31 請款、隔年 1/5 開發票：依請款日算 12 月，依發票日期算隔年 1 月。</p>
       </div>
       <p className="muted">平轉案的機電營業額依哪個金額，在各案件頁的「案件設定」切換。</p>
+      {ok && <p className="ok-line" role="status">{ok}</p>}
       {err && <p className="err" role="alert">{err}</p>}
     </>
   )

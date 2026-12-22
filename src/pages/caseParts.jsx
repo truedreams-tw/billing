@@ -154,13 +154,13 @@ export function SupplementDialog({ block: b, items, onClose, onSaved }) {
   const save = async () => {
     if (problem) return o.setErr(problem)
     if (dup.length && !(await ask({ title: `第 ${no} 次補充合約好像已經登過了`, body: `這個區塊已經有：${dup.map((i) => i.name).join('、')}。確定還要再新增嗎？`, ok: '確定新增', safe: true }))) return
-    return o.run('add_supplement', { p_block: b.id, p_no: no, p_total: total, p_merged: merged,
+    return o.run('add_supplement', { p_block: b.id, p_case: b.case_id, p_unit: b.unit, p_no: no, p_total: total, p_merged: merged,
       p_rows: list.map((r) => ({ name: r.name, amount: r.amt })), p_forecast: forecast, p_note: note || null }, (d) => onSaved(d?.ids || []))
   }
   return (
     <Dialog title={`新增補充合約｜${b.unit}｜${b.title}`} onClose={onClose} dirty={total != null || rows.some((r) => r.name || r.amt)}
       actions={(closeIt) => <SaveButtons o={o} closeIt={closeIt} label="新增補充合約" onSave={save} onOk={(d) => onSaved(d?.ids || [])} />}>
-      <p className="muted">只登已經製本的補充合約。目前追加減合計 {money(b.contract_amount)}。</p>
+      <p className="muted">只登已經製本的補充合約。{b.id ? `目前追加減合計 ${money(b.contract_amount)}。` : `這是這個案件第一次${b.unit}補充合約，存檔時會自動建立「${b.title}」。`}</p>
       <div className="grid2">
         <TextField label="第幾次" value={noT} onChange={setNoT} plain hint={no ? `名稱預設「${base}」` : '填數字，例如 3'} />
         <MoneyField label="補充合約總額（含稅）" value={total} onChange={setTotal} hint="追減請填負數" />
