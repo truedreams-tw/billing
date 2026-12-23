@@ -19,6 +19,12 @@ test('待辦列機電主約、不列平轉', () => {
   assert.deepEqual(xs.map((i) => i.id), [10, 20])
   assert.equal(xs[1].pz_shadow, false)
 })
+test('未收帳款用機電發票金額，不影響計算營業額的原始資料', () => {
+  const xs = [{ ...items[1], invoice_amount: 100, counts_revenue: false }, { ...items[2], invoice_amount: 120, counts_revenue: true }]
+  const before = JSON.stringify(xs)
+  assert.deepEqual(entryItems(xs).map((i) => i.invoice_amount), [100])
+  assert.equal(JSON.stringify(xs), before)
+})
 test('沒有連動時待辦清單不變', () => {
   const xs = items.map((i) => ({ ...i, pz_of: null }))
   assert.deepEqual(entryItems(xs), xs)

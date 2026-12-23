@@ -5,7 +5,7 @@ const n = (v) => Number(v || 0)
 export const isMirror = (x) => x?.pz_of != null
 export const mirrorOf = (item, items) => items.find((i) => i.pz_of === item.id) || null
 
-// 給登打用的清單（待辦）：列機電主約、不列自動帶入的平轉，金額才會和發票一致
+// 對外金額（待辦、總覽未收帳款）：列機電主約、不列自動帶入的平轉，才會和發票一致。營業額仍用原本的 items 計算
 export function entryItems(items) {
   const src = new Set(items.filter(isMirror).map((i) => i.pz_of))
   return items.filter((i) => !isMirror(i)).map((i) => (src.has(i.id) ? { ...i, pz_shadow: false } : i))

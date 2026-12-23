@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import * as XLSX from 'xlsx'
 import { sb, fetchAll, money, pct, fmtDate, fmtYM, rocY, todayISO, addDays, downloadXlsx, replaceQuery, loadRevAdj } from '../lib.js'
 import { Loading, LoadError, useLoad, H1 } from '../ui.jsx'
+import { entryItems } from '../pz.js'
 import { isUnbilled, planDate, revDate as revDateOf, usesFallbackDate, AGING, agingBucket, isOpenAR, openAmount, billedDays } from '../rules.js'
 
 // 管理者總覽：年度請款／收款、每月趨勢、未收帳款帳齡、逾期未請
@@ -9,7 +10,7 @@ async function load() {
   // 互不相關的資料同時讀取。設定或年度目標讀不到時整頁顯示「讀取失敗、重試」，不用預設值硬算
   const [items, receipts, { data: s, error: e1 }, { data: targets, error: e2 }, adj] = await Promise.all([
     fetchAll(() => sb.from('v_items')
-      .select('id,case_id,case_name,company,unit,block_title,name,bill_date,invoice_date,invoice_amount,calc_amount,forecast_date,site_forecast_date,received,status,counts_revenue,closed,pz_shadow,excluded,excluded_note,excluded_at,excluded_by_name')
+      .select('id,case_id,case_name,company,unit,block_title,name,bill_date,invoice_date,invoice_amount,calc_amount,forecast_date,site_forecast_date,received,status,counts_revenue,closed,pz_shadow,pz_of,excluded,excluded_note,excluded_at,excluded_by_name')
       .order('id')),
     fetchAll(() => sb.from('receipts').select('id,item_id,receipt_date,amount').order('id')),
     sb.from('settings').select('*'), sb.from('annual_targets').select('*'), loadRevAdj(),
@@ -62,8 +63,9 @@ export default function Overview({ params }) {
   const yr = mRows.reduce((s, r) => s + r.r, 0)
   const yt = mRows.reduce((s, r) => s + r.t, 0)
 
-  // 未收帳款帳齡（不含平轉未採用組，避免重複）
-  const open = items.filter(isOpenAR)
+  // 未收帳款帳齡：跟業主收的錢，平轉案用機電合約的發票金額（12/23 Elvis 定），營業額才用平轉
+  const invItems = entryItems(items)
+  const open = invItems.filter(isOpenAR)
     .map((i) => ({ ...i, owe: openAmount(i), age: billedDays(i, today) }))
     .filter((i) => i.owe > 1)
   const owe = open.reduce((s, i) => s + i.owe, 0)
@@ -75,7 +77,7 @@ export default function Overview({ params }) {
   for (const i of open) { const k = i.case_id; byCase[k] = byCase[k] || { name: i.case_name, id: k, owe: 0, n: 0, old: 0 }; byCase[k].owe += i.owe; byCase[k].n += 1; byCase[k].old = Math.max(byCase[k].old, i.age) }
   const topCases = Object.values(byCase).sort((a, b) => b.owe - a.owe).slice(0, 10)
   // 逾期未請
-  const excl = items.filter((i) => i.excluded).sort((a, b) => (a.case_id + (a.bill_date || '')).localeCompare(b.case_id + (b.bill_date || '')))
+  const excl = invItems.filter((i) => i.excluded).sort((a, b) => (a.case_id + (a.bill_date || '')).localeCompare(b.case_id + (b.bill_date || '')))
   const late = items.filter((i) => isUnbilled(i) && planDate(i) && planDate(i) < today)
   const soon = items.filter((i) => isUnbilled(i) && planDate(i) && planDate(i) >= today && planDate(i) <= addDays(today, 30))
   const sumEst = (xs) => xs.reduce((s, i) => s + Number(i.invoice_amount ?? i.calc_amount ?? 0), 0)
@@ -155,7 +157,7 @@ export default function Overview({ params }) {
       <p className="muted legend"><span className="sw sw-b" />請款　<span className="sw sw-r" />收款</p>
 
       <h2>未收帳款帳齡</h2>
-      <p className="muted">依請款日到今天的天數分組，共 {open.length} 筆、{money(owe)} 元。</p>
+      <p className="muted">依請款日到今天的天數分組，共 {open.length} 筆、{money(owe)} 元。以發票金額計，平轉案用機電合約，不用平轉金額。</p>
       <div className="cz-tablewrap stack">
         <table className="cz-table">
           <thead><tr><th>天數</th><th className="num">筆數</th><th className="num">未收金額</th><th className="mob-hide" /></tr></thead>
