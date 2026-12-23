@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { sb, money, pct, fmtDate, newOpId, runOp, checkOp, pgText } from '../lib.js'
-import { DateField, MoneyField, TextField, Dialog, useAsk } from '../ui.jsx'
+import { DateField, MoneyField, TextField, Dialog, useAsk, useErrs } from '../ui.jsx'
 import { isOther, deductOf } from './caseCalc.js'
 import { PzNote } from './caseParts.jsx'
 
@@ -19,12 +19,9 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
   Object.keys(init).forEach((k) => { if (init[k] === undefined) init[k] = null })
   const [f, setF] = useState(init)
   const [rs, setRs] = useState(receipts.map((r) => ({ ...r })))
-  const [err, setErr] = useState('')
-  const [errAt, setErrAt] = useState('')
-  const [tick, setTick] = useState(0)
+  const { err, at, setErr, fail } = useErrs()
   const [busy, setBusy] = useState(false)
   const [askEl, ask] = useAsk()
-  const errBox = useRef(null)
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }))
   const calc = Number(item.calc_amount || 0)
   const inv = f.invoice_amount
@@ -37,29 +34,35 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
   const rsum = rs.filter((r) => !r._del).reduce((s, r) => s + Number(r.amount || 0), 0)
   const dirty = JSON.stringify(f) !== JSON.stringify(init) || rs.some((r) => r._del || r._dirty || !r.id)
 
-  // 驗證失敗：焦點移到第一個紅字欄位
-  useEffect(() => {
-    if (!tick) return
-    const bad = document.querySelector('.dlg-body [aria-invalid="true"]')
-    const el = bad || errBox.current
-    if (el) { el.scrollIntoView({ block: 'center' }); if (bad) bad.focus() }
-  }, [tick])
-  const fail = (msg, at = '') => { setErr(msg); setErrAt(at); setTick((n) => n + 1) }
+  // 一次列出所有要修正的欄位（照畫面由上到下）
+  const problems = () => {
+    const p = []
+    const fmt = (k, name) => { if (f[k] === undefined) p.push([k, `${name}格式不正確`]) }
+    const live = rs.map((r, idx) => ({ ...r, idx })).filter((r) => !r._del)
+    fmt('forecast_date', '內控預估請款日'); fmt('site_forecast_date', '工地預估請款日'); fmt('bill_date', '請款日')
+    if (live.length && !f.bill_date) p.push(['bill_date', '要先有請款日，才能登收款'])
+    fmt('invoice_amount', '發票金額')
+    if (f.bill_date && f.invoice_amount == null) p.push(['invoice_amount', '有請款日時，請填發票金額'])
+    fmt('prepay_deduct', '扣回預付款'); fmt('retention_deduct', '扣保留款')
+    if (needReason && !(f.diff_reason || '').trim()) p.push(['diff_reason', `發票金額與應請金額差 ${money(diff)} 元，請填差額原因`])
+    fmt('invoice_date', '發票日期'); fmt('expected_receipt_date', '預計收款日')
+    // 新登請款（含發票作廢後重開）一定要填預計收款日；以前請款但沒填的舊項目只提醒
+    if (!item.bill_date && f.bill_date && !f.expected_receipt_date) p.push(['expected_receipt_date', '新登請款要填預計收款日'])
+    if (f.expected_receipt_date && f.bill_date && f.expected_receipt_date < f.bill_date) p.push(['expected_receipt_date', '預計收款日不可早於請款日'])
+    live.forEach((r) => {
+      if (!r.receipt_date) p.push([`rd${r.idx}`, r.receipt_date === undefined ? '收款日格式不正確' : '請填收款日'])
+      else if (f.bill_date && r.receipt_date < f.bill_date) p.push([`rd${r.idx}`, '收款日不可早於請款日'])
+      if (r.amount == null) p.push([`ra${r.idx}`, '請填收款金額'])
+      if (r.pay_method === '支票' && !r.due_date) p.push([`due${r.idx}`, r.due_date === undefined ? '票據到期日格式不正確' : '支票請填到期日'])
+    })
+    if (live.length && f.invoice_amount != null && rsum > Number(f.invoice_amount) + 1) p.push([`ra${live[live.length - 1].idx}`, `收款合計 ${money(rsum)} 超過發票金額 ${money(f.invoice_amount)}`])
+    return p
+  }
 
   const save = async () => {
-    setErr(''); setErrAt('')
-    if (Object.values(f).some((v) => v === undefined) || rs.some((r) => !r._del && (r.receipt_date === undefined || r.amount === undefined))) return fail('有欄位格式不正確，請看紅字修正')
-    if (f.bill_date && (f.invoice_amount == null)) return fail('有請款日時，請填發票金額', 'invoice_amount')
-    // 新登請款（含發票作廢後重開）一定要填預計收款日；以前請款但沒填的舊項目只提醒
-    if (!item.bill_date && f.bill_date && !f.expected_receipt_date) return fail('新登請款要填預計收款日', 'expected_receipt_date')
-    if (f.expected_receipt_date && f.bill_date && f.expected_receipt_date < f.bill_date) return fail('預計收款日不可早於請款日', 'expected_receipt_date')
-    if (needReason && !(f.diff_reason || '').trim()) return fail(`發票金額與應請金額差 ${money(diff)} 元，請填差額原因`, 'diff_reason')
-    const live = rs.filter((r) => !r._del)
-    if (live.length && !f.bill_date) return fail('要先有請款日，才能登收款')
-    if (live.some((r) => !r.receipt_date || r.amount == null)) return fail('每筆收款都要有收款日和金額', 'receipts')
-    if (live.some((r) => r.receipt_date < f.bill_date)) return fail('收款日不可早於請款日', 'receipts')
-    if (live.some((r) => r.pay_method === '支票' && !r.due_date)) return fail('支票請填到期日', 'receipts')
-    if (f.invoice_amount != null && rsum > Number(f.invoice_amount) + 1) return fail(`收款合計 ${money(rsum)} 超過發票金額`, 'receipts')
+    const p = problems()
+    if (p.length) return fail(p)
+    setErr('')
     if (!item.bill_date && f.bill_date && !other && net > 0 && Number(f.invoice_amount) < net - 1 && canStruct
       && !(await ask({ title: '是否只請部分？', body: `發票金額 ${money(f.invoice_amount)} 比應請金額 ${money(net)} 少 ${money(net - Number(f.invoice_amount))}。如果這次只請一部分，請按「回去拆分」，先用「拆分這個項目」分成兩筆，再登第一筆請款；如果業主就是核這個金額，按「照這個金額存」。`, ok: '照這個金額存', cancel: '回去拆分', safe: true }))) return
     setBusy(true); setUnknown(false)
@@ -75,9 +78,9 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
     // 項目欄位與收款一次存完；中途失敗就整筆不存
     const res = await runOp('save_item', { p_id: item.id, p_updated_at: item.updated_at, p_fields: upd, p_receipts: rows }, op)
     setBusy(false)
-    if (res.ok) onSaved(); else { setUnknown(!!res.unknown); fail(res.error) }
+    if (res.ok) onSaved(); else { setUnknown(!!res.unknown); setErr(res.error) }
   }
-  const recheck = async () => { setBusy(true); const r = await checkOp(op); setBusy(false); if (r.ok) onSaved(); else { setUnknown(!!r.unknown); fail(r.error) } }
+  const recheck = async () => { setBusy(true); const r = await checkOp(op); setBusy(false); if (r.ok) onSaved(); else { setUnknown(!!r.unknown); setErr(r.error) } }
   const canStruct = !item.bill_date && !receipts.length
   const canRemove = canStruct && (isAdmin || (item.created_by && item.created_by === profile.id))
   const remove = async () => {
@@ -85,15 +88,14 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
     setBusy(true)
     const { error } = await sb.rpc('remove_item', { p_id: item.id })
     setBusy(false)
-    if (error) fail(pgText(error)); else onSaved()
+    if (error) setErr(pgText(error)); else onSaved()
   }
   const setR = (idx, k, v) => setRs((xs) => xs.map((r, j) => (j === idx ? { ...r, [k]: v, _dirty: true } : r)))
   const delR = async (idx) => {
     if (await ask({ title: '刪除這筆收款？', body: '按「儲存」後才會真正刪除。', ok: '刪除' })) setRs((xs) => xs.map((x, j) => (j === idx ? { ...x, _del: true } : x)))
   }
-  const rBad = (r) => errAt === 'receipts' && (!r.receipt_date || r.amount == null || (f.bill_date && r.receipt_date < f.bill_date))
   return (
-    <Dialog onEdit={() => { if (!unknown) { setErr(''); setErrAt('') } }} side title={`${item.case_name}｜${item.unit}｜${item.name}`} onClose={onClose} dirty={dirty}
+    <Dialog err={err} onEdit={() => { if (!unknown) setErr('') }} side title={`${item.case_name}｜${item.unit}｜${item.name}`} onClose={onClose} dirty={dirty}
       actions={(close) => <>
         <button type="button" className="cz-btn" onClick={close}>取消</button>
         {unknown ? <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={recheck}>{busy ? '查詢中…' : '查詢儲存結果'}</button>
@@ -101,9 +103,9 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
       </>}>
       <div className="fc-top">
         <div className="grid2">
-          {isAdmin ? <DateField label="內控預估請款日" value={f.forecast_date} onChange={set('forecast_date')} hint="依內控進度表，當作基準" /> :
+          {isAdmin ? <DateField label="內控預估請款日" value={f.forecast_date} onChange={set('forecast_date')} error={at.forecast_date} hint="依內控進度表，當作基準" /> :
             <div className="cz-field"><span className="lbl">內控預估請款日</span><p className="fc-v">{fmtDate(f.forecast_date) || '未填'}</p><p className="cz-hint">依內控進度表，由管理者設定</p></div>}
-          <DateField label="工地預估請款日" value={f.site_forecast_date} onChange={set('site_forecast_date')}
+          <DateField label="工地預估請款日" value={f.site_forecast_date} onChange={set('site_forecast_date')} error={at.site_forecast_date}
             hint={item.site_forecast_at ? `${item.site_forecast_by || ''} ${fmtDate(item.site_forecast_at.slice(0, 10))} 更新・待辦與週表以此為準` : '工地回報會自動更新；待辦與週表以此為準'} />
         </div>
         {f.site_forecast_date && f.forecast_date && f.site_forecast_date !== f.forecast_date ? <p className="cz-hint cz-hint-warn">工地預估比內控{f.site_forecast_date > f.forecast_date ? '晚' : '早'} {Math.abs(Math.round((new Date(f.site_forecast_date) - new Date(f.forecast_date)) / 86400000))} 天</p> : null}
@@ -116,35 +118,35 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
       <PzNote its={[item]} items={all} />
       <h3 className="sec-h">請款</h3>
       <div className="grid2">
-        <DateField label="請款日" value={f.bill_date} onChange={(v) => setF((x) => ({ ...x, bill_date: v, invoice_date: x.invoice_date && x.invoice_date !== x.bill_date ? x.invoice_date : v }))} hint="可打 12/20、12.20 或 1220" />
+        <DateField label="請款日" value={f.bill_date} onChange={(v) => setF((x) => ({ ...x, bill_date: v, invoice_date: x.invoice_date && x.invoice_date !== x.bill_date ? x.invoice_date : v }))} error={at.bill_date} hint="可打 12/20、12.20 或 1220" />
         <MoneyField label="發票金額（含稅）" value={f.invoice_amount} onChange={set('invoice_amount')}
-          error={f.invoice_amount === undefined ? '請輸入數字' : errAt === 'invoice_amount' ? '請填發票金額' : ''}
+          error={at.invoice_amount}
           hint={other ? '依實際開立金額填寫' : inv == null ? `應請 ${money(net)}` : diff ? `與應請金額 ${money(net)} 差 ${money(diff)} 元` : '與應請金額相同'} />
       </div>
       {(showPre || showRet) && (
         <div className="grid2">
-          {showPre && <MoneyField label="扣回預付款" value={f.prepay_deduct} onChange={set('prepay_deduct')} hint={item.bill_date ? '' : (c?.prepay_rate ? `依案件設定 ${pct(c.prepay_rate)} 估算，可修改` : '依同區塊已請款項目的比例預估，可修改')} />}
-          {showRet && <MoneyField label="扣保留款" value={f.retention_deduct} onChange={set('retention_deduct')} hint={item.bill_date ? '' : (c?.retention_rate ? `依案件設定 ${pct(c.retention_rate)} 估算，可修改` : '依同區塊已請款項目的比例預估，可修改')} />}
+          {showPre && <MoneyField label="扣回預付款" value={f.prepay_deduct} onChange={set('prepay_deduct')} error={at.prepay_deduct} hint={item.bill_date ? '' : (c?.prepay_rate ? `依案件設定 ${pct(c.prepay_rate)} 估算，可修改` : '依同區塊已請款項目的比例預估，可修改')} />}
+          {showRet && <MoneyField label="扣保留款" value={f.retention_deduct} onChange={set('retention_deduct')} error={at.retention_deduct} hint={item.bill_date ? '' : (c?.retention_rate ? `依案件設定 ${pct(c.retention_rate)} 估算，可修改` : '依同區塊已請款項目的比例預估，可修改')} />}
         </div>
       )}
       {(showPre || showRet) && <p className="muted">應請金額＝計算金額 {money(calc)}{showPre ? ` − 扣回預付款 ${money(f.prepay_deduct || 0)}` : ''}{showRet ? ` − 扣保留款 ${money(f.retention_deduct || 0)}` : ''} ＝ {money(net)}</p>}
       {inv == null && net > 0 && <p><button type="button" className="cz-btn cz-btn--sm" onClick={() => set('invoice_amount')(Math.round(net))}>帶入應請金額 {money(net)}</button></p>}
-      {needReason && <TextField label="差額原因（必填）" value={f.diff_reason} onChange={set('diff_reason')} hint="例如：尾數調整、業主扣款" error={errAt === 'diff_reason' ? '請填差額原因' : ''} />}
+      {needReason && <TextField label="差額原因（必填）" value={f.diff_reason} onChange={set('diff_reason')} hint="例如：尾數調整、業主扣款" error={at.diff_reason} />}
       <h3 className="sec-h">發票</h3>
       <div className="grid2 mt4">
-        <DateField label="發票日期" value={f.invoice_date} onChange={set('invoice_date')} hint="預設同請款日，跨年開發票時再改" />
+        <DateField label="發票日期" value={f.invoice_date} onChange={set('invoice_date')} error={at.invoice_date} hint="預設同請款日，跨年開發票時再改" />
         <TextField label="發票號碼" value={f.invoice_no} onChange={set('invoice_no')} plain />
         <DateField label={f.bill_date ? '預計收款日（必填）' : '預計收款日'} value={f.expected_receipt_date} onChange={set('expected_receipt_date')}
-          error={errAt === 'expected_receipt_date' ? err : ''}
+          error={at.expected_receipt_date}
           hint={item.bill_date && f.bill_date && !f.expected_receipt_date ? '這筆以前請款時沒填，建議補上' : '依合約付款天數估，例如請款後 30 天'} />
       </div>
       <h3 className="sec-h">收款</h3>
       {rs.map((r, idx) => !r._del && (
         <div className="rcpt" key={r.id || `n${idx}`}>
           <div className="rcpt-grid">
-            <DateField label="收款日" value={r.receipt_date} onChange={(v) => setR(idx, 'receipt_date', v)} />
-            <MoneyField label="收款金額" value={r.amount} onChange={(v) => setR(idx, 'amount', v)} error={r.amount === undefined ? '請輸入數字' : rBad(r) && r.amount == null ? '請填金額' : ''} />
-            <PayMethod idx={idx} r={r} setR={setR} bad={rBad(r)} />
+            <DateField label="收款日" value={r.receipt_date} onChange={(v) => setR(idx, 'receipt_date', v)} error={at[`rd${idx}`]} />
+            <MoneyField label="收款金額" value={r.amount} onChange={(v) => setR(idx, 'amount', v)} error={at[`ra${idx}`]} />
+            <PayMethod idx={idx} r={r} setR={setR} error={at[`due${idx}`]} />
           </div>
           <div className="rcpt-act"><button type="button" className="cz-btn cz-btn--sm" onClick={() => delR(idx)}>刪除這筆收款</button></div>
         </div>
@@ -168,7 +170,6 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
           <span className="muted">還沒請款的項目可以拆成多筆，例如驗收款 5% 拆成 3%＋2%。</span>
         </div>
       )}
-      {err && <p className="err" role="alert" ref={errBox} tabIndex={-1}>{err}</p>}
       {askEl}
     </Dialog>
   )
@@ -176,7 +177,7 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
 
 
 // 收款方式：匯款／支票（支票要填到期日＝可兌現日，可能早於收款日）
-function PayMethod({ idx, r, setR, bad }) {
+function PayMethod({ idx, r, setR, error }) {
   return <>
     <div className="cz-field">
       <label htmlFor={`pm${idx}`}>收款方式</label>
@@ -186,7 +187,7 @@ function PayMethod({ idx, r, setR, bad }) {
         <option value="支票">支票</option>
       </select>
     </div>
-    {r.pay_method === '支票' && <DateField label="票據到期日" value={r.due_date} onChange={(v) => setR(idx, 'due_date', v)} hint={bad && !r.due_date ? '請填到期日' : '財務通知上的到期日'} />}
+    {r.pay_method === '支票' && <DateField label="票據到期日" value={r.due_date} onChange={(v) => setR(idx, 'due_date', v)} error={error} hint="財務通知上的到期日" />}
   </>
 }
 

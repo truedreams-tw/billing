@@ -32,35 +32,61 @@ export function useLoad(fn, deps) {
 let idSeq = 0
 const newId = () => `f${++idSeq}`
 
+// 欄位錯誤：err＝按鈕旁的提示，at＝各欄位的紅字 { 欄位代號: 訊息 }
+const NO_ERR = { msg: '', at: {} }
+export function useErrs() {
+  const [st, setSt] = useState(NO_ERR)
+  const setErr = (msg) => setSt(msg ? { msg, at: {} } : NO_ERR)
+  // list：[[欄位代號, 訊息], …]，照畫面由上到下排；同一欄只留第一個訊息
+  const fail = (list) => {
+    const at = {}
+    list.forEach(([k, m]) => { if (!at[k]) at[k] = m })
+    const more = Object.keys(at).length - 1
+    setSt({ msg: list[0][1] + (more > 0 ? `（另有 ${more} 個欄位也要修正）` : ''), at })
+  }
+  return { err: st.msg, at: st.at, setErr, fail }
+}
+// 捲到並聚焦第一個紅字欄位
+export function jumpToError(root = document) {
+  const el = root.querySelector('[aria-invalid="true"], [data-bad="true"] button, .nc-probs.bad')
+  if (!el) return
+  el.scrollIntoView({ block: 'center' })
+  el.focus({ preventScroll: true })
+}
+
 // 日期欄：可直接打 12/6，也可用日期選擇器
 export function DateField({ label, value, onChange, hint, required, error }) {
   const [text, setText] = useState(fmtDate(value))
   const [msg, setMsg] = useState('')
   const [bad, setBad] = useState(false)
+  const [typing, setTyping] = useState(false) // 開始修改就先收起舊的紅字
   const id = useRef(newId()).current
   const pick = useRef(null)
-  useEffect(() => { setText(fmtDate(value)) }, [value])
+  // 格式不對時（undefined）保留使用者打的字，才看得到錯在哪
+  useEffect(() => { if (value !== undefined) setText(fmtDate(value)) }, [value])
   const commit = (t) => {
+    setTyping(false)
     const r = parseDateInput(t)
     if (r.error) { setBad(true); setMsg(r.error); onChange(undefined); return }
     setBad(false); setMsg(r.note || '')
     setText(fmtDate(r.date)); onChange(r.date)
   }
+  const shown = typing ? '' : bad ? msg : error
   return (
     <div className="cz-field">
       <label htmlFor={id}>{label}{required ? '' : ''}</label>
       <div className="inline">
-        <input id={id} value={text} inputMode="decimal" enterKeyHint="next" placeholder="例如 12/20 或 1220" aria-invalid={bad || !!error}
-          onChange={(e) => setText(e.target.value)} onBlur={(e) => commit(e.target.value)}
+        <input id={id} value={text} inputMode="decimal" enterKeyHint="next" placeholder="例如 12/20 或 1220" aria-invalid={!!shown} aria-describedby={shown ? `${id}-e` : undefined}
+          onChange={(e) => { setText(e.target.value); setTyping(true) }} onBlur={(e) => commit(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(e.currentTarget.value) } }} />
         <button type="button" className="cz-btn cal-btn" aria-label={`${label}：用日曆選`}
           onClick={() => { try { pick.current.showPicker() } catch { pick.current.focus() } }}>
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" aria-hidden="true"><rect x="3" y="5" width="18" height="16" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
         </button>
         <input ref={pick} type="date" tabIndex={-1} aria-hidden="true" value={value || ''} className="date-pick"
-          onChange={(e) => { setBad(false); setMsg(''); onChange(e.target.value || null) }} />
+          onChange={(e) => { setBad(false); setMsg(''); setTyping(false); onChange(e.target.value || null) }} />
       </div>
-      {bad ? <p className="cz-error">{msg}</p> : error ? <p className="cz-error">{error}</p> : msg ? <p className="cz-hint cz-hint-warn">{msg}</p> : hint ? <p className="cz-hint">{hint}</p> : null}
+      {shown ? <p className="cz-error" id={`${id}-e`}>{shown}</p> : msg && !bad ? <p className="cz-hint cz-hint-warn">{msg}</p> : hint ? <p className="cz-hint">{hint}</p> : null}
     </div>
   )
 }
@@ -68,13 +94,16 @@ export function DateField({ label, value, onChange, hint, required, error }) {
 export function MoneyField({ label, value, onChange, hint, error }) {
   const id = useRef(newId()).current
   const [text, setText] = useState(value ?? '')
-  useEffect(() => { setText(value === null || value === undefined ? '' : Number(value).toLocaleString('zh-TW', { maximumFractionDigits: 2 })) }, [value])
+  const [typing, setTyping] = useState(false)
+  useEffect(() => { if (value !== undefined) setText(value === null ? '' : Number(value).toLocaleString('zh-TW', { maximumFractionDigits: 2 })) }, [value])
+  const shown = typing ? '' : value === undefined ? '請輸入數字' : error
   return (
     <div className="cz-field">
       <label htmlFor={id}>{label}</label>
-      <input id={id} inputMode="numeric" value={text} aria-invalid={!!error} className="money"
-        onChange={(e) => setText(e.target.value)}
+      <input id={id} inputMode="numeric" value={text} aria-invalid={!!shown} aria-describedby={shown ? `${id}-e` : undefined} className="money"
+        onChange={(e) => { setText(e.target.value); setTyping(true) }}
         onBlur={(e) => {
+          setTyping(false)
           const t = e.target.value.replace(/[,\s元]/g, '')
           if (t === '') return onChange(null)
           const n = Number(t)
@@ -82,7 +111,7 @@ export function MoneyField({ label, value, onChange, hint, error }) {
           // 發票、收款金額只到元：有小數就四捨五入
           onChange(Math.round(n))
         }} />
-      {error ? <p className="cz-error">{error}</p> : hint ? <p className="cz-hint">{hint}</p> : null}
+      {shown ? <p className="cz-error" id={`${id}-e`}>{shown}</p> : hint ? <p className="cz-hint">{hint}</p> : null}
     </div>
   )
 }
@@ -93,10 +122,10 @@ export function TextField({ label, value, onChange, multiline, type = 'text', au
     <div className="cz-field">
       <label htmlFor={id}>{label}</label>
       {multiline
-        ? <textarea id={id} ref={inputRef} value={value || ''} aria-invalid={!!error} onChange={(e) => onChange(e.target.value)} />
-        : <input id={id} ref={inputRef} type={type} autoComplete={autoComplete} value={value || ''} aria-invalid={!!error}
+        ? <textarea id={id} ref={inputRef} value={value || ''} aria-invalid={!!error} aria-describedby={error ? `${id}-e` : undefined} onChange={(e) => onChange(e.target.value)} />
+        : <input id={id} ref={inputRef} type={type} autoComplete={autoComplete} value={value || ''} aria-invalid={!!error} aria-describedby={error ? `${id}-e` : undefined}
             {...(plain ? { spellCheck: false, autoCapitalize: 'none', autoCorrect: 'off' } : {})} onChange={(e) => onChange(e.target.value)} />}
-      {error ? <p className="cz-error">{error}</p> : hint ? <p className="cz-hint">{hint}</p> : null}
+      {error ? <p className="cz-error" id={`${id}-e`}>{error}</p> : hint ? <p className="cz-hint">{hint}</p> : null}
     </div>
   )
 }
@@ -109,14 +138,28 @@ function nextOnEnter(e) {
   if (k >= 0 && k < els.length - 1) { e.preventDefault(); els[k + 1].focus() }
 }
 
+// 按下按鈕時欄位剛好離開焦點，提示文字出現或消失會讓按鈕位移，瀏覽器就不算點擊；滑鼠沒移動時補上這一下
+function keepClick(e) {
+  const b = e.target.closest('button')
+  if (!b || e.button !== 0) return
+  const { clientX: x, clientY: y } = e
+  window.addEventListener('mouseup', (u) => {
+    if (b.isConnected && !b.contains(u.target) && Math.hypot(u.clientX - x, u.clientY - y) < 5) b.click()
+  }, { once: true })
+}
+
 // 對話框：手機全螢幕、按鈕列固定在底部；點背景不關閉；有修改時關閉前先確認
-export function Dialog({ title, onClose, children, actions, dirty, small, side, onEdit }) {
+// err：錯誤提示，固定顯示在按鈕列上方；同時捲到第一個紅字欄位
+export function Dialog({ title, onClose, children, actions, dirty, small, side, onEdit, err }) {
   const box = useRef(null)
   const closeRef = useRef(onClose)
   const dirtyRef = useRef(dirty)
   closeRef.current = onClose
   dirtyRef.current = dirty
   const [askEl, ask] = useAsk()
+  // 錯誤出現時，或錯誤還在又按一次主要按鈕時，都跳到紅字欄位
+  const [tries, setTries] = useState(0)
+  useEffect(() => { if (err) jumpToError(box.current) }, [err, tries])
   const titleId = useRef(newId()).current
   const requestClose = async () => {
     if (dirtyRef.current && !(await ask({ title: '放棄這次的修改？', body: '剛才填的內容不會儲存。', ok: '放棄修改' }))) return
@@ -147,8 +190,9 @@ export function Dialog({ title, onClose, children, actions, dirty, small, side, 
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </div>
-        <div className="dlg-body" onKeyDown={side ? nextOnEnter : undefined} onInput={onEdit} onClick={onEdit ? (e) => { if (e.target.closest('button[aria-pressed], input[type=checkbox], input[type=radio]')) onEdit() } : undefined}>{children}</div>
-        {actions && <div className="cz-actions">{typeof actions === 'function' ? actions(requestClose) : actions}</div>}
+        <div className="dlg-body" onKeyDown={side ? nextOnEnter : undefined} onInput={onEdit} onClick={onEdit ? (e) => { if (e.target.closest('button:not(.cal-btn), input[type=checkbox], input[type=radio]')) onEdit() } : undefined}>{children}</div>
+        {err && <p className="err dlg-err" role="alert">{err}</p>}
+        {actions && <div className="cz-actions" onMouseDown={keepClick} onClick={(e) => { if (e.target.closest('.cz-btn--primary')) setTries((n) => n + 1) }}>{typeof actions === 'function' ? actions(requestClose) : actions}</div>}
       </div>
       {askEl}
     </div>

@@ -1,16 +1,12 @@
 import { useMemo, useState } from 'react'
 import { sb, money, pct, newOpId, runOp, checkOp, pgText, todayISO, fmtDate } from '../lib.js'
-import { Dialog, DateField, MoneyField, TextField, useAsk } from '../ui.jsx'
+import { Dialog, DateField, MoneyField, TextField, useAsk, useErrs } from '../ui.jsx'
 import { settled, isPaidUp } from '../rules.js'
 import { invoiceView, isMirror, entryMepBlock, mirrorOf } from '../pz.js'
 
 // 有比例表的區塊：可用比例或金額新增；追加減、其它：只填金額
 const RATIO_KINDS = ['主約', '平轉', '附約', '變更設計']
 const PROGRESS_KINDS = ['主約', '追加減', '平轉']
-
-export function OpError({ err }) {
-  return err ? <p className="err" role="alert">{err}</p> : null
-}
 
 // 把「12.5」「12.5%」轉成 0.125；空白回 null；不合法回 undefined
 export function parsePct(t) {
@@ -24,7 +20,7 @@ export const pctText = (r) => (r == null ? '' : String(Math.round(r * 1e8) / 1e6
 export function useOp() {
   const [op] = useState(newOpId)
   const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState('')
+  const { err, at, setErr, fail } = useErrs()
   const [unknown, setUnknown] = useState(false)
   const run = async (fn, args, onOk) => {
     setBusy(true); setErr(''); setUnknown(false)
@@ -40,7 +36,7 @@ export function useOp() {
   }
   // 使用者一改內容就清掉上一次的錯誤（結果不明時保留，才能重新確認）
   const clear = () => { if (!unknown) setErr('') }
-  return { busy, err, setErr, unknown, run, recheck, clear }
+  return { busy, err, at, setErr, fail, unknown, run, recheck, clear }
 }
 
 export function SaveButtons({ o, closeIt, label, onSave, onOk }) {
@@ -71,17 +67,20 @@ export function AddItemDialog({ block: b, items, onClose, onSaved }) {
   const amt = mode === 'ratio' && byRatio ? (r && contract ? Math.round(r * contract) : null) : amount
   const nm = name.trim()
   const problems = []
-  if (nm && items.some((i) => i.name === nm)) problems.push(`這個區塊已經有「${nm}」，請加上期別或 -2 區分`)
-  if (mode === 'ratio' && r === undefined) problems.push('比例請填數字，例如 5 或 2.5')
-  if (ratio != null && (ratio <= 0 || ratio >= 1)) problems.push('比例要介於 0% 到 100% 之間')
-  if (byRatio && ratio != null && rsum + ratio > 1.0001) problems.push(`加上這筆後比例合計 ${pct(rsum + ratio)}，超過 100%。如果是把既有項目分成兩筆，請改用「拆分」`)
-  if (amount === undefined) problems.push('金額請填數字')
-  if (!isAdj && mode === 'amount' && amount != null && amount <= 0) problems.push('金額要大於 0')
+  if (nm && items.some((i) => i.name === nm)) problems.push(['name', `這個區塊已經有「${nm}」，請加上期別或 -2 區分`])
+  if (mode === 'ratio' && r === undefined) problems.push(['val', '比例請填數字，例如 5 或 2.5'])
+  if (ratio != null && (ratio <= 0 || ratio >= 1)) problems.push(['val', '比例要介於 0% 到 100% 之間'])
+  if (byRatio && ratio != null && rsum + ratio > 1.0001) problems.push(['val', `加上這筆後比例合計 ${pct(rsum + ratio)}，超過 100%。如果是把既有項目分成兩筆，請改用「拆分」`])
+  if (amount === undefined) problems.push(['val', '金額請填數字'])
+  if (!isAdj && mode === 'amount' && amount != null && amount <= 0) problems.push(['val', '金額要大於 0'])
+  if (forecast === undefined) problems.push(['forecast', '預估請款日格式不正確'])
   const save = () => {
-    if (!nm) return o.setErr('請填項目名稱')
-    if (byRatio && mode === 'ratio' && r == null) return o.setErr('請填比例')
-    if ((!byRatio || mode === 'amount') && !amount) return o.setErr(isAdj ? '請填金額（追減請填負數）' : '請填金額')
-    if (problems.length) return o.setErr(problems[0])
+    const p = []
+    if (!nm) p.push(['name', '請填項目名稱'])
+    if (byRatio && mode === 'ratio' && r === null) p.push(['val', '請填比例'])
+    if ((!byRatio || mode === 'amount') && (amount === null || amount === 0)) p.push(['val', isAdj ? '請填金額（追減請填負數）' : '請填金額'])
+    p.push(...problems)
+    if (p.length) return o.fail(p)
     return o.run('add_item', {
       p_block: b.id, p_case: b.id ? null : b.case_id, p_unit: b.id ? null : b.unit, p_after: after ? Number(after) : null, p_name: nm,
       p_ratio: byRatio && mode === 'ratio' ? r : null, p_amount: byRatio && mode === 'ratio' ? null : amount,
@@ -89,10 +88,10 @@ export function AddItemDialog({ block: b, items, onClose, onSaved }) {
     }, (d) => onSaved(d?.id))
   }
   return (
-    <Dialog onEdit={o.clear} title={`新增項目｜${b.unit}｜${b.title}`} onClose={onClose} dirty={!!(nm || ratioT || amount)}
+    <Dialog err={o.err} onEdit={o.clear} title={`新增項目｜${b.unit}｜${b.title}`} onClose={onClose} dirty={!!(nm || ratioT || amount)}
       actions={(closeIt) => <SaveButtons o={o} closeIt={closeIt} label="新增項目" onSave={save} onOk={(d) => onSaved(d?.id)} />}>
       <p className="muted">{!b.id ? `這個案件還沒有「${b.title}」，存檔時會自動建立。` : `${b.kind}・合約 ${money(b.contract_amount)}${byRatio ? `・目前比例合計 ${pct(rsum)}` : ''}`}{b.kind === '其它' ? '其它款項預設不計營業額，需要列入時請管理者在單筆登打勾選。' : ''}</p>
-      <TextField label="項目名稱" value={name} onChange={setName} hint={isAdj ? '例如：第 2 次補充合約（追加）' : b.kind === '其它' ? '例如：開工空汙費、台電外線補助費' : '例如：第八期工程款、驗收款-2'} />
+      <TextField label="項目名稱" value={name} onChange={setName} error={o.at.name} hint={isAdj ? '例如：第 2 次補充合約（追加）' : b.kind === '其它' ? '例如：開工空汙費、台電外線補助費' : '例如：第八期工程款、驗收款-2'} />
       {byRatio && contract > 0 && (
         <div className="seg" role="group" aria-label="輸入方式">
           <button type="button" className="cz-btn cz-btn--sm" aria-pressed={mode === 'ratio'} onClick={() => setMode('ratio')}>依比例</button>
@@ -100,11 +99,11 @@ export function AddItemDialog({ block: b, items, onClose, onSaved }) {
         </div>
       )}
       {byRatio && mode === 'ratio'
-        ? <TextField label="比例（%）" value={ratioT} onChange={setRatioT} plain hint={r ? `＝ ${money(amt)} 元` : '例如 5 代表 5%'} />
-        : <MoneyField label={isAdj ? '金額（追減請填負數）' : '金額'} value={amount} onChange={setAmount}
+        ? <TextField label="比例（%）" value={ratioT} onChange={setRatioT} plain error={o.at.val} hint={r ? `＝ ${money(amt)} 元` : '例如 5 代表 5%'} />
+        : <MoneyField label={isAdj ? '金額（追減請填負數）' : '金額'} value={amount} onChange={setAmount} error={o.at.val}
           hint={byRatio && amount && contract ? `約佔合約 ${pct(amount / contract)}` : isAdj ? '新增後會一併更新追加減合計' : ''} />}
       <div className="grid2">
-        <DateField label="預估請款日" value={forecast} onChange={setForecast} hint="可打 1/15 或 115，不知道可空白" />
+        <DateField label="預估請款日" value={forecast} onChange={setForecast} error={o.at.forecast} hint="可打 1/15 或 115，不知道可空白" />
         {items.length > 0 && (
         <div className="cz-field">
           <label htmlFor="add-after">放在哪一項後面</label>
@@ -116,8 +115,7 @@ export function AddItemDialog({ block: b, items, onClose, onSaved }) {
         )}
       </div>
       <TextField label="備註" value={note} onChange={setNote} />
-      {problems.length > 0 && <p className="warn-line" role="status">{problems[0]}</p>}
-      <OpError err={o.err} />
+      {problems.length > 0 && !o.err && <p className="warn-line" role="status">{problems[0][1]}</p>}
     </Dialog>
   )
 }
@@ -149,26 +147,31 @@ export function SupplementDialog({ block: b, items, onClose, onSaved }) {
   const sum = list.reduce((t, r) => t + Number(r.amt || 0), 0)
   const names = list.map((r) => r.name)
   const dup = sameSupplement(items, no)
-  const problem = !no ? '請填第幾次（數字）'
-    : total == null ? '請填補充合約總額（追減請填負數）' : total === undefined ? '總額請填數字' : total === 0 ? '總額不可為 0'
-      : split && list.some((r) => r.amt == null || r.amt === undefined || Number(r.amt) === 0) ? '每個分項都要填金額，不可空白或 0'
-        : split && sum !== total ? `各分項合計 ${money(sum)}，和總額 ${money(total)} 差 ${money(total - sum)}，要相等才能存`
-          : new Set(names).size < names.length ? '分項名稱不可重複'
-            : names.find((n) => items.some((i) => i.name === n)) ? `這個區塊已經有「${names.find((n) => items.some((i) => i.name === n))}」，請改名稱` : ''
+  const problems = []
+  if (!no) problems.push(['no', '請填第幾次（數字）'])
+  if (!total) problems.push(['total', total === undefined ? '總額請填數字' : total === 0 ? '總額不可為 0' : '請填補充合約總額（追減請填負數）'])
+  list.forEach((r, k) => {
+    const at = split ? `name${k}` : 'no'
+    if (names.indexOf(r.name) !== k) problems.push([at, '分項名稱不可重複'])
+    else if (items.some((i) => i.name === r.name)) problems.push([at, `這個區塊已經有「${r.name}」，請改名稱`])
+    if (split && !r.amt) problems.push([`amt${k}`, '每個分項都要填金額，不可空白或 0'])
+  })
+  if (split && total && list.every((r) => r.amt) && sum !== total) problems.push([`amt${list.length - 1}`, `各分項合計 ${money(sum)}，和總額 ${money(total)} 差 ${money(total - sum)}，要相等才能存`])
+  if (forecast === undefined) problems.push(['forecast', '預估請款日格式不正確'])
   const setRow = (k, patch) => setRows((rs) => rs.map((r, j) => (j === k ? { ...r, ...patch } : r)))
   const save = async () => {
-    if (problem) return o.setErr(problem)
+    if (problems.length) return o.fail(problems)
     if (dup.length && !(await ask({ title: `第 ${no} 次補充合約好像已經登過了`, body: `這個區塊已經有：${dup.map((i) => i.name).join('、')}。確定還要再新增嗎？`, ok: '確定新增', safe: true }))) return
     return o.run('add_supplement', { p_block: b.id, p_case: b.case_id, p_unit: b.unit, p_no: no, p_total: total, p_merged: merged,
       p_rows: list.map((r) => ({ name: r.name, amount: r.amt })), p_forecast: forecast, p_note: note || null }, (d) => onSaved(d?.ids || []))
   }
   return (
-    <Dialog onEdit={o.clear} title={`新增補充合約｜${b.unit}｜${b.title}`} onClose={onClose} dirty={total != null || rows.some((r) => r.name || r.amt)}
+    <Dialog err={o.err} onEdit={o.clear} title={`新增補充合約｜${b.unit}｜${b.title}`} onClose={onClose} dirty={total != null || rows.some((r) => r.name || r.amt)}
       actions={(closeIt) => <SaveButtons o={o} closeIt={closeIt} label="新增補充合約" onSave={save} onOk={(d) => onSaved(d?.ids || [])} />}>
       <p className="muted">只登已經製本的補充合約。{b.id ? `目前追加減合計 ${money(b.contract_amount)}。` : `這是這個案件第一次${b.unit}補充合約，存檔時會自動建立「${b.title}」。`}</p>
       <div className="grid2">
-        <TextField label="第幾次" value={noT} onChange={setNoT} plain hint={no ? `名稱預設「${base}」` : '填數字，例如 3'} />
-        <MoneyField label="補充合約總額（含稅）" value={total} onChange={setTotal} hint="追減請填負數" />
+        <TextField label="第幾次" value={noT} onChange={setNoT} plain error={o.at.no} hint={no ? `名稱預設「${base}」` : '填數字，例如 3'} />
+        <MoneyField label="補充合約總額（含稅）" value={total} onChange={setTotal} error={o.at.total} hint="追減請填負數" />
       </div>
       {dup.length > 0 && <p className="warn-line" role="status">這個區塊已經有第 {no} 次：{dup.map((i) => i.name).join('、')}。請確認不是重複登打。</p>}
       <fieldset className="cz-field">
@@ -191,8 +194,8 @@ export function SupplementDialog({ block: b, items, onClose, onSaved }) {
         <p className="muted">名稱空白會用「{base}-1」「{base}-2」…</p>
         {rows.map((r, k) => (
           <div className="split-row" key={k}>
-            <TextField label={`第 ${k + 1} 項名稱`} value={r.name} onChange={(v) => setRow(k, { name: v })} />
-            <MoneyField label="金額" value={r.amt} onChange={(v) => setRow(k, { amt: v })} />
+            <TextField label={`第 ${k + 1} 項名稱`} value={r.name} onChange={(v) => setRow(k, { name: v })} error={o.at[`name${k}`]} />
+            <MoneyField label="金額" value={r.amt} onChange={(v) => setRow(k, { amt: v })} error={o.at[`amt${k}`]} />
             {rows.length > 2 && <button type="button" className="linkbtn" onClick={() => setRows((rs) => rs.filter((_, j) => j !== k))}>移除這項</button>}
           </div>
         ))}
@@ -200,11 +203,10 @@ export function SupplementDialog({ block: b, items, onClose, onSaved }) {
         <p className={total != null && sum !== total ? 'warn-line' : 'muted'} role="status">分項合計 {money(sum)}{total != null ? `／總額 ${money(total)}${sum === total ? '（相符）' : `（差 ${money(total - sum)}）`}` : ''}</p>
       </>}
       <div className="grid2">
-        <DateField label="預估請款日" value={forecast} onChange={setForecast} hint="可打 1/15 或 115，不知道可空白" />
+        <DateField label="預估請款日" value={forecast} onChange={setForecast} error={o.at.forecast} hint="可打 1/15 或 115，不知道可空白" />
         <TextField label="備註" value={note} onChange={setNote} />
       </div>
-      {problem && (total != null || split) && <p className="warn-line" role="status">{problem}</p>}
-      <OpError err={o.err} />
+      {problems.length > 0 && !o.err && (total != null || split) && <p className="warn-line" role="status">{problems[0][1]}</p>}
       {askEl}
     </Dialog>
   )
@@ -232,13 +234,19 @@ export function SplitDialog({ item, onClose, onSaved }) {
   const lastR = byRatio ? r8(R - head.reduce((t, p) => t + (dual ? ratioOf(p) : Number(p.r || 0)), 0)) : null
   const useAmt = dual && (!!item.amount_locked || head.some((p) => p.r == null))
   const bad = (v) => v == null || Number.isNaN(v)
-  const problem = names.some((n) => !n) ? '每一筆都要有名稱'
-    : new Set(names).size < names.length ? '拆分後的名稱不可重複'
-      : head.some((p) => (byRatio && !dual ? bad(p.r) : bad(p.amt) || p.amt === undefined)) ? '請填每一筆的' + (byRatio && !dual ? '比例' : '金額或比例')
-        : head.some((p) => (dual || !byRatio ? Number(p.amt) <= 0 && A > 0 : p.r <= 0)) ? '每一筆都要大於 0'
-          : (byRatio ? lastR <= 0 : lastAmt === 0) || (dual && lastAmt <= 0) ? `最後一筆「${names[names.length - 1]}」會是 ${byRatio && !dual ? pct(lastR) : money(lastAmt)}，前面填太多了` : ''
+  const problems = []
+  const unit = byRatio && !dual ? '比例' : dual ? '金額或比例' : '金額'
+  parts.forEach((p, k) => {
+    if (!names[k]) problems.push([`name${k}`, '每一筆都要有名稱'])
+    else if (names.indexOf(names[k]) !== k) problems.push([`name${k}`, '拆分後的名稱不可重複'])
+    if (k === parts.length - 1) return
+    if (byRatio && !dual ? bad(p.r) : bad(p.amt)) problems.push([`amt${k}`, `請填每一筆的${unit}`])
+    else if (dual || !byRatio ? Number(p.amt) <= 0 && A > 0 : p.r <= 0) problems.push([`amt${k}`, '每一筆都要大於 0'])
+  })
+  const over = !problems.length && ((byRatio ? lastR <= 0 : lastAmt === 0) || (dual && lastAmt <= 0))
+  if (over) problems.push([`amt${parts.length - 2}`, `最後一筆「${names[names.length - 1]}」會是 ${byRatio && !dual ? pct(lastR) : money(lastAmt)}，前面填太多了`])
   const save = () => {
-    if (problem) return o.setErr(problem)
+    if (problems.length) return o.fail(problems)
     const rows = parts.map((p, k) => {
       const isLast = k === parts.length - 1
       if (!byRatio) return { name: names[k], amount: isLast ? lastAmt : p.amt }
@@ -253,7 +261,7 @@ export function SplitDialog({ item, onClose, onSaved }) {
     return [...ps.slice(0, -1), last, { name: `${item.name}-${ps.length + 1}` }]
   })
   return (
-    <Dialog onEdit={o.clear} title={`拆分｜${item.name}`} onClose={onClose} dirty
+    <Dialog err={o.err} onEdit={o.clear} title={`拆分｜${item.name}`} onClose={onClose} dirty
       actions={(closeIt) => <SaveButtons o={o} closeIt={closeIt} label={`拆成 ${parts.length} 筆`} onSave={save} onOk={(d) => onSaved(d?.ids || [item.id])} />}>
       <p>原項目{byRatio ? `比例 ${pct(R)}，金額 ${money(A)} 元` : `金額 ${money(A)} 元`}。{dual ? '每一筆可以打金額或比例，另一格會自動換算；' : ''}最後一筆自動補足差額，合計一定等於原項目。</p>
       {useAmt && <p className="muted">有打金額{item.amount_locked ? '（或原項目是固定金額）' : ''}，存檔後各筆用你打的金額，比例只供參考。</p>}
@@ -261,25 +269,24 @@ export function SplitDialog({ item, onClose, onSaved }) {
         const isLast = k === parts.length - 1
         return (
           <div key={k} className={`split-row${dual ? ' dual' : ''}`}>
-            <TextField label={`第 ${k + 1} 筆名稱`} value={p.name} onChange={(v) => set(k, { name: v })} />
+            <TextField label={`第 ${k + 1} 筆名稱`} value={p.name} onChange={(v) => set(k, { name: v })} error={o.at[`name${k}`]} />
             {isLast
               ? <div className="cz-field"><span className="lbl">{dual ? '金額／比例（自動補足）' : byRatio ? '比例（自動補足）' : '金額（自動補足）'}</span>
-                <p className={`calc${problem.startsWith('最後') ? ' err' : ''}`}>{dual ? <>{money(lastAmt)} <span className="muted">{pctText(lastR)}%</span></> : byRatio ? `${pctText(lastR)}%` : money(lastAmt)}</p></div>
+                <p className={`calc${over ? ' err' : ''}`}>{dual ? <>{money(lastAmt)} <span className="muted">{pctText(lastR)}%</span></> : byRatio ? `${pctText(lastR)}%` : money(lastAmt)}</p></div>
               : dual ? <>
-                <MoneyField label="金額" value={p.amt} onChange={(v) => set(k, { amt: v, r: null, t: undefined })} />
+                <MoneyField label="金額" value={p.amt} onChange={(v) => set(k, { amt: v, r: null, t: undefined })} error={o.at[`amt${k}`]} />
                 <TextField label="比例（%）" value={p.t ?? pctText(ratioOf(p))} plain
                   onChange={(t) => { const r = parsePct(t); set(k, { t, r, amt: r == null ? null : Math.round((r / R) * A) }) }} />
               </>
                 : byRatio
-                  ? <TextField label="比例（%）" value={p.t ?? pctText(p.r)} plain onChange={(t) => set(k, { t, r: parsePct(t) })} />
-                  : <MoneyField label="金額" value={p.amt} onChange={(v) => set(k, { amt: v })} />}
+                  ? <TextField label="比例（%）" value={p.t ?? pctText(p.r)} plain onChange={(t) => set(k, { t, r: parsePct(t) })} error={o.at[`amt${k}`]} />
+                  : <MoneyField label="金額" value={p.amt} onChange={(v) => set(k, { amt: v })} error={o.at[`amt${k}`]} />}
             {parts.length > 2 && <button type="button" className="linkbtn" onClick={() => setParts((ps) => ps.filter((_, j) => j !== k))}>移除這筆</button>}
           </div>
         )
       })}
       {parts.length < 10 && <button type="button" className="cz-btn cz-btn--sm mob-wide" onClick={addRow}>＋再多拆一筆</button>}
-      {problem && <p className="warn-line" role="status">{problem}</p>}
-      <OpError err={o.err} />
+      {problems.length > 0 && !o.err && <p className="warn-line" role="status">{problems[0][1]}</p>}
     </Dialog>
   )
 }
@@ -288,9 +295,9 @@ export function SplitDialog({ item, onClose, onSaved }) {
 export function ExcludeDialog({ items, onClose, onSaved }) {
   const [why, setWhy] = useState('')
   const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState('')
+  const { err, at, setErr, fail } = useErrs()
   const save = async () => {
-    if (!why.trim()) { setErr('請填排除原因，之後才查得到為什麼不追蹤'); return }
+    if (!why.trim()) { fail([['why', '請填排除原因，之後才查得到為什麼不追蹤']]); return }
     setBusy(true)
     const { error } = await sb.from('items').update({ excluded: true, excluded_note: why.trim() }).in('id', items.map((i) => i.id))
     setBusy(false)
@@ -298,15 +305,14 @@ export function ExcludeDialog({ items, onClose, onSaved }) {
   }
   const billed = items.filter((i) => i.bill_date).length
   return (
-    <Dialog onEdit={() => setErr('')} title={`排除追蹤 ${items.length} 個項目`} onClose={onClose} small dirty={!!why}
+    <Dialog err={err} onEdit={() => setErr('')} title={`排除追蹤 ${items.length} 個項目`} onClose={onClose} small dirty={!!why}
       actions={(closeIt) => <>
         <button type="button" className="cz-btn" onClick={closeIt}>取消</button>
         <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={save}>{busy ? '儲存中…' : '排除追蹤'}</button>
       </>}>
       <p>這些項目不再出現在待辦、未收帳款、帳齡與預估請款中。{billed ? `其中 ${billed} 項已請款，請款與收款紀錄仍留在週表明細並標示「排除追蹤」，` : ''}營業額不受影響，之後可以恢復追蹤。</p>
       <ul className="confirm-list">{items.slice(0, 8).map((i) => <li key={i.id}>{i.unit}｜{i.name}</li>)}{items.length > 8 && <li>…等 {items.length} 項</li>}</ul>
-      <TextField label="原因（必填）" value={why} onChange={setWhy} hint="例如：業主確認不付、已併入其他項目" />
-      <OpError err={err} />
+      <TextField label="原因（必填）" value={why} onChange={setWhy} error={at.why} hint="例如：業主確認不付、已併入其他項目" />
     </Dialog>
   )
 }
@@ -502,19 +508,21 @@ export function InvoiceVoidDialog({ items, onClose, onSaved }) {
   const o = useOp()
   const total = items.reduce((s, i) => s + Number(i.invoice_amount || 0), 0)
   const save = () => {
-    if (!date) return o.setErr('請填作廢日期')
-    if (!reason.trim()) return o.setErr('請填作廢原因')
+    const p = []
+    if (!date) p.push(['date', date === undefined ? '作廢日期格式不正確' : '請填作廢日期'])
+    if (!reason.trim()) p.push(['reason', '請填作廢原因'])
+    if (p.length) return o.fail(p)
     return o.run('void_invoices', { p_rows: items.map((i) => ({ id: i.id, updated_at: i.updated_at })), p_void_date: date, p_doc: doc, p_reason: reason.trim() },
       (d) => onSaved(d?.ids || items.map((i) => i.id)))
   }
   return (
-    <Dialog onEdit={o.clear} title={`發票作廢（${items.length} 項）`} onClose={onClose} dirty={!!reason}
+    <Dialog err={o.err} onEdit={o.clear} title={`發票作廢（${items.length} 項）`} onClose={onClose} dirty={!!reason}
       actions={(closeIt) => <SaveButtons o={o} closeIt={closeIt} label="確認作廢" onSave={save} onOk={(d) => onSaved(d?.ids || [])} />}>
       <ul className="confirm-list">{items.map((i) => <li key={i.id}>{i.unit}｜{i.block_title}｜{i.name}：{money(i.invoice_amount)}（請款日 {fmtDate(i.bill_date)}）</li>)}</ul>
       <p>合計 <b>{money(total)}</b>。作廢後這些項目回到「未請款」，請款資料會留在下方「發票作廢紀錄」。重開時照一般請款登打即可。</p>
       <p className="muted">營業額：原請款月份不變，作廢日期那個月扣回，重開時再算進重開的月份。</p>
       <div className="grid2">
-        <DateField label="作廢日期" value={date} onChange={setDate} hint="財務收回發票或開立折讓單的日期" />
+        <DateField label="作廢日期" value={date} onChange={setDate} error={o.at.date} hint="財務收回發票或開立折讓單的日期" />
         <div className="cz-field">
           <label htmlFor="iv-doc">方式</label>
           <select id="iv-doc" value={doc} onChange={(e) => setDoc(e.target.value)}>
@@ -524,8 +532,7 @@ export function InvoiceVoidDialog({ items, onClose, onSaved }) {
           <p className="cz-hint">實際開哪一種以財務或會計師為準</p>
         </div>
       </div>
-      <TextField label="原因" value={reason} onChange={setReason} hint="例如：業主退回、改 1 月開立、金額錯誤" />
-      <OpError err={o.err} />
+      <TextField label="原因（必填）" value={reason} onChange={setReason} error={o.at.reason} hint="例如：業主退回、改 1 月開立、金額錯誤" />
     </Dialog>
   )
 }

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { sb, errText, fmtDate, todayISO } from '../lib.js'
-import { Loading, LoadError, useLoad, DateField, TextField, AppHeader, Dialog, H1 } from '../ui.jsx'
+import { Loading, LoadError, useLoad, DateField, TextField, AppHeader, Dialog, H1, useErrs } from '../ui.jsx'
 
 async function load(token) {
   const { data, error } = await sb.rpc('site_items', { p_token: token })
@@ -14,13 +14,14 @@ function Item({ it, token, needName, sent, onSent }) {
   const [status, setStatus] = useState('')
   const [date, setDate] = useState(null)
   const [reason, setReason] = useState('')
-  const [err, setErr] = useState('')
+  const { err, at, setErr, fail } = useErrs()
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState(false)
   const send = async () => {
     setErr('')
     if (!status) return setErr('請選擇一個狀況')
-    if (status === '改日期' && !date) return setErr('請填預估請款日')
+    if (date === undefined && status !== '照預估') return fail([['date', '日期格式不正確']])
+    if (status === '改日期' && !date) return fail([['date', '請填預估請款日']])
     const name = await needName()
     if (!name) return
     setBusy(true)
@@ -55,10 +56,10 @@ function Item({ it, token, needName, sent, onSent }) {
           </button>
         ))}
       </div>
-      {status === '改日期' && <DateField label="預估請款日" value={date} onChange={setDate} />}
-      {status === '可請款' && <DateField label="完成日期" value={date} onChange={setDate} />}
+      {status === '改日期' && <DateField label="預估請款日" value={date} onChange={setDate} error={at.date} />}
+      {status === '可請款' && <DateField label="完成日期" value={date} onChange={setDate} error={at.date} />}
       {status && status !== '照預估' && <TextField label="原因或說明（選填）" value={reason} onChange={setReason} />}
-      {err && <p className="err" role="alert">{err}</p>}
+      {err && !at.date && <p className="err" role="alert">{err}</p>}
       {status && <div className="cz-actions"><button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={send}>{busy ? '送出中…' : '送出'}</button></div>}
     </div>
   )

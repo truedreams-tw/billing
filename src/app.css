@@ -36,7 +36,7 @@ h3{font-size:18px;line-height:28px;margin:var(--space-6) 0 var(--space-2)}
 /* ---------- 表單元件：欄位與主要按鈕 52px，次要按鈕 44px ---------- */
 .cz-field input,.cz-field select,.cz-pick__btn,select{min-height:52px}
 .cz-field textarea{width:100%;min-height:88px;padding:var(--space-2) var(--space-3);border:1px solid var(--control);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:400 16px/28px var(--font-sans)}
-.cz-field textarea[aria-invalid=true]{border:2px solid var(--danger)}
+.cz-field textarea[aria-invalid=true],.cz-field select[aria-invalid=true]{border:2px solid var(--danger)}
 select{padding:0 var(--space-3);border:1px solid var(--control);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:400 16px var(--font-sans)}
 input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--link)}
 .money{text-align:right;font-variant-numeric:tabular-nums}
@@ -119,6 +119,9 @@ tr.click td.lead a:focus-visible,tr.click td.lead .linkbtn:focus-visible{color:v
 .dlg-hd h2{margin:0;flex:1;font-size:22px;line-height:32px}
 .dlg-body{overflow:auto;overscroll-behavior:contain;padding:0 24px 24px}
 .dlg .cz-actions{position:sticky;bottom:0;margin:0;padding:12px 24px;border-top:1px solid var(--line);background:var(--surface)}
+/* 錯誤提示：固定在按鈕列上方，不隨內容捲動 */
+.dlg .dlg-err{flex:none;margin:0;padding:10px 24px;border-top:2px solid var(--danger);background:var(--danger-tint);max-height:30dvh;overflow:auto}
+.dlg-err+.cz-actions{border-top:0}
 body.dlg-open{overflow:hidden}
 
 /* ---------- 確認視窗 ---------- */
@@ -183,6 +186,7 @@ dialog.ask .cz-actions{margin:0}
   .dlg-hd{padding:12px 8px 8px 16px}
   .dlg-hd h2{font-size:18px;line-height:28px;padding-top:8px}
   .dlg-body{flex:1;padding:0 16px 16px}
+  .dlg .dlg-err{padding:10px 16px}
   .dlg .cz-actions{padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
   .dlg .cz-actions .cz-btn--primary{flex-grow:2}
   .dlg-back.sm{padding:var(--space-4);align-items:center}
@@ -258,7 +262,6 @@ dialog.ask .cz-actions{margin:0}
 .confirm-box .kv dt{color:var(--brand-grey)}
 .confirm-box .kv dd{margin:0;font-variant-numeric:tabular-nums}
 .confirm-list{margin:var(--space-2) 0;padding-left:1.2em;font-size:14px;line-height:22px;max-height:240px;overflow:auto}
-.batch-row.is-bad{outline:2px solid var(--danger);outline-offset:4px}
 .struct-acts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4);margin-top:var(--space-6);padding-top:var(--space-4);border-top:1px solid var(--line)}
 .struct-acts .muted{font-size:14px}
 .seg{display:flex;gap:0}
