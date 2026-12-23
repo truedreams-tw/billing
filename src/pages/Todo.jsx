@@ -1,17 +1,19 @@
 import { useState } from 'react'
 import { sb, fetchAll, money, fmtDate, todayISO, addDays, replaceQuery } from '../lib.js'
 import { Loading, LoadError, useLoad, H1 } from '../ui.jsx'
+import { entryItems } from '../pz.js'
 import { planDate, isLateUnpaid, openAmount, billedDays, lateDays, BILL_FILTERS } from '../rules.js'
 
 async function load() {
   const items = await fetchAll(() => sb.from('v_items')
-    .select('id,case_id,case_name,company,unit,block_title,name,forecast_date,site_forecast_date,bill_date,invoice_amount,calc_amount,received,status,pz_shadow,excluded,closed,block_kind')
+    .select('id,case_id,case_name,company,unit,block_title,name,forecast_date,site_forecast_date,bill_date,invoice_amount,calc_amount,received,status,pz_shadow,pz_of,excluded,closed,block_kind')
     .eq('closed', false).order('case_id').order('block_seq').order('seq').order('id'))
   const since = addDays(todayISO(), -14)
   const { data: reports, error } = await sb.from('site_reports').select('id,item_id,status,old_date,new_date,reason,reporter_name,created_at')
     .gte('created_at', since).order('created_at', { ascending: false }).order('id')
   if (error) throw error
-  return { items, reports: reports || [] }
+  // 平轉案列機電主約（發票金額），平轉由系統帶入、不用登打
+  return { items: entryItems(items), reports: reports || [] }
 }
 
 const BF = Object.fromEntries(BILL_FILTERS.map((x) => [x.k, x]))

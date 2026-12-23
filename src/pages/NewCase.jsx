@@ -297,7 +297,7 @@ export function TableCard({ t, no, f, probs, tried, set, onRemove, kinds = ['主
         {(t.use === '機電' || t.use === '共用') && <MoneyField label={t.kind === '平轉' ? '平轉合約金額' : '機電合約金額'} value={t.mep} onChange={(v) => set({ mep: v })} hint={amtHint(t.mep)} />}
         {t.hasPz && <MoneyField label="平轉合約金額" value={t.pz} onChange={(v) => set({ pz: v })} hint={amtHint(t.pz) || '期別、比例和機電相同'} />}
       </div>
-      {t.kind === '主約' && (t.use === '機電' || t.use === '共用') && <label className="check"><input type="checkbox" checked={t.hasPz} onChange={(e) => set({ hasPz: e.target.checked })} /> 機電有平轉合約，期別和比例相同、金額不同</label>}
+      {t.kind === '主約' && (t.use === '機電' || t.use === '共用') && <label className="check"><input type="checkbox" checked={t.hasPz} onChange={(e) => set({ hasPz: e.target.checked })} /> 機電有平轉合約，期別和比例相同、金額不同（同事只登機電，平轉自動帶入）</label>}
       <label className="check"><input type="checkbox" checked={t.partial} onChange={(e) => set({ partial: e.target.checked })} /> 每期估驗後才知道金額，先不滿 100%，之後逐期新增</label>
 
       <div className="cz-tablewrap stack nc-rows">

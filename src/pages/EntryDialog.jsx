@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { sb, money, pct, fmtDate, newOpId, runOp, checkOp, pgText } from '../lib.js'
 import { DateField, MoneyField, TextField, Dialog, useAsk } from '../ui.jsx'
 import { isOther, deductOf } from './caseCalc.js'
+import { PzNote } from './caseParts.jsx'
 
 // 單筆登打：請款、發票、收款；項目欄位與多筆收款一次存
 export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, onClose, onSaved, onSplit, onVoidInv }) {
@@ -112,6 +113,7 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
         ? <label className="chk-line"><input type="checkbox" checked={!!f.revenue_included} onChange={(e) => set('revenue_included')(e.target.checked)} />
           <span>列入營業額<span className="muted">（「其它」款項原則上不計，金額大或有特殊性才勾）</span></span></label>
         : <p className="muted">{f.revenue_included ? '這筆「其它」款項列入營業額（管理者設定）' : '「其它」款項不計營業額'}</p>)}
+      <PzNote its={[item]} items={all} />
       <h3 className="sec-h">請款</h3>
       <div className="grid2">
         <DateField label="請款日" value={f.bill_date} onChange={(v) => setF((x) => ({ ...x, bill_date: v, invoice_date: x.invoice_date && x.invoice_date !== x.bill_date ? x.invoice_date : v }))} hint="可打 12/20、12.20 或 1220" />

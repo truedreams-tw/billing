@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { sb, money, pgText } from '../lib.js'
 import { Dialog, useAsk } from '../ui.jsx'
+import { entryItems } from '../pz.js'
 import { isOpenAR, isUnbilled, planDate, openAmount } from '../rules.js'
 
 // 週表案件勾選與順序（管理者）：勾選只影響週表明細列；順序套用到週表與月報；統計照全部計
@@ -22,7 +23,7 @@ export default function WeeklyCasesDialog({ cases, items, in4w, onClose, onSaved
     if (c.on) {
       // 取消勾選前提醒：還有已請未收，或所選週到未來四週內預估要請
       const its = items.filter((i) => i.case_id === c.id)
-      const ar = its.filter(isOpenAR)
+      const ar = entryItems(its).filter(isOpenAR) // 未收用發票金額；預估請款跟週表一致用平轉
       const due = its.filter((i) => isUnbilled(i) && planDate(i) && planDate(i) <= in4w)
       if (ar.length || due.length) {
         const parts = []

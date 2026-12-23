@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { sb, money, pct, newOpId, runOp, checkOp, pgText, todayISO, fmtDate } from '../lib.js'
 import { Dialog, DateField, MoneyField, TextField, useAsk } from '../ui.jsx'
 import { settled, isPaidUp } from '../rules.js'
+import { invoiceView, isMirror, entryMepBlock, mirrorOf } from '../pz.js'
 
 // 有比例表的區塊：可用比例或金額新增；追加減、其它：只填金額
 const RATIO_KINDS = ['主約', '平轉', '附約', '變更設計']
@@ -311,8 +312,9 @@ export function ExcludeDialog({ items, onClose, onSaved }) {
 }
 
 // ---------- 進度摘要：堆疊條＋四個數字 ----------
-// blocks：要計入的區塊；只算主約、追加減、平轉，且不含平轉案未採用的那組
-export function summarize(blocks, items) {
+// blocks：要計入的區塊；只算主約、追加減、平轉。平轉案用機電合約（發票金額，12/23 定）；沒連動的平轉案不含未採用的那組
+export function summarize(allBlocks, allItems) {
+  const { blocks, items } = invoiceView(allBlocks, allItems)
   const bset = blocks.filter((b) => PROGRESS_KINDS.includes(b.kind))
   const its = items.filter((i) => bset.some((b) => b.id === i.block_id) && !i.pz_shadow)
   const shadowBlock = new Set(items.filter((i) => i.pz_shadow).map((i) => i.block_id))
@@ -326,6 +328,9 @@ export function summarize(blocks, items) {
 export function UnitSummary({ title, blocks, items }) {
   const s = summarize(blocks, items)
   if (!s.contract) return null
+  const pz = items.find((i) => i.pz_shadow && blocks.some((b) => b.id === i.block_id))
+  const linked = blocks.some(isMirror)
+  const pzCase = linked ? '機電合約（發票金額）' : pz ? (pz.block_kind === '主約' ? '平轉合約' : '原機電合約') : ''
   const w = (v) => `${Math.max(0, Math.min(100, (v / s.contract) * 100))}%`
   const recvPart = Math.min(s.recv, s.contract)
   const openPart = Math.min(s.open, Math.max(0, s.contract - recvPart))
@@ -336,7 +341,7 @@ export function UnitSummary({ title, blocks, items }) {
   return (
     <div className="unit-sum">
       <h2>{title}</h2>
-      <p className="muted sb-cap">合約收款進度（主約＋追加減＋平轉）</p>
+      <p className="muted sb-cap">合約收款進度（主約＋追加減＋平轉）{pzCase ? `；機電以${pzCase}計` : ''}{linked ? '，營業額另以平轉計' : ''}</p>
       <div className="stack-bar" role="img" aria-label={`${title}：已收 ${pct(s.recv / s.contract)}，已請未收 ${pct(s.open / s.contract)}`}>
         <span className="sb-recv" style={{ width: w(recvPart) }} />
         <span className="sb-open" style={{ width: w(openPart) }} />
@@ -375,11 +380,17 @@ export function pairItems(a, b) {
   return { rows, matched, rate }
 }
 
-// 每個案件：土建主約 vs 機電主約（平轉案用採用的那組）
+// 自動帶入平轉的提示：登打機電主約時，讓同事知道平轉不用另外登
+export function PzNote({ its, items }) {
+  const ms = its.map((i) => mirrorOf(i, items)).filter(Boolean)
+  if (!ms.length) return null
+  return <p className="ok-line">平轉不用登：存檔後，{ms.length > 1 ? `這 ${ms.length} 期` : '同一期'}的平轉會自動帶入相同日期，金額按平轉合約換算（全額為 {money(sumOf(ms, (i) => i.calc_amount))}）。</p>
+}
+
+// 每個案件：土建主約 vs 機電主約（和發票金額一致；平轉由系統帶入）
 export function mergePlan(blocks, items) {
   const civB = blocks.find((b) => b.unit === '土建' && b.kind === '主約')
-  const mepCands = blocks.filter((b) => b.unit === '機電' && ['主約', '平轉'].includes(b.kind))
-  const mepB = mepCands.find((b) => !items.some((i) => i.block_id === b.id && i.pz_shadow)) || mepCands[0]
+  const mepB = entryMepBlock(blocks, items)
   if (!civB || !mepB) return { civB, mepB, ok: false, rows: [], reason: !civB ? '沒有土建主約' : '沒有機電主約' }
   const a = items.filter((i) => i.block_id === civB.id)
   const b = items.filter((i) => i.block_id === mepB.id)
@@ -450,7 +461,7 @@ export function MergedView({ blocks, items, row, renderBlock }) {
           )}
         </div>
       ) : [plan.civB, plan.mepB].filter(Boolean).map((b) => renderBlock(b))}
-      {rest.length > 0 && <h3 className="sub-h">其他區塊（土建、機電分列，金額已計入上方合計）</h3>}
+      {rest.length > 0 && <h3 className="sub-h">其他區塊（土建、機電分列，金額已計入上方進度）</h3>}
       {rest.map((b) => renderBlock(b))}
     </section>
   )
@@ -468,13 +479,13 @@ export function samePeriodCandidates(selItems, items) {
       const k = norm(s.name)
       const byBlock = {}
       items.forEach((i) => {
-        if (i.block_id === s.block_id || picked.has(i.id) || i.excluded || i.bill_date || i.pz_shadow || norm(i.name) !== k) return
+        if (i.block_id === s.block_id || picked.has(i.id) || i.excluded || i.bill_date || isMirror(i) || (i.pz_shadow && !mirrorOf(i, items)) || norm(i.name) !== k) return
         if (!byBlock[i.block_id]) byBlock[i.block_id] = i
       })
       Object.values(byBlock).forEach((i) => out.set(i.id, i))
     } else {
       items.forEach((i) => {
-        if (picked.has(i.id) || i.excluded || i.bill_date !== s.bill_date || isPaidUp(i)) return
+        if (picked.has(i.id) || i.excluded || isMirror(i) || i.bill_date !== s.bill_date || isPaidUp(i)) return
         out.set(i.id, i)
       })
     }

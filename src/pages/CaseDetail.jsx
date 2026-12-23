@@ -5,6 +5,7 @@ import { settled, isPaidUp, openAmount, planDate, siteSlip, modeLabel, unitsOf, 
 import { rememberCase } from './Cases.jsx'
 import { AddItemDialog, SupplementDialog, InvoiceVoidDialog, VoidLog, SplitDialog, ExcludeDialog, MergedView, UnitSummary, samePeriodCandidates } from './caseParts.jsx'
 import { isOther } from './caseCalc.js'
+import { isMirror } from '../pz.js'
 import BatchDialog from './BatchDialog.jsx'
 import EntryDialog from './EntryDialog.jsx'
 import CaseSettings from './CaseSettings.jsx'
@@ -46,7 +47,8 @@ export default function CaseDetail({ id, profile, focus, params }) {
   useEffect(() => {
     if (focus && st.data) {
       const it = st.data.items.find((i) => String(i.id) === focus)
-      if (it) setEdit(it)
+      // 平轉由系統帶入，連到平轉的網址改開對應的機電項目
+      if (it) setEdit(isMirror(it) ? st.data.items.find((i) => i.id === it.pz_of) : it)
     }
   }, [focus, st.data])
   useEffect(() => { rememberCase(id) }, [id])
@@ -67,7 +69,7 @@ export default function CaseDetail({ id, profile, focus, params }) {
   const setHide = (v) => { setHide0(v); replaceQuery(path, q({ hide: v ? '' : 0 })) }
   const close = () => { setEdit(null); if (focus) replaceQuery(path, q({})) }
   // 存好後：留在原本的頁籤與捲動位置，重新讀資料並標出剛改的項目
-  const saved = (ids) => { setHl(new Set(ids)); reload() }
+  const saved = (ids) => { setHl(new Set([...ids, ...items.filter((i) => ids.includes(i.pz_of)).map((i) => i.id)])); reload() }
   const toggle = (ids) => setSel((x) => {
     const nx = new Set(x)
     const on = ids.every((i) => nx.has(i))
@@ -208,10 +210,11 @@ function Block({ b, items: all, row, onAdd, unitTag }) {
       <div className="blk-hd">
         <h3>{unitTag && b.unit ? `${b.unit}｜` : ''}{b.title}</h3>
         <span className="muted">{b.kind}・合約 {money(b.contract_amount)}{bc ? `・已請 ${pct(bBilled / bc)}・已收 ${pct(bRecv / bc)}` : ''}{b.tax_type ? `・${b.tax_type}` : ''}{!b.counts_revenue ? '・不計營業額' : ''}</span>
-        {onAdd && <button type="button" className="cz-btn cz-btn--sm blk-add" onClick={onAdd}>{b.kind === '追加減' ? '＋新增補充合約' : '＋新增項目'}</button>}
+        {onAdd && !isMirror(b) && <button type="button" className="cz-btn cz-btn--sm blk-add" onClick={onAdd}>{b.kind === '追加減' ? '＋新增補充合約' : '＋新增項目'}</button>}
       </div>
+      {isMirror(b) && <p className="muted">這張表不用登打：登打機電合約後，同一期的請款、收款會自動帶入，金額按平轉合約換算。</p>}
       {ratioOver && <p className="warn-line">比例合計 {pct(rsum)}，超過 100%，請確認是否多列項目。</p>}
-      {ratioLeft && <p className="muted">比例合計 {pct(rsum)}，還有 {pct(1 - rsum)} 尚未列項目{onAdd ? '，可用「＋新增項目」補上' : ''}。</p>}
+      {ratioLeft && <p className="muted">比例合計 {pct(rsum)}，還有 {pct(1 - rsum)} 尚未列項目{onAdd && !isMirror(b) ? '，可用「＋新增項目」補上' : ''}。</p>}
       {bi.length === 0 ? <p className="muted none">{all.length ? '✓ 這個區塊的項目都已收齊。' : '還沒有項目。'}</p> : (
         <div className="cz-tablewrap stack">
           <table className="cz-table items-t">
@@ -225,12 +228,13 @@ function Block({ b, items: all, row, onAdd, unitTag }) {
 }
 
 function ItemRow({ i, row }) {
-  const { today, canEdit, sel, hl, receipts } = row
+  const { today, sel, hl, receipts } = row
+  const canEdit = row.canEdit && !isMirror(i)
   const rs = receipts.filter((r) => r.item_id === i.id)
   const e = (v) => (v === '' || v == null ? ' empty' : '')
   return (
     <tr className={`${canEdit ? 'click' : ''}${sel.has(i.id) ? ' picked' : ''}${hl.has(i.id) ? ' just' : ''}`} onClick={() => canEdit && row.onEdit(i)}>
-      {canEdit && <td className="ck o0" onClick={(ev) => ev.stopPropagation()}><input type="checkbox" aria-label={`勾選 ${i.name}`} checked={sel.has(i.id)} onChange={() => row.onToggle([i.id])} /></td>}
+      {row.canEdit && <td className="ck o0" onClick={(ev) => ev.stopPropagation()}>{canEdit && <input type="checkbox" aria-label={`勾選 ${i.name}`} checked={sel.has(i.id)} onChange={() => row.onToggle([i.id])} />}</td>}
       <td className="wrap-txt lead o1">{canEdit ? <button type="button" className="linkbtn" onClick={(ev) => { ev.stopPropagation(); row.onEdit(i) }}>{i.name}</button> : i.name}
         {i.note && <div className="muted">{i.note}</div>}
         {i.excluded && <div className="muted">排除追蹤{i.excluded_note ? `：${i.excluded_note}` : ''}{i.excluded_at ? `（${i.excluded_by_name || ''} ${fmtDate(i.excluded_at.slice(0, 10))}）` : ''}</div>}</td>
