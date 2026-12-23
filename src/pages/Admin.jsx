@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { sb, SUPABASE_URL, SUPABASE_KEY, errText, fmtDate, replaceQuery, SERVER_ERR } from '../lib.js'
+import { sb, SUPABASE_URL, SUPABASE_KEY, errText, pgText, fmtDate, replaceQuery, SERVER_ERR } from '../lib.js'
 import { Loading, LoadError, useLoad, Dialog, useAsk, CopyButton, H1 } from '../ui.jsx'
 
 const base = () => location.origin + location.pathname
@@ -49,8 +49,25 @@ export default function Admin({ params }) {
 async function loadUsers() {
   const { data, error } = await sb.from('profiles').select('*').order('created_at')
   if (error) throw error
-  return data
+  // 讀不到啟用狀態時，帳號清單照常可用
+  const { data: info, error: e2 } = await sb.rpc('user_status')
+  const byId = new Map((info || []).map((x) => [x.id, x]))
+  return { users: data.map((u) => ({ ...u, info: byId.get(u.id) })), infoErr: e2 ? pgText(e2) : '' }
 }
+const localDate = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+const fmtSeen = (ts) => `${fmtDate(localDate(ts))} ${new Date(ts).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })}`
+const linkAlive = (i) => !!i.link_expires_at && new Date(i.link_expires_at) > new Date()
+
+function UserState({ u }) {
+  if (!u.active) return <span className="cz-tag cz-tag--danger">停用</span>
+  const i = u.info
+  if (!i) return '未停用'
+  const until = linkAlive(i) ? fmtDate(localDate(i.link_expires_at)) : ''
+  if (i.password_set) return <><span className="cz-tag cz-tag--success">已啟用</span>{until && <div className="muted">重設連結尚未使用，{until} 到期</div>}</>
+  if (until) return <><span className="cz-tag cz-tag--warning">尚未設定密碼</span><div className="muted">連結 {until} 到期</div></>
+  return <><span className="cz-tag cz-tag--danger">連結已過期</span><div className="muted">尚未設定密碼，請產生新連結</div></>
+}
+
 function Users() {
   const [st, reload] = useLoad(loadUsers, [])
   const [adding, setAdding] = useState(false)
@@ -74,25 +91,27 @@ function Users() {
   }
   const reset = async (u) => {
     setErr('')
-    try { const j = await callFn({ action: 'reset', username: u.username }); setLink({ name: u.name, url: `${base()}#/set-password?u=${j.username}&c=${j.code}` }) } catch (e) { setErr(e.message) }
+    try { const j = await callFn({ action: 'reset', username: u.username }); setLink({ name: u.name, url: `${base()}#/set-password?u=${j.username}&c=${j.code}` }); reload() } catch (e) { setErr(e.message) }
   }
   return (
     <>
-      <p className="muted">新增帳號後，把「設定密碼連結」私訊給同仁，同仁第一次打開時自己設定密碼。連結 14 天內有效、只能用一次。忘記密碼時按「重設密碼」產生新連結。</p>
+      <p className="muted">新增帳號後，把「設定密碼連結」私訊給同仁，同仁第一次打開時自己設定密碼。連結 14 天內有效、只能用一次。忘記密碼時按「重設密碼」產生新連結。狀態顯示「已啟用」代表同仁已設好密碼。</p>
       <p className="mob-full"><button type="button" className="cz-btn cz-btn--primary" onClick={() => setAdding(true)}>＋從通訊錄新增帳號</button></p>
       {err && <p className="err" role="alert">{err}</p>}
+      {st.data.infoErr && <p className="warn-line" role="status">暫時讀不到密碼設定狀態：{st.data.infoErr}</p>}
       <div className="cz-tablewrap stack">
         <table className="cz-table">
-          <thead><tr><th>姓名</th><th>帳號</th><th>權限</th><th>狀態</th><th></th></tr></thead>
+          <thead><tr><th>姓名</th><th>帳號</th><th>權限</th><th>狀態</th><th>最後使用</th><th></th></tr></thead>
           <tbody>
-            {st.data.map((u) => (
+            {st.data.users.map((u) => (
               <tr key={u.id}>
                 <td className="lead half">{u.name}</td><td className="half" data-l="帳號">{u.username}</td>
                 <td className="half" data-l="權限"><select aria-label={`${u.name} 的權限`} value={u.role} onChange={(e) => changeRole(u, e.target.value)}>
                   {Object.entries(ROLES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></td>
-                <td className="half" data-l="狀態">{u.active ? '啟用' : <span className="cz-tag cz-tag--danger">停用</span>}</td>
+                <td className="half" data-l="狀態"><UserState u={u} /></td>
+                <td className="half" data-l="最後使用">{u.info?.last_seen_at ? fmtSeen(u.info.last_seen_at) : <span className="muted">{u.info ? '尚未登入' : '—'}</span>}</td>
                 <td><div className="inline row-acts">
-                  <button type="button" className="cz-btn cz-btn--sm" onClick={() => reset(u)}>重設密碼</button>
+                  <button type="button" className="cz-btn cz-btn--sm" onClick={() => reset(u)}>{u.info && !u.info.password_set ? '產生新連結' : '重設密碼'}</button>
                   <button type="button" className={`cz-btn cz-btn--sm${u.active ? ' cz-btn--danger' : ''}`} onClick={() => toggle(u)}>{u.active ? '停用' : '啟用'}</button>
                 </div></td>
               </tr>
@@ -101,7 +120,7 @@ function Users() {
         </table>
       </div>
       {askEl}
-      {adding && <AddUser existing={st.data} onClose={() => setAdding(false)} onDone={(l) => { setAdding(false); setLink(l); reload() }} />}
+      {adding && <AddUser existing={st.data.users} onClose={() => setAdding(false)} onDone={(l) => { setAdding(false); setLink(l); reload() }} />}
       {link && (
         <Dialog title={`${link.name} 的設定密碼連結`} onClose={() => setLink(null)}
           actions={<button type="button" className="cz-btn cz-btn--primary" onClick={() => setLink(null)}>完成</button>}>

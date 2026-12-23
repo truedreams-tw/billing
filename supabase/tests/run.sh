@@ -12,5 +12,5 @@ run schema.sql
 # 同一天的 migration 有先後相依，依實際套用順序列出；新增 migration 時加在最後
 for m in 20261220_entry_integrity 20261220_case_mode4 20261220_site_forecast 20261221_receipt_pay_method \
   20261222_reports 20261222_split_amount 20261222_supplement 20261222_invoice_void 20261222_supplement_newblock \
-  20261222_new_case 20261222_add_item_newblock 20261222_case_blocks 20261223_pz_sync; do run "migrations/$m.sql"; done
+  20261222_new_case 20261222_add_item_newblock 20261222_case_blocks 20261223_pz_sync 20261223_user_status; do run "migrations/$m.sql"; done
 for t in tests/*_test.sql; do run "$t"; echo "通過 $t"; done
