@@ -17,7 +17,7 @@ function SettingsDialog({ c, onSaved, onClose, canDelete, itemCount }) {
   const [askEl, ask] = useAsk()
   const o = useOp()
   const del = useOp()
-  const { err, setErr } = o
+  const { err, at, setErr } = o
   const [preT, setPreT] = useState(pctText(c.prepay_rate))
   const [retT, setRetT] = useState(pctText(c.retention_rate))
   const nid = (f.id || '').trim()
@@ -28,10 +28,13 @@ function SettingsDialog({ c, onSaved, onClose, canDelete, itemCount }) {
   }
   const save = async () => {
     const pre = parsePct(preT); const ret = parsePct(retT)
-    if (!nid) return setErr('請填案號')
-    if (!(f.name || '').trim()) return setErr('請填案名')
-    if (f.has_prepay && (pre === undefined || (pre != null && (pre <= 0 || pre >= 1)))) return setErr('扣回預付款比例請填 0 到 100 之間的數字')
-    if (f.has_retention && (ret === undefined || (ret != null && (ret <= 0 || ret >= 1)))) return setErr('保留款比例請填 0 到 100 之間的數字')
+    const badRate = (r) => r === undefined || (r != null && (r <= 0 || r >= 1))
+    const p = []
+    if (!nid) p.push(['id', '請填案號'])
+    if (!(f.name || '').trim()) p.push(['name', '請填案名'])
+    if (f.has_prepay && badRate(pre)) p.push(['pre', '扣回預付款比例請填 0 到 100 之間的數字'])
+    if (f.has_retention && badRate(ret)) p.push(['ret', '保留款比例請填 0 到 100 之間的數字'])
+    if (p.length) return o.fail(p)
     if (nid !== c.id && !(await ask({ title: `案號改成 ${nid}？`, body: `原案號 ${c.id}。請款、收款資料和已發出的工地回報連結都會跟著，不用重發。Excel 裡的案號要另外改。`, ok: '確定改案號', safe: true }))) return
     return o.run('update_case', { p_id: c.id, p_fields: {
       id: nid, name: f.name, company: f.company, site_manager: f.site_manager, site_email: f.site_email, payment_terms: f.payment_terms,
@@ -45,13 +48,13 @@ function SettingsDialog({ c, onSaved, onClose, canDelete, itemCount }) {
   }
   const dirty = JSON.stringify(f) !== JSON.stringify(c) || preT !== pctText(c.prepay_rate) || retT !== pctText(c.retention_rate)
   return (
-    <Dialog onEdit={() => { if (!o.unknown) setErr(''); del.setErr('') }} title={`案件設定：${c.name}`} onClose={onClose} dirty={dirty}
+    <Dialog err={err || del.err} onEdit={() => { if (!o.unknown) setErr(''); del.setErr('') }} title={`案件設定：${c.name}`} onClose={onClose} dirty={dirty}
       actions={(close) => <>
         <SaveButtons o={o} closeIt={close} label="儲存" onSave={save} onOk={done} />
       </>}>
       <div className="grid2">
-        <TextField label="案號" value={f.id} onChange={(v) => setF({ ...f, id: v })} plain hint={nid !== c.id ? `原案號 ${c.id}；請收款資料和工地連結會跟著改` : ''} />
-        <TextField label="案名" value={f.name} onChange={(v) => setF({ ...f, name: v })} />
+        <TextField label="案號" value={f.id} onChange={(v) => setF({ ...f, id: v })} plain error={at.id} hint={nid !== c.id ? `原案號 ${c.id}；請收款資料和工地連結會跟著改` : ''} />
+        <TextField label="案名" value={f.name} onChange={(v) => setF({ ...f, name: v })} error={at.name} />
         <div className="cz-field"><label htmlFor="cco">公司別</label>
           <select id="cco" value={f.company || ''} onChange={(e) => setF({ ...f, company: e.target.value || null })}>
             <option value="">未設定</option>{COMPANIES.map((x) => <option key={x}>{x}</option>)}
@@ -78,16 +81,15 @@ function SettingsDialog({ c, onSaved, onClose, canDelete, itemCount }) {
       <label className="check">
         <input type="checkbox" checked={!!f.has_prepay} onChange={(e) => setF({ ...f, has_prepay: e.target.checked })} /> 請款時扣回預付款
       </label>
-      {f.has_prepay && <TextField label="扣回預付款比例（%）" value={preT} onChange={setPreT} plain hint="每期請款金額扣回幾 %；空白＝依已請款項目推估" />}
+      {f.has_prepay && <TextField label="扣回預付款比例（%）" value={preT} onChange={setPreT} plain error={at.pre} hint="每期請款金額扣回幾 %；空白＝依已請款項目推估" />}
       <label className="check">
         <input type="checkbox" checked={!!f.has_retention} onChange={(e) => setF({ ...f, has_retention: e.target.checked })} /> 請款時扣保留款
       </label>
-      {f.has_retention && <TextField label="保留款比例（%）" value={retT} onChange={setRetT} plain hint="每期請款金額扣幾 %；空白＝依已請款項目推估" />}
+      {f.has_retention && <TextField label="保留款比例（%）" value={retT} onChange={setRetT} plain error={at.ret} hint="每期請款金額扣幾 %；空白＝依已請款項目推估" />}
       <label className="check">
         <input type="checkbox" checked={!!f.closed} onChange={(e) => setF({ ...f, closed: e.target.checked })} /> 已結案
       </label>
       {canDelete && <p><button type="button" className="linkbtn danger-link" disabled={del.busy} onClick={remove}>{del.busy ? '刪除中…' : '建錯了，刪除這個案件'}</button></p>}
-      {(err || del.err) && <p className="err" role="alert">{err || del.err}</p>}
       {askEl}
     </Dialog>
   )

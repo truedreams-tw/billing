@@ -4,7 +4,7 @@ import { Loading, LoadError, useLoad, useAsk, H1 } from '../ui.jsx'
 import { modeLabel, unitsOf, openAmount } from '../rules.js'
 import { pzFill } from '../pz.js'
 import { useOp, SaveButtons, pctText } from './caseParts.jsx'
-import { TableCard, TableSource, emptyTable, toBlocks, tableProblems, defTitle } from './NewCase.jsx'
+import { TableCard, TableSource, emptyTable, toBlocks, tableProblems, defTitle, useTried } from './NewCase.jsx'
 
 // 既有案件新增變更設計、附約、平轉合約（限管理者）。上傳、含稅／未稅、檢核都沿用新增案件。
 // 平轉會改變機電營業額採用哪一組金額，存檔前要看得到影響。
@@ -41,7 +41,7 @@ function mepView(blocks, items, kind) {
 function Form({ c, blocks, items }) {
   const DRAFT = `addTables:${c.id}`
   const [f0, setF] = useState(() => { try { return JSON.parse(sessionStorage.getItem(DRAFT)) || { tables: [], retRow: true, basis: '' } } catch { return { tables: [], retRow: true, basis: '' } } })
-  const [tried, setTried] = useState(false)
+  const [tried, markTried] = useTried()
   const [askEl, ask] = useAsk()
   const o = useOp()
   const saved = useRef(false)
@@ -62,7 +62,7 @@ function Form({ c, blocks, items }) {
       rows: src.map((i) => ({ k: rk(), name: i.name, ratioT: pctText(i.ratio), amount: null, forecast: i.bill_date ? null : i.forecast_date, note: '' })) }])
   }
 
-  const tProbs = f.tables.map((t) => [...tableProblems(t, f), ...(t.kind === '平轉' && !mains.length ? ['這個案件沒有機電主約，不能加平轉合約'] : [])])
+  const tProbs = f.tables.map((t) => [...tableProblems(t, f), ...(t.kind === '平轉' && !mains.length ? [['kind', '這個案件沒有機電主約，不能加平轉合約']] : [])])
   const out = toBlocks(f, blocks.map((b) => b.title))
   const pz = out.filter((b) => b.kind === '平轉')
   const basis = f.basis || (had ? c.mep_revenue_basis : '')
@@ -95,8 +95,7 @@ function Form({ c, blocks, items }) {
     location.hash = `#/case/${encodeURIComponent(c.id)}${out[0] ? `?u=${encodeURIComponent(out[0].unit)}` : ''}`
   }
   const save = async () => {
-    setTried(true)
-    if (count) return o.setErr(`還有 ${count} 個地方要處理，處理完才能新增`)
+    if (count) { markTried(); return o.setErr(`還有 ${count} 個地方要處理，處理完才能新增`) }
     const n = out.reduce((s, b) => s + b.items.length, 0)
     const body = [`${out.map((b) => `${b.kind}「${b.title}」含稅 ${money(b.contract)}`).join('；')}，共 ${n} 個請款項目。`]
     if (pz.length) body.push(`機電營業額依${basis === '平轉' ? '平轉' : '原機電'}合約，合約金額 ${money(before.contract)} → ${money(after.contract)}。`)
@@ -126,11 +125,12 @@ function Form({ c, blocks, items }) {
 
       {pz.length > 0 && mains.length > 0 && <section className="nc-sec">
         <h2>2. 平轉對機電營業額的影響</h2>
-        <fieldset className="cz-field nc-tax">
+        <fieldset className="cz-field nc-tax" data-bad={tried && probs.length > 0}>
           <legend>加了平轉以後，機電營業額依哪一份合約</legend>
           <div className="seg" role="group" aria-label="機電營業額依據">
             {[['平轉', '平轉合約'], ['原機電', '原機電合約']].map(([v, l]) => <button key={v} type="button" className="cz-btn cz-btn--sm" aria-pressed={basis === v} onClick={() => set({ basis: v })}>{l}</button>)}
           </div>
+          {tried && probs.length > 0 && <p className="cz-error">{probs[0]}</p>}
           <p className="cz-hint">沒選到的那一份仍會留在案件頁，但不計營業額，也不列入待辦和未收帳款。{had ? `目前依${c.mep_revenue_basis === '平轉' ? '平轉' : '原機電'}合約。` : ''}</p>
         </fieldset>
         <p className={auto ? 'ok-line' : 'warn-line'}>{auto
@@ -157,7 +157,7 @@ function Form({ c, blocks, items }) {
         </table></div>
         {newMode && <p className="warn-line">這個案件目前是{modeLabel(c.mode)}，新增後案件類別會改成「{newMode}」，案件頁才看得到兩邊。</p>}
         {probs.length > 0 && <ul className="nc-probs">{probs.map((p) => <li key={p}>{p}</li>)}</ul>}
-        {tProbs.map((p, i) => p.length > 0 && <p key={i} className="nc-left">第 {i + 1} 張表還有 {p.length} 個地方要處理：{p[0]}{p.length > 1 ? '…' : ''}</p>)}
+        {tProbs.map((p, i) => p.length > 0 && <p key={i} className="nc-left">第 {i + 1} 張表還有 {p.length} 個地方要處理：{p[0][1]}{p.length > 1 ? '…' : ''}</p>)}
         {!count && <p className="ok-line">檢核通過，可以新增。</p>}
         {o.err && <p className="err" role="alert">{o.err}</p>}
         <div className="cz-actions"><SaveButtons o={o} closeIt={() => { location.hash = back }} label="新增合約表" onSave={save} onOk={done} /></div>

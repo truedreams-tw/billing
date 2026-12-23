@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { sb, money, pct, fmtDate, parseDateInput } from '../lib.js'
-import { TextField, MoneyField, useAsk, H1 } from '../ui.jsx'
+import { TextField, MoneyField, useAsk, H1, jumpToError } from '../ui.jsx'
 import { COMPANIES } from '../rules.js'
 import { useOp, SaveButtons, parsePct, pctText } from './caseParts.jsx'
 import { parsePaste, TAX_RATE } from '../ratioSheet.js'
@@ -69,55 +69,64 @@ export function modeOf(f) {
 }
 export const ratioSum = (t) => t.rows.reduce((s, r) => s + (parsePct(r.ratioT) || 0), 0)
 
-// 一張表的問題（擋下建立）
+// 一張表的問題（擋下建立）：[[欄位代號, 訊息], …]
 export function tableProblems(t, f) {
   const p = []
-  if (!t.kind) p.push('請選合約性質')
-  if (!t.use) p.push('請選這張表是土建、機電還是共用')
-  if (!t.tax) p.push('請選合約金額是含稅還是未稅')
-  const need = [[t.use === '共用' || t.use === '土建', t.civ, '土建合約金額'], [t.use === '共用' || t.use === '機電', t.mep, t.kind === '平轉' ? '平轉合約金額' : '機電合約金額'], [t.hasPz && t.use !== '土建' && t.kind === '主約', t.pz, '平轉合約金額']]
-  need.forEach(([on, v, l]) => { if (on && !(Number(v) > 0)) p.push(`請填${l}`) })
-  if (t.kind === '平轉' && t.use !== '機電') p.push('平轉合約請選「機電」')
+  if (!t.kind) p.push(['kind', '請選合約性質'])
+  if (!t.use) p.push(['use', '請選這張表是土建、機電還是共用'])
+  if (!t.tax) p.push(['tax', '請選合約金額是含稅還是未稅'])
+  const need = [[t.use === '共用' || t.use === '土建', t.civ, '土建合約金額', 'civ'], [t.use === '共用' || t.use === '機電', t.mep, t.kind === '平轉' ? '平轉合約金額' : '機電合約金額', 'mep'], [t.hasPz && t.use !== '土建' && t.kind === '主約', t.pz, '平轉合約金額', 'pz']]
+  need.forEach(([on, v, l, k]) => { if (on && !(Number(v) > 0)) p.push([k, `請填${l}`]) })
+  if (t.kind === '平轉' && t.use !== '機電') p.push(['use', '平轉合約請選「機電」'])
   const rows = t.rows.filter((r) => r.name.trim() || r.ratioT || r.amount)
-  if (!rows.length && !t.partial) p.push('還沒有請款項目')
+  if (!rows.length && !t.partial) p.push(['rows', '還沒有請款項目'])
   const names = new Set()
   rows.forEach((r, i) => {
     const at = `第 ${t.rows.indexOf(r) + 1} 列`; const n = r.name.trim(); const q = parsePct(r.ratioT)
-    if (!n) p.push(`${at}沒有項目名稱`)
-    else if (n.length > 120) p.push(`${at}項目名稱太長（最多 120 字）`)
-    else if (names.has(n)) p.push(`${at}「${n}」和前面同名，請加上期別或 -2 區分`)
+    if (!n) p.push([`name${r.k}`, `${at}沒有項目名稱`])
+    else if (n.length > 120) p.push([`name${r.k}`, `${at}項目名稱太長（最多 120 字）`])
+    else if (names.has(n)) p.push([`name${r.k}`, `${at}「${n}」和前面同名，請加上期別或 -2 區分`])
     names.add(n)
-    if (q === undefined || (q != null && (q <= 0 || q > 1))) p.push(`${at}的比例要介於 0 到 100 之間`)
-    if (q == null && r.ratioT === '' && !(Number(r.amount) > 0)) p.push(`${at}沒有比例也沒有金額`)
-    if (q == null && r.amount && t.use === '共用') p.push(`${at}沒有比例：土建、機電共用的表每一列都要有比例`)
-    if (r.dateBad) p.push(`${at}的預估請款日看不懂`)
+    if (q === undefined || (q != null && (q <= 0 || q > 1))) p.push([`ratio${r.k}`, `${at}的比例要介於 0 到 100 之間`])
+    if (q == null && r.ratioT === '' && !(Number(r.amount) > 0)) p.push([`ratio${r.k}`, `${at}沒有比例也沒有金額`])
+    if (q == null && r.amount && t.use === '共用') p.push([`ratio${r.k}`, `${at}沒有比例：土建、機電共用的表每一列都要有比例`])
+    if (r.dateBad) p.push([`date${r.k}`, `${at}的預估請款日看不懂`])
     return i
   })
   const sum = ratioSum(t); const pre = f.prepay ? rateOf(f.preT) : null
   if (rows.length && Math.abs(sum - 1) > 0.0001 && !(pre && Math.abs(sum - 1 - pre) <= 0.0001) && !(t.partial && sum < 1)) {
-    p.push(sum > 1
+    p.push(['sum', sum > 1
       ? `比例合計 ${pct(sum)}，超過 100%。${f.prepay ? '扣掉預付款比例後仍不是 100%' : '如果預付款是另外計算、之後逐期扣回，請在案件資料勾「逐期扣回預付款」'}`
-      : `比例合計 ${pct(sum)}，不到 100%。如果是每期估驗後才知道金額，請勾「先不滿 100%」`)
+      : `比例合計 ${pct(sum)}，不到 100%。如果是每期估驗後才知道金額，請勾「先不滿 100%」`])
   }
   return p
 }
 export function caseProblems(f) {
   const p = []
-  if (!f.id.trim()) p.push('請填案號')
-  else if (/[\s/?#%&\\]/.test(f.id.trim())) p.push('案號不可有空格或 / ? # % & 符號')
-  if (!f.name.trim()) p.push('請填案名')
-  if (!f.company) p.push('請選公司別')
-  if (f.prepay && !rateOf(f.preT)) p.push('請填預付款扣回比例')
-  if (f.retention && !rateOf(f.retT)) p.push('請填保留款比例')
-  if (!f.tables.length) p.push('請上傳付款比例表，或手動新增一張表')
+  if (!f.id.trim()) p.push(['id', '請填案號'])
+  else if (/[\s/?#%&\\]/.test(f.id.trim())) p.push(['id', '案號不可有空格或 / ? # % & 符號'])
+  if (!f.name.trim()) p.push(['name', '請填案名'])
+  if (!f.company) p.push(['company', '請選公司別'])
+  if (f.prepay && !rateOf(f.preT)) p.push(['pre', '請填預付款扣回比例'])
+  if (f.retention && !rateOf(f.retT)) p.push(['ret', '請填保留款比例'])
+  if (!f.tables.length) p.push(['tables', '請上傳付款比例表，或手動新增一張表'])
   return p
+}
+
+// 按過建立以後才標紅：{ 欄位代號: 訊息 }；直接看目前內容，改好就消失
+const marks = (tried, probs) => (tried ? Object.fromEntries([...probs].reverse()) : {})
+// 按建立時有問題：標出紅字後捲到第一個
+export function useTried() {
+  const [n, setN] = useState(0)
+  useEffect(() => { if (n) jumpToError() }, [n])
+  return [n > 0, () => setN((x) => x + 1), () => setN(0)]
 }
 
 export default function NewCase() {
   const [f, setF] = useState(() => { try { return { ...blank(), ...JSON.parse(sessionStorage.getItem(DRAFT) || '{}') } } catch { return blank() } })
   const [restored] = useState(() => { try { return !!sessionStorage.getItem(DRAFT) } catch { return false } })
   const [ids, setIds] = useState([])
-  const [tried, setTried] = useState(false)
+  const [tried, markTried, resetTried] = useTried()
   const [askEl, ask] = useAsk()
   const o = useOp()
   const saved = useRef(false)
@@ -130,7 +139,8 @@ export default function NewCase() {
 
   const dupId = ids.find((c) => c.id.toUpperCase() === f.id.trim().toUpperCase())
   const dupName = ids.find((c) => c.name === f.name.trim())
-  const probs = [...caseProblems(f), ...(dupId ? [`案號 ${dupId.id} 已經是「${dupId.name}」`] : []), ...(dupName ? [`已經有案件叫「${dupName.name}」（${dupName.id}）`] : [])]
+  const probs = [...caseProblems(f), ...(dupId ? [['id', `案號 ${dupId.id} 已經是「${dupId.name}」`]] : []), ...(dupName ? [['name', `已經有案件叫「${dupName.name}」（${dupName.id}）`]] : [])]
+  const at = marks(tried, probs)
   const tProbs = f.tables.map((t) => tableProblems(t, f))
   const count = probs.length + tProbs.reduce((s, x) => s + x.length, 0)
   const blocks = toBlocks(f)
@@ -143,8 +153,7 @@ export default function NewCase() {
     location.hash = `#/case/${encodeURIComponent(d?.id || f.id.trim())}`
   }
   const save = async () => {
-    setTried(true)
-    if (count) return o.setErr(`還有 ${count} 個地方要處理，處理完才能建立`)
+    if (count) { markTried(); return o.setErr(`還有 ${count} 個地方要處理，處理完才能建立`) }
     const n = blocks.reduce((s, b) => s + b.items.length, 0)
     if (!await ask({ title: `建立「${f.name.trim()}」？`, body: `案號 ${f.id.trim()}，${blocks.length} 個合約區塊、${n} 個請款項目，合約含稅合計 ${money(total)}。`, ok: '建立案件', cancel: '回去檢查', safe: true })) return undefined
     return o.run('create_case', {
@@ -155,7 +164,7 @@ export default function NewCase() {
   }
   const clear = async () => {
     if (!await ask({ title: '清除重填？', body: '目前填的案件資料和比例表都會清掉。', ok: '清除' })) return
-    setF(blank()); setTried(false); o.setErr('')
+    setF(blank()); resetTried(); o.setErr('')
   }
 
   return (
@@ -167,20 +176,20 @@ export default function NewCase() {
       <section className="nc-sec">
         <h2>1. 案件資料</h2>
         <div className="grid2">
-          <TextField label="案號" value={f.id} onChange={(v) => set({ id: v })} plain hint="例如 AA138；之後可以改" error={dupId ? `這個案號已經是「${dupId.name}」` : ''} />
-          <TextField label="案名" value={f.name} onChange={(v) => set({ name: v })} error={dupName ? `已經有同名案件（${dupName.id}）` : ''} />
+          <TextField label="案號" value={f.id} onChange={(v) => set({ id: v })} plain hint="例如 AA138；之後可以改" error={dupId ? `這個案號已經是「${dupId.name}」` : at.id} />
+          <TextField label="案名" value={f.name} onChange={(v) => set({ name: v })} error={dupName ? `已經有同名案件（${dupName.id}）` : at.name} />
           <div className="cz-field"><label htmlFor="nc-co">公司別</label>
-            <select id="nc-co" value={f.company} onChange={(e) => set({ company: e.target.value })}><option value="">請選擇</option>{COMPANIES.map((x) => <option key={x}>{x}</option>)}</select></div>
+            <select id="nc-co" aria-invalid={!!at.company} value={f.company} onChange={(e) => set({ company: e.target.value })}><option value="">請選擇</option>{COMPANIES.map((x) => <option key={x}>{x}</option>)}</select>{at.company && <p className="cz-error">{at.company}</p>}</div>
           <div className="cz-field"><label htmlFor="nc-cat">案件性質</label>
             <select id="nc-cat" value={f.category} onChange={(e) => set({ category: e.target.value })}><option value="一般">一般</option><option value="自建">自建（不計營業額）</option></select></div>
           <TextField label="業主" value={f.owner} onChange={(v) => set({ owner: v })} />
           <TextField label="付款條件" value={f.terms} onChange={(v) => set({ terms: v })} hint="例如：每月 25 日前請款，次月 10 日付款" />
         </div>
         <label className="check"><input type="checkbox" checked={f.prepay} onChange={(e) => set({ prepay: e.target.checked })} /> 逐期扣回預付款</label>
-        {f.prepay && <div className="nc-sub"><TextField label="每期扣回比例（%）" value={f.preT} onChange={(v) => set({ preT: v })} plain hint="例如預付 30%、之後每期扣回 30%，填 30。比例合計可以是 100% 或 130%" /></div>}
+        {f.prepay && <div className="nc-sub"><TextField label="每期扣回比例（%）" value={f.preT} onChange={(v) => set({ preT: v })} plain error={at.pre} hint="例如預付 30%、之後每期扣回 30%，填 30。比例合計可以是 100% 或 130%" /></div>}
         <label className="check"><input type="checkbox" checked={f.retention} onChange={(e) => set({ retention: e.target.checked })} /> 每期扣保留款</label>
         {f.retention && <div className="nc-sub">
-          <TextField label="保留款比例（%）" value={f.retT} onChange={(v) => set({ retT: v })} plain hint="例如 5" />
+          <TextField label="保留款比例（%）" value={f.retT} onChange={(v) => set({ retT: v })} plain error={at.ret} hint="例如 5" />
           <label className="check"><input type="checkbox" checked={f.retRow} onChange={(e) => set({ retRow: e.target.checked })} /> 每張主約、平轉表最後加一列「核退保留款」，才追得到這筆錢</label>
         </div>}
         <label className="check"><input type="checkbox" checked={f.other} onChange={(e) => set({ other: e.target.checked })} /> 建立「其它」區塊（空污費等代收代付，不計營業額）</label>
@@ -204,8 +213,8 @@ export default function NewCase() {
             <tr className="sum"><td><b>合計{anyPz ? `（機電以${f.basis === '平轉' ? '平轉' : '原機電'}計）` : ''}</b></td><td /><td className="num" /><td className="num"><b>{money(total)}</b></td></tr>
           </tbody>
         </table></div>
-        {probs.length > 0 && <ul className="nc-probs">{probs.map((p) => <li key={p}>{p}</li>)}</ul>}
-        {tProbs.map((p, i) => p.length > 0 && <p key={i} className="nc-left">第 {i + 1} 張表還有 {p.length} 個地方要處理：{p[0]}{p.length > 1 ? '…' : ''}</p>)}
+        {probs.length > 0 && <ul className="nc-probs">{probs.map(([, m]) => <li key={m}>{m}</li>)}</ul>}
+        {tProbs.map((p, i) => p.length > 0 && <p key={i} className="nc-left">第 {i + 1} 張表還有 {p.length} 個地方要處理：{p[0][1]}{p.length > 1 ? '…' : ''}</p>)}
         {!count && <p className="ok-line">檢核通過，可以建立。</p>}
         {o.err && <p className="err" role="alert">{o.err}</p>}
         <div className="cz-actions"><SaveButtons o={o} closeIt={() => { location.hash = '#/cases' }} label="建立案件" onSave={save} onOk={done} /></div>
@@ -256,6 +265,7 @@ export function TableSource({ onAdd: add, children }) {
 }
 
 export function TableCard({ t, no, f, probs, tried, set, onRemove, kinds = ['主約', '附約', '平轉'] }) {
+  const at = marks(tried, probs)
   const base = t.use === '機電' ? taxed(t.mep, t.tax) : taxed(t.civ, t.tax)
   const mep = t.use === '共用' ? taxed(t.mep, t.tax) : null
   const sum = ratioSum(t)
@@ -274,28 +284,29 @@ export function TableCard({ t, no, f, probs, tried, set, onRemove, kinds = ['主
       {t.skipped.length > 0 && <p className="warn-line">沒有比例也沒有金額，沒有帶入的文字：{t.skipped.slice(0, 8).join('、')}{t.skipped.length > 8 ? ` 等 ${t.skipped.length} 個` : ''}</p>}
       <div className="grid2">
         <div className="cz-field"><label htmlFor={`u${t.k}`}>這張表是</label>
-          <select id={`u${t.k}`} value={t.use} onChange={(e) => {
+          <select id={`u${t.k}`} aria-invalid={!!at.use} value={t.use} onChange={(e) => {
             const use = e.target.value; const v = t.civ ?? t.mep
             set({ use, ...(use === '土建' ? { civ: v, mep: null } : use === '機電' ? { mep: t.use === '共用' ? t.mep : v, civ: null } : {}) })
-          }}><option value="">請選擇</option>{USES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
+          }}><option value="">請選擇</option>{USES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>{at.use && <p className="cz-error">{at.use}</p>}</div>
         <div className="cz-field"><label htmlFor={`d${t.k}`}>合約性質</label>
-          <select id={`d${t.k}`} value={t.kind} onChange={(e) => {
+          <select id={`d${t.k}`} aria-invalid={!!at.kind} value={t.kind} onChange={(e) => {
             const kind = e.target.value
             set({ kind, hasPz: false, ...(kind === '平轉' && t.use !== '機電' ? { use: '機電', mep: t.mep ?? t.civ, civ: null } : {}) })
-          }}>{!t.kind && <option value="">請選擇</option>}{kinds.map((k) => <option key={k} value={k}>{KIND_L[k]}</option>)}</select></div>
+          }}>{!t.kind && <option value="">請選擇</option>}{kinds.map((k) => <option key={k} value={k}>{KIND_L[k]}</option>)}</select>{at.kind && <p className="cz-error">{at.kind}</p>}</div>
         <TextField label="表的名稱" value={t.title} onChange={(v) => set({ title: v })} hint={t.title.trim() ? '' : t.use === '共用' ? `空白＝「${autoTitle('土建', t.kind)}」和「${autoTitle('機電', t.kind)}」` : `空白＝「${defTitle(t)}」`} />
       </div>
-      <fieldset className="cz-field nc-tax">
+      <fieldset className="cz-field nc-tax" data-bad={!!at.tax}>
         <legend>合約金額是含稅還是未稅</legend>
         <div className="seg" role="group" aria-label="含稅或未稅">
           {['含稅', '未稅'].map((x) => <button key={x} type="button" className="cz-btn cz-btn--sm" aria-pressed={t.tax === x} onClick={() => set({ tax: x })}>{x}</button>)}
         </div>
+        {at.tax && <p className="cz-error">{at.tax}</p>}
         <p className="cz-hint">{t.hint ? `比例表上寫「${t.hint.text}」，看起來是${t.hint.tax}，請確認後點選。` : '比例表上沒有寫，請對照合約。'}{t.tax === '未稅' ? '系統會加 5% 稅金後登錄。' : ''}</p>
       </fieldset>
       <div className="grid2">
-        {(t.use === '土建' || t.use === '共用' || !t.use) && <MoneyField label={t.use ? '土建合約金額' : '合約金額'} value={t.civ} onChange={(v) => set({ civ: v })} hint={amtHint(t.civ)} />}
-        {(t.use === '機電' || t.use === '共用') && <MoneyField label={t.kind === '平轉' ? '平轉合約金額' : '機電合約金額'} value={t.mep} onChange={(v) => set({ mep: v })} hint={amtHint(t.mep)} />}
-        {t.hasPz && <MoneyField label="平轉合約金額" value={t.pz} onChange={(v) => set({ pz: v })} hint={amtHint(t.pz) || '期別、比例和機電相同'} />}
+        {(t.use === '土建' || t.use === '共用' || !t.use) && <MoneyField label={t.use ? '土建合約金額' : '合約金額'} value={t.civ} onChange={(v) => set({ civ: v })} error={at.civ} hint={amtHint(t.civ)} />}
+        {(t.use === '機電' || t.use === '共用') && <MoneyField label={t.kind === '平轉' ? '平轉合約金額' : '機電合約金額'} value={t.mep} onChange={(v) => set({ mep: v })} error={at.mep} hint={amtHint(t.mep)} />}
+        {t.hasPz && <MoneyField label="平轉合約金額" value={t.pz} onChange={(v) => set({ pz: v })} error={at.pz} hint={amtHint(t.pz) || '期別、比例和機電相同'} />}
       </div>
       {t.kind === '主約' && (t.use === '機電' || t.use === '共用') && <label className="check"><input type="checkbox" checked={t.hasPz} onChange={(e) => set({ hasPz: e.target.checked })} /> 機電有平轉合約，期別和比例相同、金額不同（同事只登機電，平轉自動帶入）</label>}
       <label className="check"><input type="checkbox" checked={t.partial} onChange={(e) => set({ partial: e.target.checked })} /> 每期估驗後才知道金額，先不滿 100%，之後逐期新增</label>
@@ -308,8 +319,8 @@ export function TableCard({ t, no, f, probs, tried, set, onRemove, kinds = ['主
             return (
               <tr key={r.k}>
                 <td className="nc-no">{i + 1}</td>
-                <td className="nc-name"><input aria-label={`第 ${i + 1} 列項目名稱`} value={r.name} onChange={(e) => setRow(r.k, { name: e.target.value })} />{r.note && <small className="muted">{r.note}</small>}</td>
-                <td className="num half" data-l="比例（%）"><input className="money nc-pct" inputMode="decimal" aria-label={`第 ${i + 1} 列比例`} aria-invalid={q === undefined || q <= 0 && q != null || q > 1} value={r.ratioT} onChange={(e) => setRow(r.k, { ratioT: e.target.value })} /></td>
+                <td className="nc-name"><input aria-label={`第 ${i + 1} 列項目名稱`} aria-invalid={!!at[`name${r.k}`]} value={r.name} onChange={(e) => setRow(r.k, { name: e.target.value })} />{r.note && <small className="muted">{r.note}</small>}</td>
+                <td className="num half" data-l="比例（%）"><input className="money nc-pct" inputMode="decimal" aria-label={`第 ${i + 1} 列比例`} aria-invalid={!!at[`ratio${r.k}`] || q === undefined || q <= 0 && q != null || q > 1} value={r.ratioT} onChange={(e) => setRow(r.k, { ratioT: e.target.value })} /></td>
                 <td className="num half" data-l={t.use === '共用' ? '土建金額' : '金額'}>{q != null ? (base ? money(q * base) : '') : r.ratioT === '' ? <AmountCell row={i + 1} value={r.amount} onChange={(v) => setRow(r.k, { amount: v })} /> : ''}</td>
                 {t.use === '共用' && <td className="num half" data-l="機電金額">{q != null && mep ? money(q * mep) : ''}</td>}
                 <td className="half" data-l="預估請款日"><DateCell row={i + 1} value={r.forecast} onChange={(d, bad) => setRow(r.k, { forecast: d, dateBad: bad })} /></td>
@@ -322,9 +333,9 @@ export function TableCard({ t, no, f, probs, tried, set, onRemove, kinds = ['主
         </table>
       </div>
       <button type="button" className="cz-btn cz-btn--sm mob-wide" onClick={() => set({ rows: [...t.rows, emptyRow()] })}>＋加一列</button>
-      {preRow && sum > 1.0001 && !probs.some((p) => p.startsWith('比例合計')) && <p className="muted">比例合計 {pct(sum)}＝工程款 100%＋預付款 {f.preT}%，之後逐期扣回，正確。</p>}
+      {preRow && sum > 1.0001 && !probs.some((p) => p[0] === 'sum') && <p className="muted">比例合計 {pct(sum)}＝工程款 100%＋預付款 {f.preT}%，之後逐期扣回，正確。</p>}
       {probs.length > 0
-        ? <ul className={`nc-probs${tried ? ' bad' : ''}`}>{probs.slice(0, 8).map((p, i) => <li key={i}>{p}</li>)}{probs.length > 8 && <li>還有 {probs.length - 8} 個</li>}</ul>
+        ? <ul className={`nc-probs${tried ? ' bad' : ''}`}>{probs.slice(0, 8).map(([, m], i) => <li key={i}>{m}</li>)}{probs.length > 8 && <li>還有 {probs.length - 8} 個</li>}</ul>
         : <p className="ok-line">這張表檢核通過</p>}
     </div>
   )

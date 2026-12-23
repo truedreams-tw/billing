@@ -48,7 +48,7 @@ export default function WeeklyCasesDialog({ cases, items, in4w, onClose, onSaved
   // 每案會出現在週表的哪一張（土建／機電）：平轉案未採用的那組與「其它」不算
   const unitsOf = (id) => ['土建', '機電'].filter((u) => items.some((i) => i.case_id === id && i.unit === u && !i.pz_shadow && i.block_kind !== '其它' && i.block_counts_revenue !== false))
   return (
-    <Dialog onEdit={() => setErr('')} title="週表案件與順序" onClose={onClose} dirty={dirty}
+    <Dialog err={err} onEdit={() => setErr('')} title="週表案件與順序" onClose={onClose} dirty={dirty}
       actions={(close) => <>
         <button type="button" className="cz-btn" onClick={close}>取消</button>
         <button type="button" className="cz-btn cz-btn--primary" disabled={busy || !dirty} onClick={save}>{busy ? '儲存中…' : '儲存'}</button>
@@ -68,7 +68,6 @@ export default function WeeklyCasesDialog({ cases, items, in4w, onClose, onSaved
           </li>
         ))}
       </ol>
-      {err && <p className="err" role="alert">{err}</p>}
       {askEl}
     </Dialog>
   )

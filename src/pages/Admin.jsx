@@ -135,7 +135,7 @@ function AddUser({ existing, onClose, onDone }) {
   }
   const has = new Set(existing.map((u) => u.username))
   return (
-    <Dialog title="從通訊錄新增帳號" onClose={onClose} dirty={!!pick}
+    <Dialog err={err} onEdit={() => setErr('')} title="從通訊錄新增帳號" onClose={onClose} dirty={!!pick}
       actions={(close) => <>
         <button type="button" className="cz-btn" onClick={close}>取消</button>
         <button type="button" className="cz-btn cz-btn--primary" disabled={!pick || busy} onClick={create}>{busy ? '建立中…' : '建立帳號'}</button>
@@ -162,7 +162,6 @@ function AddUser({ existing, onClose, onDone }) {
           </div>
         </>
       )}
-      {err && <p className="err" role="alert">{err}</p>}
     </Dialog>
   )
 }
