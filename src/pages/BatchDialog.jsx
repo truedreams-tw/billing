@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { money, fmtDate, todayISO, newOpId, runOp, checkOp } from '../lib.js'
 import { DateField, MoneyField, TextField, Dialog } from '../ui.jsx'
 import { openAmount } from '../rules.js'
-import { OpError } from './caseParts.jsx'
+import { OpError, PzNote } from './caseParts.jsx'
 import { isOther, deductOf } from './caseCalc.js'
 
 // 批次請款：同一天、同一張發票請多個項目；批次收款：同一天收多項。整批一次存，不會只存一半。
@@ -109,6 +109,7 @@ export default function BatchDialog({ mode, c, items, all, onClose, onSaved }) {
           )
         })}
         <p className="muted" role="status">合計 {money(total)}</p>
+        <PzNote its={items} items={all} />
       </>)}
       <OpError err={err} />
     </Dialog>

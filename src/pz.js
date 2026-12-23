@@ -1,0 +1,32 @@
+// 平轉案（12/23 Elvis 定）：同事只登機電主約（發票金額），平轉同一期由資料庫自動帶入；報表照舊用平轉計算。
+// 平轉的項目、區塊用 pz_of 指向對應的機電主約；沒有 pz_of 的平轉表（期別對不上）維持各自登打。
+const n = (v) => Number(v || 0)
+
+export const isMirror = (x) => x?.pz_of != null
+export const mirrorOf = (item, items) => items.find((i) => i.pz_of === item.id) || null
+
+// 給登打用的清單（待辦）：列機電主約、不列自動帶入的平轉，金額才會和發票一致
+export function entryItems(items) {
+  const src = new Set(items.filter(isMirror).map((i) => i.pz_of))
+  return items.filter((i) => !isMirror(i)).map((i) => (src.has(i.id) ? { ...i, pz_shadow: false } : i))
+}
+
+// 土建＋機電合併檢視要登打的機電區塊：機電主約；沒有連動的平轉案才用營業額採用的那一組
+export function entryMepBlock(blocks, items) {
+  const cands = blocks.filter((b) => b.unit === '機電' && ['主約', '平轉'].includes(b.kind))
+  const linked = cands.find(isMirror)
+  if (linked) return cands.find((b) => b.id === linked.pz_of)
+  return cands.find((b) => !items.some((i) => i.block_id === b.id && i.pz_shadow)) || cands[0]
+}
+
+// 新增平轉表時，機電主約已登的請收款會帶入多少；期別或比例對不上（不會連動）回傳 null。規則同資料庫 _pz_link
+export function pzFill(rows, contract, mainItems, mainContract) {
+  const key = (i) => `${i.name}|${n(i.ratio).toFixed(8)}`
+  const keys = (xs) => xs.filter((i) => i.ratio != null).map(key).sort().join('\n')
+  const main = mainItems.filter((i) => !i.void_kind)
+  if (!keys(main) || keys(rows) !== keys(main)) return null
+  const k = n(contract) / n(mainContract)
+  const billed = main.filter((i) => i.bill_date && (i.ratio != null || rows.some((r) => r.ratio == null && r.name === i.name)))
+  const sum = (xs, f) => Math.round(xs.reduce((s, i) => s + f(i), 0) * k)
+  return { n: billed.length, billed: sum(billed, (i) => n(i.invoice_amount)), open: sum(billed.filter((i) => !i.excluded), (i) => Math.max(0, n(i.invoice_amount) - n(i.received))) }
+}
