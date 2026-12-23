@@ -7,7 +7,7 @@ import { summarize } from './caseParts.jsx'
 async function load() {
   const [cs, bs] = await Promise.all([
     sb.from('cases').select('id,name,company,mode,category,closed').order('sort').order('id'),
-    sb.from('blocks').select('id,case_id,unit,kind,contract_amount').order('id'),
+    sb.from('blocks').select('id,case_id,unit,kind,contract_amount,pz_of').order('id'),
   ])
   if (cs.error) throw cs.error
   if (bs.error) throw bs.error
@@ -112,7 +112,7 @@ export default function Cases({ params, isAdmin }) {
           </table>
         </div>
       )}
-      <p className="muted">共 {list.length} 案。進度只算主約＋追加減＋平轉；青綠＝已收，橘色斜紋＝已請未收，灰＝未請款。</p>
+      <p className="muted">共 {list.length} 案。進度只算主約＋追加減＋平轉，平轉案的機電以發票金額（機電合約）計；青綠＝已收，橘色斜紋＝已請未收，灰＝未請款。</p>
     </>
   )
 }

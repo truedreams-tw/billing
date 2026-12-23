@@ -11,6 +11,16 @@ export function entryItems(items) {
   return items.filter((i) => !isMirror(i)).map((i) => (src.has(i.id) ? { ...i, pz_shadow: false } : i))
 }
 
+// 案件進度（案件清單、案件頁）：合約、已收、未收、未請款同一口徑，都用機電主約，不計自動帶入的平轉表
+export function invoiceView(blocks, items) {
+  const src = new Set(blocks.filter(isMirror).map((b) => b.pz_of))
+  const mirror = new Set(blocks.filter(isMirror).map((b) => b.id))
+  return {
+    blocks: blocks.filter((b) => !mirror.has(b.id)),
+    items: items.filter((i) => !mirror.has(i.block_id)).map((i) => (src.has(i.block_id) ? { ...i, pz_shadow: false } : i)),
+  }
+}
+
 // 土建＋機電合併檢視要登打的機電區塊：機電主約；沒有連動的平轉案才用營業額採用的那一組
 export function entryMepBlock(blocks, items) {
   const cands = blocks.filter((b) => b.unit === '機電' && ['主約', '平轉'].includes(b.kind))

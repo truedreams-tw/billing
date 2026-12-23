@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { entryItems, entryMepBlock, mirrorOf, pzFill } from './pz.js'
+import { entryItems, entryMepBlock, invoiceView, mirrorOf, pzFill } from './pz.js'
 
 const blocks = [
   { id: 1, unit: '土建', kind: '主約' }, { id: 2, unit: '機電', kind: '主約' }, { id: 3, unit: '機電', kind: '平轉', pz_of: 2 }]
@@ -40,4 +40,15 @@ test('新增平轉表：期別比例都相同才會自動帶入，金額按比�
   assert.equal(pzFill([{ name: '一', ratio: 0.5 }], 2000, main, 1000), null)
   // 沒比例的核退保留款只有一邊有，不影響
   assert.equal(pzFill([{ name: '一', ratio: 0.5 }, { name: '二', ratio: 0.5 }, { name: '核退保留款', amount: 9 }], 2000, main, 1000).n, 1)
+})
+test('案件進度用發票口徑：合約、已收、未收都取機電主約，平轉表整張不計', () => {
+  const extra = { id: 21, block_id: 2, name: '核退保留款', pz_shadow: true, pz_of: null }
+  const v = invoiceView(blocks, [...items, extra, { id: 31, block_id: 3, name: '核退保留款', pz_shadow: false, pz_of: null }])
+  assert.deepEqual(v.blocks.map((b) => b.id), [1, 2])
+  assert.deepEqual(v.items.map((i) => i.id), [10, 20, 21])
+  assert.ok(v.items.every((i) => !i.pz_shadow))
+})
+test('沒有連動的平轉案，案件進度口徑不變', () => {
+  const bs = blocks.map((b) => ({ ...b, pz_of: null })); const xs = items.map((i) => ({ ...i, pz_of: null }))
+  assert.deepEqual(invoiceView(bs, xs), { blocks: bs, items: xs })
 })

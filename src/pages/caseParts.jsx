@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { sb, money, pct, newOpId, runOp, checkOp, pgText, todayISO, fmtDate } from '../lib.js'
 import { Dialog, DateField, MoneyField, TextField, useAsk } from '../ui.jsx'
 import { settled, isPaidUp } from '../rules.js'
-import { isMirror, entryMepBlock, mirrorOf } from '../pz.js'
+import { invoiceView, isMirror, entryMepBlock, mirrorOf } from '../pz.js'
 
 // 有比例表的區塊：可用比例或金額新增；追加減、其它：只填金額
 const RATIO_KINDS = ['主約', '平轉', '附約', '變更設計']
@@ -312,8 +312,9 @@ export function ExcludeDialog({ items, onClose, onSaved }) {
 }
 
 // ---------- 進度摘要：堆疊條＋四個數字 ----------
-// blocks：要計入的區塊；只算主約、追加減、平轉，且不含平轉案未採用的那組
-export function summarize(blocks, items) {
+// blocks：要計入的區塊；只算主約、追加減、平轉。平轉案用機電合約（發票金額，12/23 定）；沒連動的平轉案不含未採用的那組
+export function summarize(allBlocks, allItems) {
+  const { blocks, items } = invoiceView(allBlocks, allItems)
   const bset = blocks.filter((b) => PROGRESS_KINDS.includes(b.kind))
   const its = items.filter((i) => bset.some((b) => b.id === i.block_id) && !i.pz_shadow)
   const shadowBlock = new Set(items.filter((i) => i.pz_shadow).map((i) => i.block_id))
@@ -328,7 +329,8 @@ export function UnitSummary({ title, blocks, items }) {
   const s = summarize(blocks, items)
   if (!s.contract) return null
   const pz = items.find((i) => i.pz_shadow && blocks.some((b) => b.id === i.block_id))
-  const pzCase = pz ? (pz.block_kind === '主約' ? '平轉合約' : '原機電合約') : ''
+  const linked = blocks.some(isMirror)
+  const pzCase = linked ? '機電合約（發票金額）' : pz ? (pz.block_kind === '主約' ? '平轉合約' : '原機電合約') : ''
   const w = (v) => `${Math.max(0, Math.min(100, (v / s.contract) * 100))}%`
   const recvPart = Math.min(s.recv, s.contract)
   const openPart = Math.min(s.open, Math.max(0, s.contract - recvPart))
@@ -339,7 +341,7 @@ export function UnitSummary({ title, blocks, items }) {
   return (
     <div className="unit-sum">
       <h2>{title}</h2>
-      <p className="muted sb-cap">合約收款進度（主約＋追加減＋平轉）{pzCase ? `；機電以${pzCase}計` : ''}</p>
+      <p className="muted sb-cap">合約收款進度（主約＋追加減＋平轉）{pzCase ? `；機電以${pzCase}計` : ''}{linked ? '，營業額另以平轉計' : ''}</p>
       <div className="stack-bar" role="img" aria-label={`${title}：已收 ${pct(s.recv / s.contract)}，已請未收 ${pct(s.open / s.contract)}`}>
         <span className="sb-recv" style={{ width: w(recvPart) }} />
         <span className="sb-open" style={{ width: w(openPart) }} />
