@@ -1,5 +1,7 @@
 // 平轉案（12/23 Elvis 定）：同事只登機電主約（發票金額），平轉同一期由資料庫自動帶入；報表照舊用平轉計算。
 // 平轉的項目、區塊用 pz_of 指向對應的機電主約；沒有 pz_of 的平轉表（期別對不上）維持各自登打。
+import { openAmount } from './rules.js'
+
 const n = (v) => Number(v || 0)
 
 export const isMirror = (x) => x?.pz_of != null
@@ -38,5 +40,5 @@ export function pzFill(rows, contract, mainItems, mainContract) {
   const k = n(contract) / n(mainContract)
   const billed = main.filter((i) => i.bill_date && (i.ratio != null || rows.some((r) => r.ratio == null && r.name === i.name)))
   const sum = (xs, f) => Math.round(xs.reduce((s, i) => s + f(i), 0) * k)
-  return { n: billed.length, billed: sum(billed, (i) => n(i.invoice_amount)), open: sum(billed.filter((i) => !i.excluded), (i) => Math.max(0, n(i.invoice_amount) - n(i.received))) }
+  return { n: billed.length, billed: sum(billed, (i) => n(i.invoice_amount)), open: sum(billed.filter((i) => !i.excluded), openAmount) }
 }

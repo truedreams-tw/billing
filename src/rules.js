@@ -4,15 +4,20 @@ import { addDays } from './dates.js'
 const n = (v) => Number(v || 0)
 const dayDiff = (a, b) => Math.round((new Date(`${a}T00:00:00`) - new Date(`${b}T00:00:00`)) / 86400000)
 
-// 已收齊：已請款且收款達發票金額（容許 1 元尾差）；發票金額為 0 或負數（追減）請款後即視為結清
-export const isPaidUp = (i) => !!i.bill_date && (n(i.invoice_amount) <= 0 || n(i.received) >= n(i.invoice_amount) - 1)
+// 追減：發票金額是負數，業主付款時和同一次請款一起沖抵，收款也登負數
+export const isDeduct = (i) => n(i.invoice_amount) < 0
+// 已收齊：已請款且收款達發票金額（容許 1 元尾差）；追減要收到同額負數；發票金額為 0 請款後即視為結清
+export const isPaidUp = (i) => !!i.bill_date && (isDeduct(i) ? n(i.received) <= n(i.invoice_amount) + 1 : !n(i.invoice_amount) || n(i.received) >= n(i.invoice_amount) - 1)
+// 收款合計超過發票金額（容許 1 元）。追減反過來看，也不能登成正數
+export const overReceived = (invoice, total) => (n(invoice) < 0 ? n(total) < n(invoice) - 1 || n(total) > 0 : n(total) > n(invoice) + 1)
 // 不必再追的項目：已收齊或排除追蹤
 export const settled = (i) => !!i.excluded || isPaidUp(i)
 // 要追蹤的項目：不是平轉案未採用的那組、沒有排除追蹤
 export const tracked = (i) => !i.pz_shadow && !i.excluded
 // 未收帳款：已請款、還沒收齊
 export const isOpenAR = (i) => tracked(i) && !!i.bill_date && !isPaidUp(i)
-export const openAmount = (i) => Math.max(0, n(i.invoice_amount) - n(i.received))
+// 還沒收的金額；追減還沒沖抵的是負數，加總時會扣掉
+export const openAmount = (i) => (isDeduct(i) ? Math.min(0, n(i.invoice_amount) - n(i.received)) : Math.max(0, n(i.invoice_amount) - n(i.received)))
 // 該請款（還沒請）：要追蹤、未結案、沒有請款日
 export const isUnbilled = (i) => tracked(i) && !i.closed && !i.bill_date
 // 預估請款日有兩種：forecast_date＝內控預估（基準）、site_forecast_date＝工地預估（實際）。
@@ -42,7 +47,20 @@ export const origDue = (i) => i.expected_receipt_date || i.latest_receipt_date |
 export const dueDate = (i) => i.latest_receipt_date || i.expected_receipt_date || null
 // 過期未收：過了原預定收款日還沒收齊；以前沒填預定收款日的，請款超過 30 天就算
 export const UNPAID_DAYS = 30
-export const isLateUnpaid = (i, today) => isOpenAR(i) && (origDue(i) ? origDue(i) < today : i.bill_date < addDays(today, -UNPAID_DAYS))
+// 追減不是要去催的錢：只有同一次請款的其他項目過期時才跟著列（with_bill，見 withBill）
+export const isLateUnpaid = (i, today) => isOpenAR(i) && (!isDeduct(i) || !!i.with_bill) && (origDue(i) ? origDue(i) < today : i.bill_date < addDays(today, -UNPAID_DAYS))
+// 還沒沖抵的追減，收款日和未收原因跟著同案同一天請款、還沒收的項目（同一張表優先，取最晚收款的那筆）；業主延後付款時才會一起移
+export function withBill(items) {
+  if (!items.some((i) => isDeduct(i) && isOpenAR(i))) return items
+  const open = items.filter((i) => !isDeduct(i) && isOpenAR(i))
+  return items.map((i) => {
+    if (!isDeduct(i) || !isOpenAR(i)) return i
+    const xs = open.filter((x) => x.case_id === i.case_id && x.unit === i.unit && x.bill_date === i.bill_date)
+    const same = xs.filter((x) => x.block_id === i.block_id)
+    const m = (same.length ? same : xs).sort((a, b) => ((dueDate(a) || '') < (dueDate(b) || '') ? 1 : -1))[0]
+    return m ? { ...i, with_bill: true, expected_receipt_date: m.expected_receipt_date, latest_receipt_date: m.latest_receipt_date, receipt_reason: m.receipt_reason } : i
+  })
+}
 export const unpaidLateDays = (i, today) => (origDue(i) ? dayDiff(today, origDue(i)) : null)
 // 營業額歸月日期：依設定採發票日期或請款日；缺發票日期時改用請款日
 export const revDate = (i, basis) => (basis === '發票日期' ? i.invoice_date || i.bill_date : i.bill_date)
@@ -59,6 +77,7 @@ export function statusOf(i, today) {
   if (i.excluded) return { t: '排除追蹤', k: 'muted' }
   if (!i.bill_date) return isLateBill(i, today) ? { t: `逾期 ${lateDays(i, today)} 天`, k: 'danger' } : { t: '未請款', k: '' }
   if (isPaidUp(i)) return { t: '已收齊', k: 'done' }
+  if (isDeduct(i)) return { t: '待沖抵', k: 'info' }
   if (isLateUnpaid(i, today)) {
     const d = unpaidLateDays(i, today)
     return d ? { t: `過期 ${d} 天未收`, k: 'danger' } : { t: `已請 ${billedDays(i, today)} 天未收`, k: 'warning' }

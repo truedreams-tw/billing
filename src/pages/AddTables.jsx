@@ -35,7 +35,7 @@ function mepView(blocks, items, kind) {
   const bs = blocks.filter((b) => b.unit === '機電' && b.kind === kind)
   const its = items.filter((i) => bs.some((b) => b.id === i.block_id) && !i.void_kind)
   const billed = its.filter((i) => i.bill_date)
-  return { contract: sumOf(bs, (b) => b.contract_amount), n: billed.length, billed: sumOf(billed, (i) => i.invoice_amount), open: sumOf(billed.filter((i) => !i.excluded), (i) => Math.max(0, openAmount(i))) }
+  return { contract: sumOf(bs, (b) => b.contract_amount), n: billed.length, billed: sumOf(billed, (i) => i.invoice_amount), open: sumOf(billed.filter((i) => !i.excluded), openAmount) }
 }
 
 function Form({ c, blocks, items }) {
