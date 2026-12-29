@@ -242,22 +242,22 @@ function CaseGroup({ g, manager, today, canEdit, refOf, onSaved }) {
 const DAY = { 可請未請: '達成後', 進度落差過大: '超過內控日最久', 過期未收: '過期' }
 function Alerts({ list, isAdmin, canEdit, refOf, onInclude, onSplit, onFill, ask }) {
   const on = list.filter((a) => a.on)
-  const blank = list.filter((a) => !a.reason || !a.date).length
+  const blank = list.filter((a) => !a.full).length
   if (!list.length) return <Section t="本週異常" n={0} hint="可請未請、進度落差過大、過期未收。" />
   const all = async () => {
-    if (blank && !(await ask({ title: `全部列入 ${list.length} 列？`, body: `其中 ${blank} 列還沒填原因或日期，追蹤表上會是空白。`, ok: '全部列入', safe: true }))) return
+    if (blank && !(await ask({ title: `全部列入 ${list.length} 列？`, body: `其中 ${blank} 列還沒填原因或日期。`, ok: '全部列入', safe: true }))) return
     onInclude(list.filter((a) => !a.on), true)
   }
   return (
     <section><h2>本週異常（{list.length}）</h2>
-      <p className="muted">{ALERTS.map((k) => `${k} ${list.filter((a) => a.kind === k).length}`).join('、')} 列。承辦填原因/處理情形和預計解決日；管理者會前勾選的才會列入追蹤表。已列入 {on.length} 列{blank > 0 && `，${blank} 列還沒填完`}。</p>
+      <p className="muted">{ALERTS.map((k) => `${k} ${list.filter((a) => a.kind === k).length}`).join('、')} 列。承辦填原因/處理情形；預計請款日會自動帶入回覆進度的日期。管理者會前勾選的才會列入追蹤表。已列入 {on.length} 列{blank > 0 && `，${blank} 列還沒填完`}。</p>
       <details className="wk"><summary>展開填寫與確認</summary>
         {isAdmin && on.length < list.length && <p><button type="button" className="cz-btn cz-btn--sm" onClick={all}>全部列入</button></p>}
         {list.map((a, k) => { const ref = refOf(a); const first = a.split && !(list[k - 1]?.split && list[k - 1].case_id === a.case_id); return (
           <div className={`al${a.on ? ' on' : ''}`} key={alertKey(a)}>
             <div><span className={`cz-tag cz-tag--${a.kind === '可請未請' ? 'warning' : 'danger'}`}>{a.kind}</span> <b>{a.case_name}</b>　{money(a.amt)}　{a.split ? '超過內控日' : DAY[a.kind]} {a.days} 天　承辦 {a.owner || <span className="none-o">未指定</span>}
               <div>{a.name}</div>
-              <dl><dt>原因/處理情形</dt><dd>{a.reason || <span className="muted">待填</span>}</dd><dt>{a.kind === '過期未收' ? '最新預計收款日' : '預計解決日'}</dt><dd>{fmtDate(a.date) || <span className="muted">待填</span>}</dd></dl>
+              <dl><dt>原因/處理情形</dt><dd>{a.reason || <span className="muted">待填</span>}</dd><dt>{a.kind === '過期未收' ? '最新預計收款日' : '預計請款日'}</dt><dd>{a.when === '未定' ? <span className="muted">未定</span> : a.date ? fmtDate(a.date) : a.when}</dd></dl>
               {ref && <span className="muted">現場參考（不列入追蹤表）：{ref}</span>}</div>
             <div className="al-act">
               {isAdmin ? <label className="check"><input type="checkbox" checked={a.on} onChange={(e) => onInclude([a], e.target.checked)} /> 列入追蹤表</label> : a.on && <span className="cz-tag cz-tag--done">已列入追蹤表</span>}

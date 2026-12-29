@@ -462,7 +462,7 @@ fieldset.cz-field legend{padding:0;margin-bottom:4px;font-size:14px;line-height:
 
 .ok-line{color:var(--done);font-weight:700;margin:var(--space-2) 0}
 .split-row>.linkbtn{align-self:start;margin-top:28px;min-height:44px}
-@media (max-width:600px){.split-row>.linkbtn{margin-top:0}}
+@media (max-width:600px){.split-row{row-gap:var(--space-4)}.split-row>.linkbtn{margin-top:0}}
 
 /* 每週追蹤 */
 .trk .case-h td{background:var(--surface-muted);font-size:15px;padding-block:8px}
@@ -506,3 +506,5 @@ fieldset.cz-field legend{padding:0;margin-bottom:4px;font-size:14px;line-height:
   .owners>div{grid-template-columns:1fr 1fr}.owners b{grid-column:1/-1}
   .rp-k{grid-template-columns:1fr}.rp-hd{text-align:left;font-size:17px}
 }
+/* 上下相疊的欄位固定留間距：欄位下方沒有說明文字時，下一欄的標題才不會貼到上面的框 */
+:is(.dlg-body,.batch-row,.nc-sub,.nc-sec,.nc-card)>:is(.cz-field,.grid2,.rcpt-grid,.seg)+:is(.cz-field,.grid2){margin-top:var(--space-4)}

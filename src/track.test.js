@@ -61,10 +61,18 @@ test('本週異常：可請未請的不再算進落差；落差每案一列；�
 test('進度落差過大：分開填就每筆一列，各有原因、日期與列入', () => {
   const k = { kind: '進度落差過大', case_id: 'A' }
   assert.equal(alertRows(rows, [], T).find((a) => a.kind === k.kind).multi, true)
-  const s = [{ ...k, item_id: null, reason: '整案', split: true }, { ...k, item_id: 2, reason: '缺料', resolve_date: '2027-01-20', included_for: '2026-12-31' }]
-  const go = (x) => alertRows(rows, x, T).filter((a) => a.kind === k.kind).map((a) => [a.item_id, a.n, a.days, a.reason, a.date, a.on])
+  const s = [{ ...k, item_id: null, reason: '整案', split: true }, { ...k, item_id: 2, reason: '缺料', included_for: '2026-12-31' }]
+  const moved = trackRows(many.map((i) => (i.id === 2 ? { ...i, site_forecast_date: '2027-01-20' } : i)), cases, T)
+  const go = (x) => alertRows(moved, x, T).filter((a) => a.kind === k.kind).map((a) => [a.item_id, a.n, a.days, a.reason, a.date, a.on])
   assert.deepEqual(go(s), [[1, 1, 362, '', null, false], [2, 1, 119, '缺料', '2027-01-20', true]])
   assert.deepEqual(go([{ ...s[0], split: false }, s[1]]), [[null, 2, 362, '整案', null, false]])
+  // 日期自動帶入工地預估日；過了或沒有的算未定。一起填有原因就算填完，單筆還要有日期
+  const w = (rs, x) => alertRows(rs, x, T).filter((a) => a.kind === k.kind).map((a) => [a.when, a.full])
+  assert.deepEqual(w(moved, []), [['116/1/20，1 筆未定', false]])
+  assert.deepEqual(w(moved, [{ ...s[0], split: false }]), [['116/1/20，1 筆未定', true]])
+  assert.deepEqual(w(moved, [s[0], { ...s[1], item_id: 1 }, s[1]]), [['未定', false], ['116/1/20', true]])
+  const both = trackRows(many.map((i) => ({ ...i, site_forecast_date: { 1: '2027-05-15', 2: '2027-01-20' }[i.id] })), cases, T)
+  assert.deepEqual(w(both, []), [['116/1/20～116/5/15', false]])
 })
 test('追蹤表：待更新的每案一列、灰底；預設不含自建；發票日不同寫備註', () => {
   const r = reportRows(rows, T)
