@@ -59,6 +59,23 @@ export function trackRows(items, cases, today) {
   return out
 }
 
+// 各案下一期：每案（土建、機電分開）最近一個還沒到期的項目，讓承辦問工地時順便確認有沒有提前。
+// 有日期的取最早一筆，都沒有日期就照合約順序取第一筆；土機合併、分表的同名項目一起回覆
+export function nextRows(rows) {
+  const m = new Map()
+  for (const r of rows) {
+    if ((r.k !== 'N' && r.k !== 'Z') || !r.amt) continue
+    const k = `${r.case_id}|${r.ou}`
+    if (!m.has(k)) m.set(k, [])
+    m.get(k).push(r)
+  }
+  return [...m.values()].map((xs) => {
+    const x = xs.filter((r) => r.plan).sort((a, b) => (a.plan < b.plan ? -1 : a.plan > b.plan ? 1 : 0))[0] || xs[0]
+    const same = xs.filter((r) => r === x || (r.name === x.name && (!r.plan || r.plan === x.plan)))
+    return { ...x, items: same, amt: sum(same), noDate: xs.filter((r) => !r.plan && !same.includes(r)).length }
+  })
+}
+
 const short = (nm) => nm.split(/[(（]/)[0]
 const listNames = (xs, unit) => {
   const nm = uniq(xs.map((x) => short(x.name)))

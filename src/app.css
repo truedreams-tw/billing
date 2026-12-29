@@ -320,7 +320,12 @@ dialog.ask .cz-actions{margin:0}
 a.kpi{text-decoration:none}
 .kpis.three{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
 details.wk{border-top:1px solid var(--line);padding:var(--space-2) 0}
-details.wk>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+details.wk>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;gap:8px;color:var(--link);list-style:none}
+details.wk>summary::-webkit-details-marker{display:none}
+details.wk>summary::before,.excl summary::before{content:'▸';width:18px;flex:none;text-align:center;font-size:18px;line-height:1;transition:transform .15s}
+details.wk[open]>summary::before,.excl details[open]>summary::before,details.excl[open]>summary::before{transform:rotate(90deg)}
+.excl summary{gap:8px}
+.trk td.lead>.who{margin-left:8px}
 /* 登打面板：桌機從右側滑出，左邊表格仍看得到 */
 @media (min-width:900px){
   .dlg-back.side{justify-content:flex-end;align-items:stretch;padding:0;background:rgba(0,0,0,.18)}

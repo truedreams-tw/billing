@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { sb, fetchAll, money, fmtDate, fmtMD, todayISO, replaceQuery, runOp, newOpId } from '../lib.js'
 import { Loading, LoadError, useLoad, H1, useAsk } from '../ui.jsx'
 import { entryItems } from '../pz.js'
-import { meetings, trackRows, alertRows, alertKey, tsDay, ALERTS } from '../track.js'
+import { meetings, trackRows, nextRows, alertRows, alertKey, tsDay, ALERTS } from '../track.js'
 import { ReplyForm, ReplyDialog, AlertDialog, TrackersDialog } from './trackParts.jsx'
 import TrackReport from './TrackReport.jsx'
 
@@ -52,6 +52,7 @@ export default function Track({ profile, params }) {
   const shown = rows.filter(pass)
   const of = (k) => shown.filter((r) => r.k === k).sort((a, b) => (a.case_sort ?? 999) - (b.case_sort ?? 999) || a.case_id.localeCompare(b.case_id) || (a.ou < b.ou ? 1 : a.ou > b.ou ? -1 : 0))
   const A = of('A'); const B = of('B'); const C = of('C'); const F = of('F')
+  const nexts = nextRows(shown).sort((a, b) => (a.case_sort ?? 999) - (b.case_sort ?? 999) || (a.ou < b.ou ? 1 : -1))
   const noDate = shown.filter((r) => r.k === 'Z').length
   const total = (xs) => money(xs.reduce((s, r) => s + r.amt, 0))
   const byId = new Map(rows.map((r) => [r.id, r]))
@@ -101,9 +102,9 @@ export default function Track({ profile, params }) {
       <p role="status" className={msg.startsWith('沒有') ? 'err' : 'ok-line'}>{msg}</p>
 
       {!f.g && asks.length > 0 && (
-        <section className="askp"><h2>請您確認：週報沒明寫，是推測的（{asks.length}）</h2><p className="muted">只有管理者看得到。</p>
+        <section className="askp"><h2>請您確認：從週報看可能已可請款（{asks.length}）</h2><p className="muted">推測的，或比內控提前的項目。按「可請款」就會列進要請款清單。只有管理者看得到。</p>
           {asks.map((a) => { const r = byId.get(a.item_id); return (
-            <div className="q" key={a.id}><span><b>{r.case_name}</b> {r.ou}｜{r.name}｜{money(r.amt)}<br /><span className="muted">{fmtMD(a.report_date)} 週報：{a.note}</span></span>
+            <div className="q" key={a.id}><span><b>{r.case_name}</b> {r.ou}｜{r.name}｜{money(r.amt)} {early(r, a)}<br /><span className="muted">{fmtMD(a.report_date)} 週報：{a.note}</span></span>
               <button type="button" className="cz-btn cz-btn--sm" onClick={() => act('answer_ref', { p_id: a.id, p_yes: true }, `${r.case_name}：已列為可請款`)}>可請款</button>
               <button type="button" className="cz-btn cz-btn--sm" onClick={() => act('answer_ref', { p_id: a.id, p_yes: false }, `${r.case_name}：先不列入`)}>還不行</button></div>) })}
         </section>)}
@@ -113,6 +114,10 @@ export default function Track({ profile, params }) {
       {sec('B') && <Section t="過期未收" n={B.length} hint="已過原預定收款日，還沒收到款。問完業主請更新最新預計收款日，週表和當月預估會一起變。">{B.length > 0 && <List rows={B} k="B" {...p} />}</Section>}
       {sec('C') && <Section t="待工地更新日期" n={C.length} hint="原定日期已過。點案件展開，勾選後一次回覆。">
         {C.length > 0 && <div className="cg">{groups(C).map((g) => <CaseGroup key={`${g[0].case_id}|${g[0].ou}`} g={g} manager={cases.find((c) => c.id === g[0].case_id)?.site_manager} today={today} canEdit={canEdit} refOf={refOf} onSaved={saved} />)}</div>}</Section>}
+      {!f.g && nexts.length > 0 && (
+        <section><details className="wk" key={owner} open={owner !== 'all'}><summary>各案下一期（{nexts.length}）</summary>
+          <p className="muted">問工地時順便確認有沒有提前。沒有提前就不用動；有提前再按「回覆進度」改日期或選已可請款。</p>
+          <NextList rows={nexts} canEdit={canEdit} refOf={refOf} onReply={(r) => setDlg({ t: 'reply', rows: r.items })} /></details></section>)}
       {!f.g && F.length > 0 && <section><details className="wk"><summary>日期剛更新，兩週後才到期（{F.length}）</summary>
         {F.map((r) => <p key={r.id} className="f-line"><b>{r.case_name}</b> {r.unit}｜{r.name}｜{fmtDate(r.plan)}｜{money(r.amt)}{r.note && <span className="muted">　{r.note}</span>}</p>)}</details></section>}
       {!f.g && noDate > 0 && <p className="muted">另有 {noDate} 筆還沒有預估請款日，不列在這裡，<a href="#/cases?t=nofc">到案件頁看</a>。</p>}
@@ -128,6 +133,11 @@ const addD = (d) => { const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate()
 // 自建案、修繕的過期未收不列異常，但一樣可以填新日期
 const sideAlert = (r, alerts, today) => ({ kind: '過期未收', case_id: r.case_id, item_id: r.id, ids: [r.id], case_name: r.case_name, name: r.name, amt: r.amt, days: r.lateDays ?? r.billed, reason: r.receipt_reason || '',
   date: r.latest_receipt_date >= today ? r.latest_receipt_date : null, action: alerts.find((a) => alertKey(a) === `過期未收|${r.case_id}|${r.id}`)?.action || '' })
+const early = (r, a) => {
+  if (!r.forecast_date) return <span className="cz-tag">沒有內控日期</span>
+  const n = Math.round((new Date(r.forecast_date) - new Date(a.report_date)) / 864e5)
+  return n > 0 ? <span className="cz-tag cz-tag--info">比內控提前 {n} 天</span> : null
+}
 const groups = (xs) => { const m = new Map(); xs.forEach((r) => { const k = `${r.case_id}|${r.ou}`; if (!m.has(k)) m.set(k, []); m.get(k).push(r) }); return [...m.values()] }
 
 const Section = ({ t, n, hint, children }) => <section><h2>{t}（{n}）</h2><p className="muted">{hint}</p>{n ? children : <p className="ok none">✓ 沒有項目</p>}</section>
@@ -160,6 +170,23 @@ function List({ rows, k, today, canEdit, refOf, onReply, onAlert }) {
               </tr>)
           })}
         </tbody>))}
+    </table></div>
+  )
+}
+
+function NextList({ rows, canEdit, refOf, onReply }) {
+  return (
+    <div className="cz-tablewrap stack"><table className="cz-table trk">
+      <thead><tr><th>案件</th><th>下一期</th><th>預估請款日</th><th className="num">應請金額</th><th>備註</th><th><span className="sr-only">動作</span></th></tr></thead>
+      <tbody>{rows.map((r) => { const ref = refOf(r); return (
+        <tr key={r.id}>
+          <td className="lead">{r.case_name}<Who r={r} /></td>
+          <td data-l="下一期">{r.name}</td>
+          <td className="half" data-l="預估請款日">{fmtDate(r.plan) || <span className="none-o">未填</span>}</td>
+          <td className="num half" data-l="應請金額">{money(r.amt)}</td>
+          <td className="nt" data-l="備註">{r.note}{ref && <small>現場參考 {ref}</small>}{r.noDate > 0 && <small>另有 {r.noDate} 筆沒有日期</small>}</td>
+          <td className="act">{canEdit && <button type="button" className="cz-btn cz-btn--sm" onClick={() => onReply(r)}>回覆進度</button>}</td>
+        </tr>) })}</tbody>
     </table></div>
   )
 }

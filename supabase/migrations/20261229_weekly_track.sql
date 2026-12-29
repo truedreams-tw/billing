@@ -336,6 +336,7 @@ create or replace function public.save_alert(p_op uuid, p_kind text, p_case text
 as $function$
 declare dup jsonb; it items; rs text := nullif(trim(p_reason), ''); d date := p_date;
 begin
+  if coalesce(my_role(), '') not in ('admin','staff') then raise exception '沒有登打權限'; end if;
   dup := _op_begin(p_op, 'save_alert'); if dup is not null then return dup; end if;
   if (p_kind = '進度落差過大') <> (p_item is null) then raise exception '異常種類和項目不符'; end if;
   if p_item is not null then
