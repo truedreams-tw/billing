@@ -1,4 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
+import { iso, addDays } from './dates.js'
+
+export { iso, addDays }
 
 // 顧問／測試環境可用 .env.local 的 VITE_SUPABASE_URL、VITE_SUPABASE_KEY 改連自己的 Supabase 專案
 export const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://urzdvqychatmxxevxspj.supabase.co'
@@ -51,13 +54,6 @@ export const fmtYM = (ym) => (ym ? `${rocY(ym.slice(0, 4))}/${ym.slice(5, 7)}` :
 
 export function todayISO() {
   const d = new Date()
-  return iso(d.getFullYear(), d.getMonth() + 1, d.getDate())
-}
-const pad = (n) => String(n).padStart(2, '0')
-export const iso = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`
-export function addDays(s, n) {
-  const d = new Date(s + 'T00:00:00')
-  d.setDate(d.getDate() + n)
   return iso(d.getFullYear(), d.getMonth() + 1, d.getDate())
 }
 export function mondayOf(s) {

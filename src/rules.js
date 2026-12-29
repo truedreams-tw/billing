@@ -1,5 +1,5 @@
-// 請收款判定規則：待辦、案件、週表、總覽、Excel 共用同一套，改規則只改這裡
-import { addDays } from './lib.js'
+// 請收款判定規則：每週追蹤、案件、週表、總覽、Excel 共用同一套，改規則只改這裡
+import { addDays } from './dates.js'
 
 const n = (v) => Number(v || 0)
 const dayDiff = (a, b) => Math.round((new Date(`${a}T00:00:00`) - new Date(`${b}T00:00:00`)) / 86400000)
@@ -27,7 +27,7 @@ export const SOON_DAYS = 14
 export const isSoonBill = (i, today) => isUnbilled(i) && !!planDate(i) && planDate(i) >= today && planDate(i) <= addDays(today, SOON_DAYS)
 // 待補預估日：還沒請款、也沒有任何預估請款日
 export const needsForecast = (i) => isUnbilled(i) && !planDate(i)
-// 待辦與案件頁共用的三種請款篩選（同一套判斷）
+// 案件頁的三種請款篩選（同一套判斷）
 export const BILL_FILTERS = [
   { k: 'late', t: '逾期未請款', hint: '預估請款日已過，還沒有請款日。', test: isLateBill },
   { k: 'soon', t: '兩週內應請款', hint: '預估請款日在今天起 14 天內（含今天）。', test: isSoonBill },
@@ -36,9 +36,16 @@ export const BILL_FILTERS = [
 // 已請款天數
 export const billedDays = (i, today) => (i.bill_date ? dayDiff(today, i.bill_date) : null)
 export const lateDays = (i, today) => (planDate(i) ? dayDiff(today, planDate(i)) : null)
-// 逾期未收：已請款超過 30 天還沒收齊
+// 收款日有兩個：expected_receipt_date＝原預定（請款時填，之後不動）、latest_receipt_date＝最新預計（過期後承辦問完業主再填）
+// 逾期一律用原預定算；「何時會收到」（週表、當月預估）用最新預計
+export const origDue = (i) => i.expected_receipt_date || i.latest_receipt_date || null
+export const dueDate = (i) => i.latest_receipt_date || i.expected_receipt_date || null
+// 過期未收：過了原預定收款日還沒收齊；以前沒填預定收款日的，請款超過 30 天就算
 export const UNPAID_DAYS = 30
-export const isLateUnpaid = (i, today) => isOpenAR(i) && i.bill_date <= addDays(today, -UNPAID_DAYS)
+export const isLateUnpaid = (i, today) => isOpenAR(i) && (origDue(i) ? origDue(i) < today : i.bill_date < addDays(today, -UNPAID_DAYS))
+export const unpaidLateDays = (i, today) => (origDue(i) ? dayDiff(today, origDue(i)) : null)
+// 逾期未定：連最新預計收款日也過了（或沒填），不知道何時會收到。不計入當月預估收款，另外列出金額
+export const isUndecided = (i, today) => isLateUnpaid(i, today) && !(dueDate(i) >= today)
 // 營業額歸月日期：依設定採發票日期或請款日；缺發票日期時改用請款日
 export const revDate = (i, basis) => (basis === '發票日期' ? i.invoice_date || i.bill_date : i.bill_date)
 export const usesFallbackDate = (i, basis) => basis === '發票日期' && !!i.bill_date && !i.invoice_date
@@ -54,8 +61,10 @@ export function statusOf(i, today) {
   if (i.excluded) return { t: '排除追蹤', k: 'muted' }
   if (!i.bill_date) return isLateBill(i, today) ? { t: `逾期 ${lateDays(i, today)} 天`, k: 'danger' } : { t: '未請款', k: '' }
   if (isPaidUp(i)) return { t: '已收齊', k: 'done' }
-  const d = billedDays(i, today)
-  if (d > UNPAID_DAYS) return { t: `已請 ${d} 天未收`, k: 'warning' }
+  if (isLateUnpaid(i, today)) {
+    const d = unpaidLateDays(i, today)
+    return d ? { t: `過期 ${d} 天未收`, k: 'danger' } : { t: `已請 ${billedDays(i, today)} 天未收`, k: 'warning' }
+  }
   return { t: n(i.received) > 0 ? '部分收款' : '已請款未收', k: 'info' }
 }
 

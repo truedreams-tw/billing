@@ -310,7 +310,7 @@ export function ExcludeDialog({ items, onClose, onSaved }) {
         <button type="button" className="cz-btn" onClick={closeIt}>取消</button>
         <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={save}>{busy ? '儲存中…' : '排除追蹤'}</button>
       </>}>
-      <p>這些項目不再出現在待辦、未收帳款、帳齡與預估請款中。{billed ? `其中 ${billed} 項已請款，請款與收款紀錄仍留在週表明細並標示「排除追蹤」，` : ''}營業額不受影響，之後可以恢復追蹤。</p>
+      <p>這些項目不再出現在每週追蹤、未收帳款、帳齡與預估請款中。{billed ? `其中 ${billed} 項已請款，請款與收款紀錄仍留在週表明細並標示「排除追蹤」，` : ''}營業額不受影響，之後可以恢復追蹤。</p>
       <ul className="confirm-list">{items.slice(0, 8).map((i) => <li key={i.id}>{i.unit}｜{i.name}</li>)}{items.length > 8 && <li>…等 {items.length} 項</li>}</ul>
       <TextField label="原因（必填）" value={why} onChange={setWhy} error={at.why} hint="例如：業主確認不付、已併入其他項目" />
     </Dialog>

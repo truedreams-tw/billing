@@ -131,7 +131,7 @@ function Form({ c, blocks, items }) {
             {[['平轉', '平轉合約'], ['原機電', '原機電合約']].map(([v, l]) => <button key={v} type="button" className="cz-btn cz-btn--sm" aria-pressed={basis === v} onClick={() => set({ basis: v })}>{l}</button>)}
           </div>
           {tried && probs.length > 0 && <p className="cz-error">{probs[0]}</p>}
-          <p className="cz-hint">沒選到的那一份仍會留在案件頁，但不計營業額，也不列入待辦和未收帳款。{had ? `目前依${c.mep_revenue_basis === '平轉' ? '平轉' : '原機電'}合約。` : ''}</p>
+          <p className="cz-hint">沒選到的那一份仍會留在案件頁，但不計營業額，也不列入每週追蹤和未收帳款。{had ? `目前依${c.mep_revenue_basis === '平轉' ? '平轉' : '原機電'}合約。` : ''}</p>
         </fieldset>
         <p className={auto ? 'ok-line' : 'warn-line'}>{auto
           ? '期別和比例與機電主約相同：以後只要登打機電主約，平轉同一期會自動帶入；已登的請款、收款也會一起帶入。'

@@ -1,6 +1,6 @@
 // 月報資料：網頁檢視與 Excel 匯出共用同一份計算
 // 已結帳月份用 monthly_history 的凍結數字（月表），其餘月份即時從明細算
-import { revDate as revDateOf, isPaidUp } from './rules.js'
+import { revDate as revDateOf, isPaidUp, dueDate } from './rules.js'
 
 export const UNITS = ['土建', '機電']
 const n = (v) => Number(v || 0)
@@ -22,7 +22,7 @@ export function monthReport({ items, receipts, history, targets, basis, caseSort
   // 當月請款明細
   const bills = its.filter((i) => ymOf(revD(i)) === ym)
     .map((i) => ({ id: i.id, case_id: i.case_id, case_name: i.case_name, amount: n(i.invoice_amount), date: i.bill_date, name: i.name, block: i.block_title,
-      expected: i.expected_receipt_date, paid: isPaidUp(i) }))
+      expected: dueDate(i), paid: isPaidUp(i) }))
     .sort((a, b) => sortKey(a) - sortKey(b) || String(a.date).localeCompare(String(b.date)))
   // 當月收款明細：綠＝在預定收款日以前收到，橘＝晚於預定收款日
   const recs = receipts.filter((r) => ymOf(r.receipt_date) === ym && byId.has(r.item_id))

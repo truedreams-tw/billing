@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { sb, USER_DOMAIN, errText } from './lib.js'
 import { AppHeader, Loading, TextField, H1 } from './ui.jsx'
-import Todo from './pages/Todo.jsx'
+import Track from './pages/Track.jsx'
 import Cases from './pages/Cases.jsx'
 import NewCase from './pages/NewCase.jsx'
 import AddTables from './pages/AddTables.jsx'
@@ -50,10 +50,10 @@ function Authed({ path, params }) {
   if (perr) return <div className="wrap"><p className="err">{perr}</p><button className="cz-btn" onClick={() => sb.auth.signOut()}>登出</button></div>
   if (!profile) return <div className="wrap"><Loading what="帳號資料" /></div>
   const isAdmin = profile.role === 'admin'
-  const nav = [['/', '我的待辦'], ['/cases', '案件'], ['/reports', '報表'], ...(isAdmin ? [['/overview', '總覽'], ['/admin', '管理']] : [])]
+  const nav = [['/', '每週追蹤'], ['/cases', '案件'], ['/reports', '報表'], ...(isAdmin ? [['/overview', '總覽'], ['/admin', '管理']] : [])]
   const cur = path.startsWith('/case/') || path === '/new-case' || path === '/add-table' ? '/cases' : path === '/weekly' ? '/reports' : path
   let page
-  if (path === '/' || path === '') page = <Todo profile={profile} params={params} />
+  if (path === '/' || path === '') page = <Track profile={profile} params={params} />
   else if (path === '/cases') page = <Cases params={params} isAdmin={isAdmin} />
   else if (path === '/new-case' && isAdmin) page = <NewCase />
   else if (path === '/add-table' && isAdmin && params.get('case')) page = <AddTables key={params.get('case')} id={params.get('case')} />
@@ -61,7 +61,7 @@ function Authed({ path, params }) {
   else if (path === '/reports' || path === '/weekly') page = <Reports params={params} profile={profile} />  // 舊網址 #/weekly 仍可用
   else if (path === '/admin' && isAdmin) page = <Admin params={params} />
   else if (path === '/overview' && isAdmin) page = <Overview params={params} />
-  else page = <p>找不到這個頁面。<a href="#/">回到我的待辦</a></p>
+  else page = <p>找不到這個頁面。<a href="#/">回到每週追蹤</a></p>
   return (
     <>
       <AppHeader nav={nav} cur={cur} user={profile} onLogout={() => sb.auth.signOut()} />

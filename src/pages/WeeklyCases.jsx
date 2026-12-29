@@ -53,7 +53,7 @@ export default function WeeklyCasesDialog({ cases, items, in4w, onClose, onSaved
         <button type="button" className="cz-btn" onClick={close}>取消</button>
         <button type="button" className="cz-btn cz-btn--primary" disabled={busy || !dirty} onClick={save}>{busy ? '儲存中…' : '儲存'}</button>
       </>}>
-      <p className="muted">勾選要列在週表明細的案件（{on}／{list.length}），用上移、下移{window.matchMedia('(pointer: fine)').matches ? '或拖拉' : ''}調整順序；案名下方標示這案出現在週表的土建表、機電表或兩張都有。順序同時套用到週表與月報；月報明細一律全列，下方統計、總覽、待辦都不受勾選影響；已結案的案件不會列入。所有人共用這個設定。</p>
+      <p className="muted">勾選要列在週表明細的案件（{on}／{list.length}），用上移、下移{window.matchMedia('(pointer: fine)').matches ? '或拖拉' : ''}調整順序；案名下方標示這案出現在週表的土建表、機電表或兩張都有。順序同時套用到週表與月報；月報明細一律全列，下方統計、總覽、每週追蹤都不受勾選影響；已結案的案件不會列入。所有人共用這個設定。</p>
       <ol className="wkc">
         {list.map((c, k) => (
           <li key={c.id} draggable onDragStart={() => setDrag(k)} onDragOver={(e) => e.preventDefault()}

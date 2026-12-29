@@ -7,7 +7,7 @@ const base = { case_id: 'A', case_name: '甲案', case_sort: 1, category: '一�
 const own = { ...base, case_id: 'S', case_name: '自建甲', case_sort: 2, category: '自建', counts_revenue: false }
 const fix = { ...base, case_id: 'R', case_name: '修繕', case_sort: 3, category: '修繕', block_id: 30, contract_amount: null, counts_revenue: false }
 const items = [
-  { ...base, id: 1, name: '一期', bill_date: '2026-11-01', invoice_amount: 100000, expected_receipt_date: '2026-12-01' },
+  { ...base, id: 1, name: '一期', bill_date: '2026-11-01', invoice_amount: 100000, expected_receipt_date: '2026-12-01', latest_receipt_date: '2026-12-28', receipt_reason: '業主簽核中' },
   { ...base, id: 2, name: '二期', bill_date: '2026-12-15', invoice_amount: 200000, expected_receipt_date: '2027-01-31' },
   { ...base, id: 3, name: '三期', bill_date: '2026-10-01', invoice_amount: 300000 },
   { ...base, id: 4, name: '下週才請', bill_date: '2026-12-22', invoice_amount: 50000 },
@@ -58,4 +58,11 @@ test('下方統計', () => {
   assert.equal(ws.getCell('G14').value, 600000)
   assert.equal(ws.getCell('F16').value, '年度目標(60億)\n達成率')
   assert.equal(ws.getCell('G17').value, 1)
+})
+test('收款日延後：日期欄寫最新預計、項目註明原定與原因；沒有新日期的列在逾期未定', () => {
+  assert.equal(ws.getCell('J4').value.toISOString().slice(0, 10), '2026-12-28')
+  assert.equal(ws.getCell('I4').value, '一期\n（原定 115/12/1，延至 115/12/28：業主簽核中）')
+  assert.equal(ws.getCell('J7').value.toISOString().slice(0, 10), '2026-10-30')
+  assert.equal(ws.getCell('C13').value, 400000) // 預估12月收款：已收 30 萬＋延到 12/28 的 10 萬
+  assert.equal(ws.getCell('B15').value, '逾期未定(不含在預估)')
 })

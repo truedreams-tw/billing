@@ -87,7 +87,7 @@ export default function CaseDetail({ id, profile, focus, params }) {
   const canVoidInv = selItems.length > 0 && selItems.every((i) => i.bill_date && !receipts.some((r) => r.item_id === i.id))
   const selTotal = selItems.reduce((s, i) => s + (i.bill_date ? openAmount(i) : Number(i.calc_amount || 0)), 0)
   const restore = async () => {
-    if (!await ask({ title: `恢復追蹤 ${selItems.length} 個項目？`, body: '恢復後會重新出現在待辦、未收帳款與帳齡中。', ok: '恢復追蹤', safe: true })) return
+    if (!await ask({ title: `恢復追蹤 ${selItems.length} 個項目？`, body: '恢復後會重新出現在每週追蹤、未收帳款與帳齡中。', ok: '恢復追蹤', safe: true })) return
     const { error } = await sb.from('items').update({ excluded: false, excluded_note: null }).in('id', selItems.filter((i) => !i.void_kind).map((i) => i.id))
     if (error) { setBErr(pgText(error)); return }
     setBErr(''); setSel(new Set()); saved(selItems.map((i) => i.id))
