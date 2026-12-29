@@ -87,9 +87,15 @@ export default function Track({ profile, params }) {
     const r = await runOp('include_alerts', { p_meeting: mt.next, p_on: on, p_rows: list.flatMap(({ kind, case_id, item_id, ids }) => (item_id ? ids : [null]).map((id) => ({ kind, case_id, item_id: id }))) }, newOpId())
     if (!r.ok) { mark(!on); setMsg(`沒有存好：${r.error}`) }
   }
+  const split = async (a, yes) => {
+    setMsg('')
+    const ids = yes ? a.ids : als.filter((x) => x.split && x.case_id === a.case_id).flatMap((x) => x.ids)
+    const r = await runOp('split_alert', { p_case: a.case_id, p_items: ids, p_on: yes }, newOpId())
+    if (r.ok) { setInc({}); setMsg(yes ? `${a.case_name}：已分開，請逐筆填寫` : `${a.case_name}：已改回一起填`); reload() } else setMsg(`沒有存好：${r.error}`)
+  }
   const saved = (t) => { setDlg(null); setMsg(t); reload() }
   const sec = (k) => !f.g || f.g === k
-  const p = { today, canEdit, refOf, onReply: (r) => setDlg({ t: 'reply', rows: [r] }), onAlert: (r) => setDlg({ t: 'alert', a: als.find((a) => a.kind === '過期未收' && a.ids.includes(r.id)) || sideAlert(r, alerts, today) }) }
+  const p = { today, canEdit, refOf, onReply: (r) => setDlg({ t: 'reply', rows: [r] }), onAlert: (r) => setDlg({ t: 'alert', a: als.find((a) => a.kind === '過期未收' && a.ids.includes(r.id)) || sideAlert(r, today) }) }
   const left = C.filter((r) => !r.done)
   return (
     <>
@@ -119,7 +125,7 @@ export default function Track({ profile, params }) {
               <button type="button" className="cz-btn cz-btn--sm" onClick={() => answer(a, false, `${r.case_name}：先不列入`)}>還不行</button></div>) })}
         </section>)}
 
-      {!f.g && <Alerts list={al} isAdmin={isAdmin} canEdit={canEdit} refOf={(a) => refOf(byId.get(a.ids[0]))} onInclude={include} onFill={(a) => setDlg({ t: 'alert', a })} ask={ask} />}
+      {!f.g && <Alerts list={al} isAdmin={isAdmin} canEdit={canEdit} refOf={(a) => refOf(byId.get(a.ids[0]))} onInclude={include} onSplit={split} onFill={(a) => setDlg({ t: 'alert', a })} ask={ask} />}
       {sec('A') && <Section t="兩週內要請款" n={A.length} hint={`${fmtDate(addD(today))} 前到期，或承辦回報已可請款、已送件。`}>{A.length > 0 && <List rows={A} k="A" {...p} />}</Section>}
       {sec('B') && <Section t="過期未收" n={B.length} hint="已過原預定收款日，還沒收到款。問完業主請更新最新預計收款日，週表和當月預估會一起變。">{B.length > 0 && <List rows={B} k="B" {...p} />}</Section>}
       {sec('C') && <Section t="待工地更新日期" n={C.length} hint="原定日期已過。點案件展開，勾選後一次回覆。">
@@ -141,8 +147,8 @@ export default function Track({ profile, params }) {
 }
 const addD = (d) => { const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() + 14); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}` }
 // 自建案、修繕的過期未收不列異常，但一樣可以填新日期
-const sideAlert = (r, alerts, today) => ({ kind: '過期未收', case_id: r.case_id, item_id: r.id, ids: r.ids, case_name: r.case_name, name: r.name, amt: r.amt, days: r.lateDays ?? r.billed, reason: r.receipt_reason || '',
-  date: r.latest_receipt_date >= today ? r.latest_receipt_date : null, action: alerts.find((a) => a.kind === '過期未收' && r.ids.includes(a.item_id) && a.action)?.action || '' })
+const sideAlert = (r, today) => ({ kind: '過期未收', case_id: r.case_id, item_id: r.id, ids: r.ids, case_name: r.case_name, name: r.name, amt: r.amt, days: r.lateDays ?? r.billed, reason: r.receipt_reason || '',
+  date: r.latest_receipt_date >= today ? r.latest_receipt_date : null })
 const early = (r, a) => {
   if (!r.forecast_date) return <span className="cz-tag">沒有內控日期</span>
   const n = Math.round((new Date(r.forecast_date) - new Date(a.report_date)) / 864e5)
@@ -234,28 +240,30 @@ function CaseGroup({ g, manager, today, canEdit, refOf, onSaved }) {
 }
 
 const DAY = { 可請未請: '達成後', 進度落差過大: '超過內控日最久', 過期未收: '過期' }
-function Alerts({ list, isAdmin, canEdit, refOf, onInclude, onFill, ask }) {
+function Alerts({ list, isAdmin, canEdit, refOf, onInclude, onSplit, onFill, ask }) {
   const on = list.filter((a) => a.on)
-  const blank = list.filter((a) => !a.reason || !a.action).length
+  const blank = list.filter((a) => !a.reason || !a.date).length
   if (!list.length) return <Section t="本週異常" n={0} hint="可請未請、進度落差過大、過期未收。" />
   const all = async () => {
-    if (blank && !(await ask({ title: `全部列入 ${list.length} 列？`, body: `其中 ${blank} 列還沒填原因或對策，追蹤表上會是空白。`, ok: '全部列入', safe: true }))) return
+    if (blank && !(await ask({ title: `全部列入 ${list.length} 列？`, body: `其中 ${blank} 列還沒填原因或日期，追蹤表上會是空白。`, ok: '全部列入', safe: true }))) return
     onInclude(list.filter((a) => !a.on), true)
   }
   return (
     <section><h2>本週異常（{list.length}）</h2>
-      <p className="muted">{ALERTS.map((k) => `${k} ${list.filter((a) => a.kind === k).length}`).join('、')} 列。承辦填原因、對策和預計解決日；管理者會前勾選的才會列入追蹤表。已列入 {on.length} 列{blank > 0 && `，${blank} 列還沒填完`}。</p>
+      <p className="muted">{ALERTS.map((k) => `${k} ${list.filter((a) => a.kind === k).length}`).join('、')} 列。承辦填原因/處理情形和預計解決日；管理者會前勾選的才會列入追蹤表。已列入 {on.length} 列{blank > 0 && `，${blank} 列還沒填完`}。</p>
       <details className="wk"><summary>展開填寫與確認</summary>
         {isAdmin && on.length < list.length && <p><button type="button" className="cz-btn cz-btn--sm" onClick={all}>全部列入</button></p>}
-        {list.map((a) => { const ref = refOf(a); return (
+        {list.map((a, k) => { const ref = refOf(a); const first = a.split && !(list[k - 1]?.split && list[k - 1].case_id === a.case_id); return (
           <div className={`al${a.on ? ' on' : ''}`} key={alertKey(a)}>
-            <div><span className={`cz-tag cz-tag--${a.kind === '可請未請' ? 'warning' : 'danger'}`}>{a.kind}</span> <b>{a.case_name}</b>　{money(a.amt)}　{DAY[a.kind]} {a.days} 天　承辦 {a.owner || <span className="none-o">未指定</span>}
+            <div><span className={`cz-tag cz-tag--${a.kind === '可請未請' ? 'warning' : 'danger'}`}>{a.kind}</span> <b>{a.case_name}</b>　{money(a.amt)}　{a.split ? '超過內控日' : DAY[a.kind]} {a.days} 天　承辦 {a.owner || <span className="none-o">未指定</span>}
               <div>{a.name}</div>
-              <dl><dt>原因</dt><dd>{a.reason || <span className="muted">待填</span>}</dd><dt>對策</dt><dd>{a.action || <span className="muted">待填</span>}</dd><dt>{a.kind === '過期未收' ? '最新預計收款日' : '預計解決日'}</dt><dd>{fmtDate(a.date) || <span className="muted">待填</span>}</dd></dl>
+              <dl><dt>原因/處理情形</dt><dd>{a.reason || <span className="muted">待填</span>}</dd><dt>{a.kind === '過期未收' ? '最新預計收款日' : '預計解決日'}</dt><dd>{fmtDate(a.date) || <span className="muted">待填</span>}</dd></dl>
               {ref && <span className="muted">現場參考（不列入追蹤表）：{ref}</span>}</div>
             <div className="al-act">
               {isAdmin ? <label className="check"><input type="checkbox" checked={a.on} onChange={(e) => onInclude([a], e.target.checked)} /> 列入追蹤表</label> : a.on && <span className="cz-tag cz-tag--done">已列入追蹤表</span>}
-              {canEdit && <button type="button" className="cz-btn cz-btn--sm" onClick={() => onFill(a)}>填寫</button>}</div>
+              {canEdit && <button type="button" className="cz-btn cz-btn--sm" onClick={() => onFill(a)}>{a.multi ? '一起填' : '填寫'}</button>}
+              {canEdit && a.multi && <button type="button" className="cz-btn cz-btn--sm" onClick={() => onSplit(a, true)}>分開填</button>}
+              {canEdit && first && <button type="button" className="linkbtn" onClick={() => onSplit(a, false)}>改回一起填</button>}</div>
           </div>) })}
       </details></section>
   )

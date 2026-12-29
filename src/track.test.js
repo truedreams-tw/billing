@@ -58,6 +58,14 @@ test('本週異常：可請未請的不再算進落差；落差每案一列；�
   assert.deepEqual(al.map((a) => [a.kind, a.n, a.amt, a.days, a.on]), [['可請未請', 1, 100, 68, false], ['進度落差過大', 2, 200, 362, true], ['過期未收', 1, 50, 9, false]])
   assert.equal(al[1].reason, '缺工')
 })
+test('進度落差過大：分開填就每筆一列，各有原因、日期與列入', () => {
+  const k = { kind: '進度落差過大', case_id: 'A' }
+  assert.equal(alertRows(rows, [], T).find((a) => a.kind === k.kind).multi, true)
+  const s = [{ ...k, item_id: null, reason: '整案', split: true }, { ...k, item_id: 2, reason: '缺料', resolve_date: '2027-01-20', included_for: '2026-12-31' }]
+  const go = (x) => alertRows(rows, x, T).filter((a) => a.kind === k.kind).map((a) => [a.item_id, a.n, a.days, a.reason, a.date, a.on])
+  assert.deepEqual(go(s), [[1, 1, 362, '', null, false], [2, 1, 119, '缺料', '2027-01-20', true]])
+  assert.deepEqual(go([{ ...s[0], split: false }, s[1]]), [[null, 2, 362, '整案', null, false]])
+})
 test('追蹤表：待更新的每案一列、灰底；預設不含自建；發票日不同寫備註', () => {
   const r = reportRows(rows, T)
   assert.deepEqual(r.map((x) => [x.st, x.amt]), [['過期未收', 50], ['已請款待收', 30], ['可請未請', 100], ['待工地更新日期', 300]])
@@ -83,10 +91,10 @@ test('土機合併：每週追蹤合成一列，日期或狀態不同才分開�
   assert.equal(go(b, { ...b, latest_receipt_date: '2027-01-31' }).length, 2)
   assert.equal(trackRows([it(1, { ...m, case_mode: '土機分開', forecast_date: T }), it(2, { ...e, case_mode: '土機分開', forecast_date: T })], cases, T).length, 2)
   assert.equal(trackRows([it(1, { ...m, ...b, receipt_reason: '等使照' }), it(2, { ...e, ...b, invoice_date: '2026-11-05', receipt_reason: '等使照' })], cases, T)[0].note, '等使照；發票日 115/11/5')
-  // 異常也是一列；其中一筆存過的對策、列入都讀得到
+  // 異常也是一列；其中一筆存過的列入也讀得到
   const rs = trackRows([it(1, { ...m, ...b }), it(2, { ...e, ...b })], cases, T)
-  const al = alertRows(rs, [{ kind: '過期未收', case_id: 'A', item_id: 2, action: '催款', included_for: '2026-12-31' }], T)
-  assert.deepEqual(al.map((a) => [a.item_id, a.ids, a.amt, a.action, a.on]), [[1, [1, 2], 120, '催款', true]])
+  const al = alertRows(rs, [{ kind: '過期未收', case_id: 'A', item_id: 2, included_for: '2026-12-31' }], T)
+  assert.deepEqual(al.map((a) => [a.item_id, a.ids, a.amt, a.on]), [[1, [1, 2], 120, true]])
   const k = reportTotals(rs, [it(1, { ...m, ...b, bill_date: T }), it(2, { ...e, ...b, bill_date: T })], [{ id: 1, item_id: 1, receipt_date: T, amount: 5 }, { id: 2, item_id: 2, receipt_date: T, amount: 6 }], T)
   assert.deepEqual(k.slice(1, 5).map((x) => [x.n, x.amt]), [[1, 120], [1, 11], [1, 120], [1, 120]])
 })
