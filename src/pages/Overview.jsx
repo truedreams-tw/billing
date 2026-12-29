@@ -202,10 +202,10 @@ export default function Overview({ params }) {
           </tbody>
         </table>
       </div>
-      <p className="muted">明細請看「我的待辦」與「週表」。</p>
+      <p className="muted">明細請看「每週追蹤」與「週表」。</p>
 
       <h2 id="excluded">排除追蹤的項目（{excl.length} 筆）</h2>
-      <p className="muted">這些項目不出現在待辦、未收帳款、帳齡與週表的請款中；已請款的營業額照算。要恢復，到該案件勾選項目後按「恢復追蹤」。</p>
+      <p className="muted">這些項目不出現在每週追蹤、未收帳款、帳齡與週表的請款中；已請款的營業額照算。要恢復，到該案件勾選項目後按「恢復追蹤」。</p>
       {excl.length === 0 ? <p className="muted none">沒有排除追蹤的項目。</p> : (
         <details className="excl">
           <summary className="cz-btn">展開清單（未收合計 {money(excl.reduce((a, i) => a + Math.max(0, Number(i.invoice_amount || 0) - Number(i.received || 0)), 0))}）</summary>

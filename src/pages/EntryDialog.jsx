@@ -13,6 +13,7 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
     prepay_deduct: d0.pre, retention_deduct: d0.ret,
     forecast_date: item.forecast_date, site_forecast_date: item.site_forecast_date, bill_date: item.bill_date, invoice_date: item.invoice_date,
     invoice_amount: item.invoice_amount, invoice_no: item.invoice_no, expected_receipt_date: item.expected_receipt_date,
+    latest_receipt_date: item.latest_receipt_date, receipt_reason: item.receipt_reason,
     diff_reason: item.diff_reason, note: item.note,
     ...(isOther(item) ? { revenue_included: !!item.revenue_included } : {}),
   }
@@ -30,6 +31,9 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
   const showRet = !isOther(item) && (c?.has_retention || Number(f.retention_deduct || 0) !== 0)
   const diff = inv != null && inv !== undefined ? Number(inv) - net : 0
   const other = isOther(item)
+  // 原預定收款日填過就不動（管理者才能改錯字）；延後付款改填「最新預計收款日」
+  const hasDue = !!item.bill_date && !!item.expected_receipt_date
+  const lockDue = hasDue && !isAdmin && f.bill_date === item.bill_date
   const needReason = !other && Math.abs(diff) > 100
   const rsum = rs.filter((r) => !r._del).reduce((s, r) => s + Number(r.amount || 0), 0)
   const dirty = JSON.stringify(f) !== JSON.stringify(init) || rs.some((r) => r._del || r._dirty || !r.id)
@@ -45,10 +49,11 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
     if (f.bill_date && f.invoice_amount == null) p.push(['invoice_amount', '有請款日時，請填發票金額'])
     fmt('prepay_deduct', '扣回預付款'); fmt('retention_deduct', '扣保留款')
     if (needReason && !(f.diff_reason || '').trim()) p.push(['diff_reason', `發票金額與應請金額差 ${money(diff)} 元，請填差額原因`])
-    fmt('invoice_date', '發票日期'); fmt('expected_receipt_date', '預計收款日')
+    fmt('invoice_date', '發票日期'); fmt('expected_receipt_date', '預計收款日'); fmt('latest_receipt_date', '最新預計收款日')
     // 新登請款（含發票作廢後重開）一定要填預計收款日；以前請款但沒填的舊項目只提醒
     if (!item.bill_date && f.bill_date && !f.expected_receipt_date) p.push(['expected_receipt_date', '新登請款要填預計收款日'])
     if (f.expected_receipt_date && f.bill_date && f.expected_receipt_date < f.bill_date) p.push(['expected_receipt_date', '預計收款日不可早於請款日'])
+    if (f.latest_receipt_date && f.bill_date && f.latest_receipt_date < f.bill_date) p.push(['latest_receipt_date', '最新預計收款日不可早於請款日'])
     live.forEach((r) => {
       if (!r.receipt_date) p.push([`rd${r.idx}`, r.receipt_date === undefined ? '收款日格式不正確' : '請填收款日'])
       else if (f.bill_date && r.receipt_date < f.bill_date) p.push([`rd${r.idx}`, '收款日不可早於請款日'])
@@ -70,7 +75,7 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
     if (!upd.bill_date) { delete upd.prepay_deduct; delete upd.retention_deduct } else {
       upd.prepay_deduct = Number(upd.prepay_deduct || 0); upd.retention_deduct = Number(upd.retention_deduct || 0)
     }
-    if (!isAdmin) { delete upd.forecast_date; delete upd.revenue_included }
+    if (!isAdmin) { if (lockDue) delete upd.expected_receipt_date; delete upd.forecast_date; delete upd.revenue_included }
     if (upd.bill_date && !upd.invoice_date) upd.invoice_date = upd.bill_date
     const rows = rs.filter((r) => (r._del && r.id) || (!r._del && (!r.id || r._dirty)))
       .map((r) => (r._del ? { id: r.id, del: true } : { id: r.id || null, receipt_date: r.receipt_date, amount: r.amount, note: r.note || null,
@@ -106,7 +111,7 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
           {isAdmin ? <DateField label="內控預估請款日" value={f.forecast_date} onChange={set('forecast_date')} error={at.forecast_date} hint="依內控進度表，當作基準" /> :
             <div className="cz-field"><span className="lbl">內控預估請款日</span><p className="fc-v">{fmtDate(f.forecast_date) || '未填'}</p><p className="cz-hint">依內控進度表，由管理者設定</p></div>}
           <DateField label="工地預估請款日" value={f.site_forecast_date} onChange={set('site_forecast_date')} error={at.site_forecast_date}
-            hint={item.site_forecast_at ? `${item.site_forecast_by || ''} ${fmtDate(item.site_forecast_at.slice(0, 10))} 更新・待辦與週表以此為準` : '工地回報會自動更新；待辦與週表以此為準'} />
+            hint={item.site_forecast_at ? `${item.site_forecast_by || ''} ${fmtDate(item.site_forecast_at.slice(0, 10))} 更新・每週追蹤與週表以此為準` : '工地回報會自動更新；每週追蹤與週表以此為準'} />
         </div>
         {f.site_forecast_date && f.forecast_date && f.site_forecast_date !== f.forecast_date ? <p className="cz-hint cz-hint-warn">工地預估比內控{f.site_forecast_date > f.forecast_date ? '晚' : '早'} {Math.abs(Math.round((new Date(f.site_forecast_date) - new Date(f.forecast_date)) / 86400000))} 天</p> : null}
       </div>
@@ -136,10 +141,13 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
       <div className="grid2 mt4">
         <DateField label="發票日期" value={f.invoice_date} onChange={set('invoice_date')} error={at.invoice_date} hint="預設同請款日，跨年開發票時再改" />
         <TextField label="發票號碼" value={f.invoice_no} onChange={set('invoice_no')} plain />
-        <DateField label={f.bill_date ? '預計收款日（必填）' : '預計收款日'} value={f.expected_receipt_date} onChange={set('expected_receipt_date')}
+        {lockDue ? <div className="cz-field"><span className="lbl">原預定收款日</span><p className="fc-v">{fmtDate(item.expected_receipt_date)}</p><p className="cz-hint">用來算過期天數；打錯請洽管理者改</p></div>
+          : <DateField label={hasDue ? '原預定收款日' : f.bill_date ? '預計收款日（必填）' : '預計收款日'} value={f.expected_receipt_date} onChange={set('expected_receipt_date')}
           error={at.expected_receipt_date}
-          hint={item.bill_date && f.bill_date && !f.expected_receipt_date ? '這筆以前請款時沒填，建議補上' : '依合約付款天數估，例如請款後 30 天'} />
+          hint={hasDue ? '用來算過期天數；業主延後付款請改下面的「最新預計收款日」' : item.bill_date && f.bill_date && !f.expected_receipt_date ? '這筆以前請款時沒填，建議補上' : '依合約付款天數估，例如請款後 30 天'} />}
+        {hasDue && <DateField label="最新預計收款日" value={f.latest_receipt_date} onChange={set('latest_receipt_date')} error={at.latest_receipt_date} hint="業主延後付款時填；週表、當月預估以此為準" />}
       </div>
+      {hasDue && (f.latest_receipt_date || f.receipt_reason) && <TextField label="未收原因" value={f.receipt_reason} onChange={set('receipt_reason')} />}
       <h3 className="sec-h">收款</h3>
       {rs.map((r, idx) => !r._del && (
         <div className="rcpt" key={r.id || `n${idx}`}>

@@ -320,7 +320,12 @@ dialog.ask .cz-actions{margin:0}
 a.kpi{text-decoration:none}
 .kpis.three{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
 details.wk{border-top:1px solid var(--line);padding:var(--space-2) 0}
-details.wk>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+details.wk>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;gap:8px;color:var(--link);list-style:none}
+details.wk>summary::-webkit-details-marker{display:none}
+details.wk>summary::before,.excl summary::before{content:'▸';width:18px;flex:none;text-align:center;font-size:18px;line-height:1;transition:transform .15s}
+details.wk[open]>summary::before,.excl details[open]>summary::before,details.excl[open]>summary::before{transform:rotate(90deg)}
+.excl summary{gap:8px}
+.trk td.lead>.who{margin-left:8px}
 /* 登打面板：桌機從右側滑出，左邊表格仍看得到 */
 @media (min-width:900px){
   .dlg-back.side{justify-content:flex-end;align-items:stretch;padding:0;background:rgba(0,0,0,.18)}
@@ -430,7 +435,7 @@ tr.tm-late td,.lg.tm-late{background:#fde9d4}
   .batch-bar{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2)}
   .batch-bar>.sel-sum,.batch-bar>.err{grid-column:1/-1}
   .batch-bar .cz-btn{width:100%;white-space:normal}
-  /* 待辦：每列的登打按鈕佔滿 */
+  /* 每週追蹤：每列的登打按鈕佔滿 */
   .stack .cz-table td.act{text-align:left}
   .stack .cz-table td.act .cz-btn{width:100%}
   /* 週表：請款、收款兩格對齊 */
@@ -458,3 +463,46 @@ fieldset.cz-field legend{padding:0;margin-bottom:4px;font-size:14px;line-height:
 .ok-line{color:var(--done);font-weight:700;margin:var(--space-2) 0}
 .split-row>.linkbtn{align-self:start;margin-top:28px;min-height:44px}
 @media (max-width:600px){.split-row>.linkbtn{margin-top:0}}
+
+/* 每週追蹤 */
+.trk .case-h td{background:var(--surface-muted);font-size:15px;padding-block:8px}
+.case-h b{margin-right:10px}.who{color:var(--brand-grey);font-size:13px;margin-right:12px}
+.none-o{color:var(--warning);font-weight:700}
+.trk td{vertical-align:top}.trk td.nt{white-space:normal;min-width:220px;max-width:340px}.trk td.lead{white-space:normal;min-width:200px}
+.trk .dsub{display:block}
+.nt small{display:block;color:var(--brand-grey);font-size:13px;line-height:18px}
+.trk td.act{text-align:right}.trk td.act .cz-btn{margin:0 0 4px 6px}
+.cg{border-top:2px solid var(--ink)}.cgrp{border-bottom:1px solid var(--line)}
+.cgrp>button{display:grid;grid-template-columns:20px minmax(110px,1fr) 110px 130px 150px minmax(200px,2fr);gap:4px 16px;width:100%;text-align:left;align-items:center;padding:12px;border:0;background:none;color:var(--ink);font:400 14px/22px var(--font-sans);cursor:pointer;min-height:52px}
+.cgrp>button:hover{background:var(--brand-blue-tint)}.cgrp>button b{font-size:16px}
+.cgrp .ar{transition:transform .15s}.cgrp>button[aria-expanded=true] .ar{transform:rotate(90deg)}
+.cgrp .r{text-align:right;font-variant-numeric:tabular-nums}
+.cbody{padding:4px 12px 20px 48px}
+.cbody .it{display:grid;grid-template-columns:28px minmax(0,1fr) 120px 120px minmax(0,240px);gap:4px 12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:22px;align-items:center;font-weight:400;cursor:pointer}
+.ans{display:grid;gap:12px;justify-items:start;margin-top:14px;padding:14px;background:var(--brand-blue-tint)}.ans p{margin:0}.ans .cz-field{margin:0;width:min(420px,100%)}
+.ans-d{display:grid;gap:16px}.grp{display:flex;flex-wrap:wrap;gap:8px}
+.grp .cz-btn[aria-pressed=true]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.askp{border:2px solid var(--link);padding:12px 16px;margin:24px 0}.askp h2{margin:0;font-size:18px;line-height:28px}
+.askp .q{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-size:14px;line-height:22px}.askp .q>span{flex:1 1 320px}
+.al{border:1px solid var(--line);margin:0 0 10px;padding:12px 14px;display:flex;justify-content:space-between;gap:8px 20px;font-size:14px;line-height:22px}.al.on{border-left:4px solid var(--link)}
+.al b{font-size:16px}.al dl{display:grid;grid-template-columns:auto 1fr;gap:0 10px;margin:4px 0}.al dt{color:var(--brand-grey)}.al dd{margin:0;white-space:pre-wrap}
+.al-act{display:flex;flex-direction:column;align-items:flex-end;gap:8px;white-space:nowrap}
+.f-line{margin:4px 0;font-size:14px}
+.owners>div{display:grid;grid-template-columns:minmax(110px,1fr) 1fr 1fr;gap:4px 12px;align-items:end;padding:8px 0;border-bottom:1px solid var(--line)}
+.owners label{font-size:13px;color:var(--brand-grey)}.owners select{display:block;width:100%;min-height:44px;font:inherit;font-size:16px;color:var(--ink);background:var(--surface);border:1px solid var(--control);border-radius:var(--radius-control)}
+.paper{overflow-x:auto}.paper-in{min-width:1200px}.paper h2{font-size:17px;line-height:26px;margin:18px 0 6px}
+.rp-hd{background:#0b5394;color:#fff;text-align:center;font-weight:700;font-size:20px;line-height:28px;padding:8px}
+.rp-k{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 24px;padding:10px 0;font-size:15px;font-variant-numeric:tabular-nums}
+.rp{width:100%;border-collapse:collapse;font-size:13px;line-height:19px}.rp th{background:#0b5394;color:#fff;text-align:center;white-space:pre-line}
+.rp th,.rp td{border:1px solid var(--line);padding:5px 7px}.rp td.c{text-align:center;white-space:nowrap}.rp td.r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rp tr.b td{font-weight:700}.rp tr.w td{background:var(--surface-muted)}.paper .red{color:var(--danger)}.rp td:nth-child(2){min-width:190px}.rp td.note{min-width:180px}
+@media (max-width:899px){
+  .kpis.three{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.kpis.three .kpi{padding:8px;align-content:space-between}.kpis.three .kpi b{font-size:20px}.kpis.three .kpi small,.kpis.three .kpi span{font-size:13px}
+  .stack .trk .case-h{display:block;padding:10px 12px;background:var(--surface-muted)}.stack .trk td.nt{max-width:none}
+  .stack .cz-table.trk td.act .cz-btn{margin:0 0 8px}
+  .cgrp>button{grid-template-columns:20px 1fr auto;padding:12px 0}.cgrp>button .hp{grid-column:2/-1;text-align:left}
+  .cbody{padding:0 0 16px}.cbody .it{grid-template-columns:28px 1fr auto}.cbody .it>:nth-child(n+4){grid-column:2/-1}
+  .al{flex-direction:column}.al-act{align-items:stretch}
+  .owners>div{grid-template-columns:1fr 1fr}.owners b{grid-column:1/-1}
+  .rp-k{grid-template-columns:1fr}.rp-hd{text-align:left;font-size:17px}
+}

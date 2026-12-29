@@ -12,7 +12,7 @@ async function load() {
   if (cs.error) throw cs.error
   if (bs.error) throw bs.error
   const items = await fetchAll(() => sb.from('v_items')
-    .select('id,case_id,block_id,forecast_date,site_forecast_date,bill_date,invoice_amount,prepay_deduct,retention_deduct,received,pz_shadow,excluded,closed')
+    .select('id,case_id,block_id,forecast_date,site_forecast_date,bill_date,expected_receipt_date,latest_receipt_date,invoice_amount,prepay_deduct,retention_deduct,received,pz_shadow,excluded,closed')
     .order('id'))
   return { cases: cs.data, blocks: bs.data, items }
 }
@@ -30,8 +30,8 @@ export function forgetCase(id) {
 }
 const recent = () => { try { return JSON.parse(localStorage.getItem('recentCases') || '[]') } catch { return [] } }
 
-// 篩選與待辦共用同一套判斷（rules.js BILL_FILTERS）
-const TABS = [['', '進行中'], ...BILL_FILTERS.map((x) => [x.k, x.t]), ['unpaid', '有逾期未收'], ['closed', '已結案']]
+// 篩選判斷寫在（rules.js BILL_FILTERS）
+const TABS = [['', '進行中'], ...BILL_FILTERS.map((x) => [x.k, x.t]), ['unpaid', '有過期未收'], ['closed', '已結案']]
 const SORTS = { next: '下次預估請款日', open: '已請未收', billed: '已請比例' }
 
 export default function Cases({ params, isAdmin }) {
@@ -105,7 +105,7 @@ export default function Cases({ params, isAdmin }) {
                     <small className="muted">已請 {pct(c.billed / c.contract)}・已收 {pct(c.recv / c.contract)}</small></> : <span className="muted">—</span>}</td>
                   <td className="num" data-l="已請未收">{c.open ? money(c.open) : ''}</td>
                   <td className="dt" data-l="下次預估請款">{fmtDate(c.next)}{c.lateBill && <> <span className="cz-tag cz-tag--danger">有逾期</span></>}</td>
-                  <td data-l="狀況">{c.hit[tab] > 0 && <><span className="cz-tag">{c.hit[tab]} 筆{TABS.find((t) => t[0] === tab)[1]}</span> </>}{c.lateUnpaid > 0 ? <span className="cz-tag cz-tag--warning">{c.lateUnpaid} 筆逾期未收</span> : c.closed ? <span className="cz-tag cz-tag--muted">已結案</span> : ''}</td>
+                  <td data-l="狀況">{c.hit[tab] > 0 && <><span className="cz-tag">{c.hit[tab]} 筆{TABS.find((t) => t[0] === tab)[1]}</span> </>}{c.lateUnpaid > 0 ? <span className="cz-tag cz-tag--warning">{c.lateUnpaid} 筆過期未收</span> : c.closed ? <span className="cz-tag cz-tag--muted">已結案</span> : ''}</td>
                 </tr>
               )
             })}</tbody>

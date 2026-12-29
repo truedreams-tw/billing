@@ -9,7 +9,7 @@ import { monthReport, ymAdd, UNITS } from '../monthly.js'
 async function load() {
   const [items, receipts, history, { data: s, error: e1 }, { data: targets, error: e2 }, { data: cases, error: e3 }, adj] = await Promise.all([
     fetchAll(() => sb.from('v_items')
-      .select('id,case_id,case_name,unit,block_title,name,bill_date,invoice_date,invoice_amount,expected_receipt_date,received,counts_revenue,excluded')
+      .select('id,case_id,case_name,unit,block_title,name,bill_date,invoice_date,invoice_amount,expected_receipt_date,latest_receipt_date,received,counts_revenue,excluded')
       .order('id')),
     fetchAll(() => sb.from('receipts').select('id,item_id,receipt_date,amount,pay_method,due_date').order('receipt_date').order('id')),
     fetchAll(() => sb.from('monthly_history').select('ym,unit,billed,received,note').order('ym')),
