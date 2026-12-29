@@ -87,3 +87,18 @@ select update_case(gen_random_uuid(), 'W1', '{"id":"W2"}');
 select t.eq((select count(*) from track_alerts where case_id='W2') > 0, true, '改案號');
 select t.eq((select count(*) from site_refs where case_id='W2'), 1::bigint, '改案號：參考');
 reset role;
+
+-- 登打視窗改工地預估請款日（save_item 曾經漏掉這一欄）
+set role authenticated;
+select t.login('b');
+select track_reply(gen_random_uuid(), array[t.id('W2','第三期')], '暫時無法', null, '等使照');
+select t.save(t.it('W2','主約','第三期'), jsonb_build_object('site_forecast_date', _today_tw() + 40));
+select t.eq((t.it('W2','主約','第三期')).site_forecast_date, _today_tw() + 40, '登打視窗改的工地預估日有存');
+select t.eq((t.it('W2','主約','第三期')).site_forecast_by, '承辦', '登打視窗改的也記下是誰');
+select t.eq((t.it('W2','主約','第三期')).track_state, null::text, '有新日期就不算暫時無法');
+select t.save(t.it('W2','主約','第三期'), '{"note":"只改備註"}');
+select t.eq((t.it('W2','主約','第三期')).site_forecast_date, _today_tw() + 40, '沒送日期就不動');
+select t.fails(format('select t.save(t.it(''W2'',''主約'',''第三期''), jsonb_build_object(''site_forecast_date'', _today_tw() - 1))'), '不能早於今天');
+select t.save(t.it('W2','主約','第三期'), '{"site_forecast_date":null}');
+select t.eq((t.it('W2','主約','第三期')).site_forecast_date, null::date, '可以清空');
+reset role;
