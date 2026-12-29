@@ -10,7 +10,7 @@
 - 每個區塊底下是「請款項目」。主約、追加減、平轉依「比例 × 合約金額」算出金額；「其它」直接用登錄金額。
 - 內業同仁登打：請款日、發票金額／日期／號碼、預計收款日、收款（一筆請款可分多次收）。可勾選多項批次請款、批次收款。
 - 工地主任透過每個工地一條專屬連結（免登入）回報「預估請款日」。
-- 管理者看：我的待辦、週表（可匯出照原 Google 試算表格式的 Excel）、總覽（年度請收款、目標達成、帳齡、未收前十）。
+- 管理者看：我的待辦、週表（可匯出照人工版「個案請款進度明細表」版面的 Excel）、總覽（年度請收款、目標達成、帳齡、未收前十）。
 - 平轉案：機電有「原機電合約」和「平轉合約」兩組，只有其中一組計入營業額（由管理者切換），另一組在報表中排除，避免重複。登打只登機電主約（發票金額）；期別、比例相同的平轉表用 `pz_of` 對應，由資料庫自動帶入同一期的請款、收款、作廢、拆分與新增（`_pz_sync`、`_pz_link`）。
 - 管理者可以把個別項目設成「不列入」（例如多年前已收、但沒登收款的雜項），不再出現在未收帳款與待辦裡。
 
@@ -22,7 +22,7 @@
 | 部署 | GitHub Actions → GitHub Pages | `.github/workflows/deploy.yml` |
 | 資料庫／登入 | Supabase（Postgres + Auth），所有存取由 RLS 控管 | `supabase/schema.sql` |
 | 帳號管理 | Supabase Edge Function（建帳號、一次性設定密碼連結、重設） | `supabase/functions/admin-users/` |
-| Excel | 一般匯出用 SheetJS；週表用 ExcelJS（需要格式、黃底、凍結窗格） | `src/lib.js`、`src/weeklyXlsx.js` |
+| Excel | 一般匯出用 SheetJS；週表用 ExcelJS（需要字體、框線、底色與列印設定） | `src/lib.js`、`src/weeklyXlsx.js` |
 
 主要頁面：`src/pages/` 下的 Todo（我的待辦）、Cases、CaseDetail（登打、批次）、Weekly、Overview、Admin（帳號、工地連結、設定）、SitePage（工地回報，免登入）、SetPassword。
 
