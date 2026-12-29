@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { sb, money, pct, fmtDate, newOpId, runOp, checkOp, pgText } from '../lib.js'
+import { sb, money, pct, fmtDate, todayISO, newOpId, runOp, checkOp, pgText } from '../lib.js'
 import { DateField, MoneyField, TextField, Dialog, useAsk, useErrs } from '../ui.jsx'
 import { isOther, deductOf } from './caseCalc.js'
 import { PzNote } from './caseParts.jsx'
@@ -44,6 +44,7 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
     const fmt = (k, name) => { if (f[k] === undefined) p.push([k, `${name}格式不正確`]) }
     const live = rs.map((r, idx) => ({ ...r, idx })).filter((r) => !r._del)
     fmt('forecast_date', '內控預估請款日'); fmt('site_forecast_date', '工地預估請款日'); fmt('bill_date', '請款日')
+    if (f.site_forecast_date && f.site_forecast_date !== init.site_forecast_date && !f.bill_date && f.site_forecast_date < todayISO()) p.push(['site_forecast_date', '工地預估請款日不能早於今天'])
     if (live.length && !f.bill_date) p.push(['bill_date', '要先有請款日，才能登收款'])
     fmt('invoice_amount', '發票金額')
     if (f.bill_date && f.invoice_amount == null) p.push(['invoice_amount', '有請款日時，請填發票金額'])
@@ -100,7 +101,7 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
     if (await ask({ title: '刪除這筆收款？', body: '按「儲存」後才會真正刪除。', ok: '刪除' })) setRs((xs) => xs.map((x, j) => (j === idx ? { ...x, _del: true } : x)))
   }
   return (
-    <Dialog err={err} onEdit={() => { if (!unknown) setErr('') }} side title={`${item.case_name}｜${item.unit}｜${item.name}`} onClose={onClose} dirty={dirty}
+    <Dialog err={err} onEdit={() => { if (!unknown) setErr('') }} side help="bill" title={`${item.case_name}｜${item.unit}｜${item.name}`} onClose={onClose} dirty={dirty}
       actions={(close) => <>
         <button type="button" className="cz-btn" onClick={close}>取消</button>
         {unknown ? <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={recheck}>{busy ? '查詢中…' : '查詢儲存結果'}</button>

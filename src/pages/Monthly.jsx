@@ -47,7 +47,7 @@ export default function Monthly({ params }) {
   const years = [...new Set([Number(lastYm.slice(0, 4)), Number(nowYm().slice(0, 4)), Number(nowYm().slice(0, 4)) - 1, Number(nowYm().slice(0, 4)) - 2])]
   return (
     <div className="monthly">
-      <H1 doc="月報">月報 {ymText(ym)}</H1>
+      <H1 help="m-monthly" doc="月報">月報 {ymText(ym)}</H1>
       <div className="toolbar no-print">
         <div className="cz-field"><label htmlFor="m-yr">年</label>
           <select id="m-yr" value={ym.slice(0, 4)} onChange={(e) => setYm(`${e.target.value}-${ym.slice(5, 7)}`)}>

@@ -9,4 +9,6 @@
 
 本機開發：`npm install`、`npm run dev`。
 
+使用手冊：系統選單「使用手冊」。改功能時手冊要一起改，作法見 `docs/MANUAL.md`。
+
 外部檢討：見 `docs/CONSULTANT.md`。資料庫結構在 `supabase/schema.sql`，虛構示範資料在 `supabase/seed_demo.sql`（沒有任何正式資料）。

@@ -41,7 +41,7 @@ export function ReplyForm({ rows, onSaved }) {
 export function ReplyDialog({ rows, onClose, onSaved }) {
   const { o, f, save, done, body } = useReply(rows, onSaved)
   return (
-    <Dialog title={`回覆進度：${rows[0].case_name}`} onClose={onClose} dirty={!!f.kind} err={o.err} actions={(close) => <SaveButtons o={o} closeIt={close} label="儲存" onSave={save} onOk={done} />}>
+    <Dialog help="reply" title={`回覆進度：${rows[0].case_name}`} onClose={onClose} dirty={!!f.kind} err={o.err} actions={(close) => <SaveButtons o={o} closeIt={close} label="儲存" onSave={save} onOk={done} />}>
       <p>{rows.map((r) => r.name).join('、')}　{money(rows.reduce((s, r) => s + r.amt, 0))}</p><div className="ans-d">{body}</div>
     </Dialog>
   )
@@ -69,7 +69,7 @@ export function AlertDialog({ a, item, today, onClose, onSaved }) {
     return o.run('save_alert', arg(a.item_id), done, (a.item_id || moved ? a.ids : []).filter((id) => id !== a.item_id).map(arg))
   }
   return (
-    <Dialog title={`${a.kind}：${a.case_name}`} onClose={onClose} dirty={JSON.stringify(f) !== JSON.stringify(init)} err={o.err} actions={(close) => <SaveButtons o={o} closeIt={close} label="儲存" onSave={save} onOk={done} />}>
+    <Dialog help={a.kind === '過期未收' ? 'late' : 'alerts'} title={`${a.kind}：${a.case_name}`} onClose={onClose} dirty={JSON.stringify(f) !== JSON.stringify(init)} err={o.err} actions={(close) => <SaveButtons o={o} closeIt={close} label="儲存" onSave={save} onOk={done} />}>
       <p>{a.name}　{money(a.amt)}</p>
       {recv && item && <p className="muted">請款日 {fmtDate(item.bill_date)}・原預定收款日 {fmtDate(item.expected_receipt_date) || '未填'}（不會改動，用來算過期天數）</p>}
       {a.multi ? <p>預計請款日　<b>{a.when}</b><br /><span className="muted">自動帶入回覆進度的日期，不用填。要逐筆改日期或寫不同原因，請按「分開填」。</span></p>
@@ -94,7 +94,7 @@ export function TrackersDialog({ cases, items, onClose, onSaved }) {
     <label>{c.mode === '土機合併' ? '土建（含機電）' : u}
       <select value={v[c.id][k]} onChange={(e) => { setV((x) => ({ ...x, [c.id]: { ...x[c.id], [k]: e.target.value } })); o.clear() }}><option value="">未指定</option>{opts(v[c.id][k]).map((n) => <option key={n}>{n}</option>)}</select></label>)
   return (
-    <Dialog title="各案承辦" onClose={onClose} dirty={changed.length > 0} err={o.err}
+    <Dialog help="m-owners" title="各案承辦" onClose={onClose} dirty={changed.length > 0} err={o.err}
       actions={(close) => <SaveButtons o={o} closeIt={close} label="儲存" onOk={done} onSave={() => (changed.length ? o.run('set_trackers', { p_rows: changed.map((c) => ({ id: c.id, ...v[c.id] })) }, done) : onClose())} />}>
       <p className="muted">承辦負責每週問工地、更新日期。土機合併的案件由土建承辦一併處理。</p>
       <div className="owners">{list.map((c) => <div key={c.id}><b>{c.name}</b>{pick(c, 'civil', '土建')}{pick(c, 'mep', '機電')}</div>)}</div>

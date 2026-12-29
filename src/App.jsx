@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { sb, USER_DOMAIN, errText } from './lib.js'
 import { AppHeader, Loading, TextField, H1 } from './ui.jsx'
 import Track from './pages/Track.jsx'
@@ -11,6 +11,8 @@ import Admin from './pages/Admin.jsx'
 import Overview from './pages/Overview.jsx'
 import SitePage from './pages/SitePage.jsx'
 import SetPassword from './pages/SetPassword.jsx'
+
+const Manual = lazy(() => import('./pages/Manual.jsx'))
 
 function useHash() {
   const [h, setH] = useState(location.hash.slice(1) || '/')
@@ -50,7 +52,7 @@ function Authed({ path, params }) {
   if (perr) return <div className="wrap"><p className="err">{perr}</p><button className="cz-btn" onClick={() => sb.auth.signOut()}>登出</button></div>
   if (!profile) return <div className="wrap"><Loading what="帳號資料" /></div>
   const isAdmin = profile.role === 'admin'
-  const nav = [['/', '每週追蹤'], ['/cases', '案件'], ['/reports', '報表'], ...(isAdmin ? [['/overview', '總覽'], ['/admin', '管理']] : [])]
+  const nav = [['/', '每週追蹤'], ['/cases', '案件'], ['/reports', '報表'], ...(isAdmin ? [['/overview', '總覽'], ['/admin', '管理']] : []), ['/manual', isAdmin ? '手冊' : '使用手冊']]
   const cur = path.startsWith('/case/') || path === '/new-case' || path === '/add-table' ? '/cases' : path === '/weekly' ? '/reports' : path
   let page
   if (path === '/' || path === '') page = <Track profile={profile} params={params} />
@@ -61,6 +63,7 @@ function Authed({ path, params }) {
   else if (path === '/reports' || path === '/weekly') page = <Reports params={params} profile={profile} />  // 舊網址 #/weekly 仍可用
   else if (path === '/admin' && isAdmin) page = <Admin params={params} />
   else if (path === '/overview' && isAdmin) page = <Overview params={params} />
+  else if (path === '/manual') page = <Suspense fallback={<Loading what="使用手冊" />}><Manual params={params} isAdmin={isAdmin} /></Suspense>
   else page = <p>找不到這個頁面。<a href="#/">回到每週追蹤</a></p>
   return (
     <>

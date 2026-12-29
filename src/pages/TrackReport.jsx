@@ -20,7 +20,7 @@ export default function TrackReport({ rows, items, alerts, receipts, today, onBa
   return (
     <>
       <p><button type="button" className="linkbtn" onClick={onBack}>‹ 回到每週追蹤</button></p>
-      <H1 doc="業主請款追蹤表">業主請款追蹤表</H1>
+      <H1 help="m-report" doc="業主請款追蹤表">業主請款追蹤表</H1>
       <div className="filters">
         <label className="check"><input type="checkbox" checked={side} onChange={(e) => setSide(e.target.checked)} /> 顯示自建案、修繕、其它區塊</label>
         <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={exportX}>{busy ? '產生中…' : '匯出 Excel'}</button>
