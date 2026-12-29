@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import ExcelJS from 'exceljs'
+import JSZip from 'jszip'
 import { weeklyBuffer } from './weeklyXlsx.js'
 
 const base = { case_id: 'A', case_name: '甲案', case_sort: 1, category: '一般', closed: false, in_weekly: true, unit: '土建', block_id: 1, block_title: '土建工程付款比例表', block_kind: '主約', contract_amount: 1000000, counts_revenue: true, block_counts_revenue: true, pz_shadow: false, excluded: false }
@@ -23,7 +24,8 @@ const receipts = [
   { id: 2, item_id: 5, receipt_date: '2026-05-01', amount: 400 }, { id: 3, item_id: 9, receipt_date: '2026-10-01', amount: 5000 }]
 const targets = Array.from({ length: 12 }, (_, k) => ({ unit: '土建', ym: `2026-${String(k + 1).padStart(2, '0')}`, target: 500000000 }))
 const wb = new ExcelJS.Workbook()
-await wb.xlsx.load(await weeklyBuffer({ items, receipts, targets, basis: '請款日', mon: '2026-12-14', sun: '2026-12-20', today: '2026-12-29' }))
+const buf = await weeklyBuffer({ items, receipts, targets, basis: '請款日', mon: '2026-12-14', sun: '2026-12-20', today: '2026-12-29' })
+await wb.xlsx.load(buf)
 const ws = wb.getWorksheet('總表 (週)')
 const red = (a) => ws.getCell(a).font.color?.argb === 'FFFF0000'
 
@@ -59,10 +61,23 @@ test('下方統計', () => {
   assert.equal(ws.getCell('F16').value, '年度目標(60億)\n達成率')
   assert.equal(ws.getCell('G17').value, 1)
 })
-test('收款日延後：日期欄寫最新預計、項目註明原定與原因；沒有新日期的列在逾期未定', () => {
+test('收款日延後：日期欄寫最新預計、註解框寫原定與原因', () => {
   assert.equal(ws.getCell('J4').value.toISOString().slice(0, 10), '2026-12-28')
-  assert.equal(ws.getCell('I4').value, '一期\n（原定 115/12/1，延至 115/12/28：業主簽核中）')
+  assert.equal(ws.getCell('I4').value, '一期')
+  assert.equal(ws.getCell('J4').note.texts[0].text, '原定 115/12/1，延至 115/12/28\n業主簽核中')
+  assert.equal(ws.getCell('J7').note, undefined) // 沒填原因、也沒有新日期的不放框
   assert.equal(ws.getCell('J7').value.toISOString().slice(0, 10), '2026-10-30')
   assert.equal(ws.getCell('C13').value, 400000) // 預估12月收款：已收 30 萬＋延到 12/28 的 10 萬
-  assert.equal(ws.getCell('B15').value, '逾期未定(不含在預估)')
+  assert.equal(ws.getCell('B14').value, '至目前年度累積收款')
+  assert.equal(ws.getCell('B15').value, null) // 統計區跟人工版一樣，左邊只有四列
+})
+test('註解框直接顯示、會印出來，而且不超出自己那一列', async () => {
+  const zip = await JSZip.loadAsync(buf)
+  const vml = await zip.file('xl/drawings/vmlDrawing1.vml').async('string')
+  assert.equal(vml.match(/<x:Visible\/>/g).length, 1)
+  const a = vml.match(/<x:Anchor>([^<]+)</)[1].split(',').map(Number)
+  assert.deepEqual([a[0], a[2], a[4], a[6]], [10, 3, 11, 3])
+  assert.ok(a[7] <= ws.getRow(4).height * 96 / 72)
+  assert.match(await zip.file('xl/worksheets/sheet1.xml').async('string'), /cellComments="asDisplayed"/)
+  assert.equal(zip.file('xl/drawings/vmlDrawing2.vml'), null)
 })

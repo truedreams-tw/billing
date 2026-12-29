@@ -56,7 +56,30 @@ export function trackRows(items, cases, today) {
         changed: i.bill_date >= last || (!!i.receipt_updated_at && tsDay(i.receipt_updated_at) >= last) })
     }
   }
-  return out
+  return joinUnits(out)
+}
+
+// 土機合併是一起請款：同名項目的土建、機電合成一列（ids 是裡面的每一筆），金額相加、一次回覆。
+// 日期或狀態不同就合不起來，照樣分開列，並標明是哪一邊
+const joinKey = (i) => (merged(i) && i.block_kind !== '其它' ? `${i.case_id}|${i.block_kind === '追加減' ? '追加減' : ''}|${String(i.name || '').replace(/款|\s/g, '')}` : `#${i.id}`)
+function joinUnits(rows) {
+  const g = new Map()
+  for (const r of rows) {
+    const told = r.track_state === '可請款' || r.track_state === '已送件' // 已經回報可請款的，不用再看預估日
+    const key = [joinKey(r), r.k, r.st, told ? '' : r.plan, r.done, r.bill_date, r.orig, r.due].join('|')
+    if (!g.has(key)) g.set(key, [])
+    g.get(key).push(r)
+  }
+  const first = (xs, f) => xs.map((r) => r[f]).filter(Boolean).sort()[0] || null
+  return [...g.values()].map((xs) => {
+    const units = uniq(xs.map((r) => r.unit))
+    const x = xs.find((r) => r.unit === '土建') || xs[0]
+    const base = { ...x, ids: [x, ...xs.filter((r) => r !== x)].map((r) => r.id), both: units.length > 1, tag: units.length === 1 && merged(x) ? units[0] : '' }
+    if (xs.length === 1) return base
+    return { ...base, amt: sum(xs), note: uniq(xs.flatMap((r) => r.note.split('；'))).join('；'), receipt_reason: uniq(xs.map((r) => r.receipt_reason)).join('；') || null,
+      plan: x.plan || first(xs, 'plan'), forecast_date: first(xs, 'forecast_date'), site_forecast_date: first(xs, 'site_forecast_date'),
+      ready: x.ready == null ? null : Math.max(...xs.map((r) => r.ready)), changed: xs.some((r) => r.changed) }
+  })
 }
 
 // 各案下一期：每案（土建、機電分開）最近一個還沒到期的項目，讓承辦問工地時順便確認有沒有提前。
@@ -91,12 +114,14 @@ export function alertRows(rows, saved, today) {
   const mk = (kind, xs, days, item) => {
     const x = xs[0]
     const a = { kind, case_id: x.case_id, item_id: item ? x.id : null, case_name: x.case_name, case_sort: x.case_sort, name: listNames(xs, '筆'), n: xs.length, amt: sum(xs), days,
-      owner: uniq(xs.map((r) => r.owner)).join('、'), ids: xs.map((r) => r.id) }
-    const s = by.get(alertKey(a)) || {}
+      owner: uniq(xs.map((r) => r.owner)).join('、'), ids: xs.flatMap((r) => r.ids) }
+    // 合成一列的項目，存的時候每一筆都寫；讀的時候取第一個有填的
+    const ss = (item ? x.ids : [null]).map((id) => by.get(alertKey({ ...a, item_id: id }))).filter(Boolean)
+    const s = Object.fromEntries(['action', 'reason', 'resolve_date'].map((f) => [f, ss.map((r) => r[f]).find(Boolean)]))
     const recv = kind === '過期未收'
     return { ...a, action: s.action || '', reason: (recv ? x.receipt_reason : s.reason || uniq(xs.map((r) => r.note)).join('；')) || '',
       // 承辦填的日期已經過了，就等於還沒有新日期
-      date: recv ? (x.latest_receipt_date >= today ? x.latest_receipt_date : null) : s.resolve_date || null, on: s.included_for === next }
+      date: recv ? (x.latest_receipt_date >= today ? x.latest_receipt_date : null) : s.resolve_date || null, on: ss.some((r) => r.included_for === next) }
   }
   const main = rows.filter((r) => !r.side)
   const ready = main.filter((r) => r.st === '可請未請')
@@ -114,14 +139,13 @@ export function alertRows(rows, saved, today) {
   ]
 }
 
-// 給老闆的追蹤表明細：依案件排。同一張發票的土建＋機電合成一列；待工地更新日期的每案（每位承辦）收成一列
+// 給老闆的追蹤表明細：依案件排。土機合併的同名項目在 trackRows 已合成一列；待工地更新日期的每案（每位承辦）收成一列
 const ORDER = ['過期未收', '已請款待收', '可請未請', '已可請款', '業主審核中', '兩週內要請款', '兩週後才請款', '待工地更新日期']
 export function reportRows(rows, today, side = false) {
   const use = rows.filter((r) => 'ABRFC'.includes(r.k) && (side || !r.side))
   const g = new Map()
   for (const r of use) {
-    const key = r.k === 'C' ? ['C', r.case_id, r.ou, r.side].join('|')
-      : merged(r) && r.block_kind !== '其它' ? [r.case_id, r.name.replace(/款|\s/g, ''), r.st, r.bill_date, r.due, r.plan].join('|') : r.id
+    const key = r.k === 'C' ? ['C', r.case_id, r.ou, r.side].join('|') : r.id
     if (!g.has(key)) g.set(key, [])
     g.get(key).push(r)
   }
@@ -143,10 +167,12 @@ export function reportTotals(rows, items, receipts, today, side = false) {
   const { last } = meetings(today)
   const xs = rows.filter((r) => side || !r.side)
   const of = (t, list) => ({ t, n: list.length, amt: sum(list) })
+  // 已請款、已收款的筆數也把土機合併的同名項目算一筆
+  const join = (t, list) => ({ t, n: new Set(list.map((x) => x.key)).size, amt: sum(list) })
   const ok = new Map(items.filter((i) => tracked(i) && (side || !isSide(i))).map((i) => [i.id, i]))
-  const rec = receipts.filter((r) => r.receipt_date >= last && ok.has(r.item_id)).map((r) => ({ amt: Number(r.amount) }))
+  const rec = receipts.filter((r) => r.receipt_date >= last && ok.has(r.item_id)).map((r) => ({ amt: Number(r.amount), key: `${joinKey(ok.get(r.item_id))}|${r.receipt_date}|${merged(ok.get(r.item_id)) ? '' : r.id}` }))
   // 上次會議後請款的也包含已經收齊的
-  const billed = [...ok.values()].filter((i) => i.bill_date >= last).map((i) => ({ amt: Number(i.invoice_amount || 0) }))
-  return [of('兩週內預計請款', xs.filter((r) => r.k === 'A')), of('上次會議後已請款', billed), of('上次會議後已收款', rec),
+  const billed = [...ok.values()].filter((i) => i.bill_date >= last).map((i) => ({ amt: Number(i.invoice_amount || 0), key: `${joinKey(i)}|${i.bill_date}` }))
+  return [of('兩週內預計請款', xs.filter((r) => r.k === 'A')), join('上次會議後已請款', billed), join('上次會議後已收款', rec),
     of('已請款待收', xs.filter((r) => 'BR'.includes(r.k))), { ...of('其中過期未收', xs.filter((r) => r.k === 'B')), red: true }, of('待工地更新日期', xs.filter((r) => r.k === 'C'))]
 }

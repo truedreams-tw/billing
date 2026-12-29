@@ -1,4 +1,4 @@
-import { origDue, dueDate, isOpenAR, isUndecided } from './rules.js'
+import { origDue, dueDate, isOpenAR } from './rules.js'
 
 // 週表 Excel：版面照人工維護的「個案請款進度明細表(新).xlsx」的「總表 (週)」「總表 (週) (機電)」兩張
 // （欄寬、列高、標楷體、框線、底色、A3 橫式列印、頁首都相同），數字用系統資料
@@ -24,6 +24,13 @@ const lines = (text, wid) => String(text || '').split('\n').reduce((n, t) => {
   const w = [...t].reduce((k, ch) => k + (ch.charCodeAt(0) > 0xff ? 2 : 1), 0)
   return n + Math.max(1, Math.ceil(w / Math.floor(wid * 0.83)))
 }, 0)
+// 逾期未收的註解框（原檔在「預定收款日期」右邊，直接顯示也會印出來）：蓋在這一列空著的「實際收款日期、本期收款金額」上
+// 粗體 11 級字，一行高 15pt、全形字寬約 15px；預設字型新細明體 12，一個欄寬單位 8px
+const noteSize = (text, wid) => {
+  const px = (wid[10] + wid[11]) * 8 - 24
+  const n = text.split('\n').reduce((k, t) => k + Math.max(1, Math.ceil([...t].reduce((w, ch) => w + (ch.charCodeAt(0) > 0xff ? 15 : 7.5), 0) / (px - 16))), 0)
+  return n * 15 + 12
+}
 const isSelf = (cat) => /自建/.test(cat || '')
 // 週表列出：算營業額的區塊，加上自建案、修繕（區塊本身有計，但總覽營業額另計）
 const inSheet = (i) => !i.pz_shadow && (i.counts_revenue || (/自建|修繕/.test(i.category || '') && i.block_counts_revenue))
@@ -100,10 +107,10 @@ function contractRows(items0, receipts, unit, mon, sun, asOf) {
       const orig = last(origDue); const exp = last(dueDate) // 黃底看原預定；日期欄寫最新預計
       const late = !!orig && orig < asOf
       const why = [...new Set(is.map((i) => i.receipt_reason).filter(Boolean))].join('、')
-      const delay = late && (exp > orig || why) ? `（原定 ${roc(orig)}${exp > orig ? `，延至 ${roc(exp)}` : '，新日期未定'}${why ? `：${why}` : ''}）` : ''
+      const note = late && (exp > orig || why) ? `原定 ${roc(orig)}，${exp > orig ? `延至 ${roc(exp)}` : '新日期未定'}${why ? `\n${why}` : ''}` : ''
       sub.push({
         pending: is.reduce((s, i) => s + Number(i.invoice_amount || 0) - Number(i.received || 0), 0),
-        billDate: d, billItems: is.map((i) => i.name).join('、') + (delay && `\n${delay}`), expDate: exp, late, newBill: d >= mon && d <= sun,
+        billDate: d, billItems: is.map((i) => i.name).join('、'), expDate: exp, late, note, newBill: d >= mon && d <= sun,
       })
     }
     if (!sub.length) sub.push({})
@@ -128,6 +135,7 @@ export async function weeklyBuffer({ items: items0, receipts: rec0, adj = [], ta
   const ym = mon.slice(0, 7)
   const m = Number(ym.slice(5, 7))
   const yr = ym.slice(0, 4)
+  const notes = {} // 工作表編號 → 註解框
   const revDate = (i) => (basis === '發票日期' ? i.invoice_date || i.bill_date : i.bill_date)
 
   for (const unit of ['土建', '機電']) {
@@ -161,6 +169,11 @@ export async function weeklyBuffer({ items: items0, receipts: rec0, adj = [], ta
       const row = ws.addRow([k + 1, r.name, r.contract, r.changed, null, r.received, r.pending || 0, xdate(r.billDate), r.billItems || null, xdate(r.expDate),
         xdate(r.recDate), r.recAmt ?? null, recItems || null, r.recTerm || null, r.billPct, r.payPct, r.left])
       row.height = 17.25 * Math.max(1, lines(r.name, L.wid[1]), lines(r.billItems, L.wid[8]), lines(recItems, L.wid[12]))
+      if (r.note) {
+        row.height = Math.max(row.height, noteSize(r.note, L.wid))
+        row.getCell(10).note = { texts: [{ text: r.note, font: { name: '細明體', family: 3, charset: 136, size: 11, bold: true, color: { indexed: 81 } } }] }
+        ;(notes[ws.id] ||= []).push({ row: row.number, height: row.height, wid: L.wid })
+      }
       const last = k === rows.length - 1
       const hot = r.newBill || !!r.recDate // 本週請款或收款：整列粗體，該段日期、項目轉紅字
       for (let col = 1; col <= 17; col++) {
@@ -194,12 +207,12 @@ export async function weeklyBuffer({ items: items0, receipts: rec0, adj = [], ta
       const sumB = (f) => [...its, ...adjs].filter((i) => revDate(i) && f(revDate(i))).reduce((s, i) => s + Number(i.invoice_amount || 0), 0)
       const lastWeek = sumR((r) => r.receipt_date >= mon && r.receipt_date <= sun)
       const monthRec = sumR((r) => r.receipt_date.startsWith(ym) && r.receipt_date <= sun)
-      // 當月還會收的：最新預計收款日在當月、還沒過期。已過期又沒有新日期的不算進預估，另列「逾期未定」
+      // 當月還會收的：最新預計收款日在當月、還沒過期。已過期又沒有新日期的不算進預估
       const owe = (f) => its.filter((i) => isOpenAR(i) && f(i))
         .reduce((s, i) => s + Number(i.invoice_amount || 0) - Number(i.received || 0), 0)
       const expMonth = owe((i) => dueDate(i)?.startsWith(ym) && dueDate(i) >= asOf)
       return {
-        lastWeek, monthRec, estMonth: monthRec + expMonth, undecided: owe((i) => isUndecided(i, asOf)), yearRec: sumR((r) => r.receipt_date.startsWith(yr) && r.receipt_date <= sun),
+        lastWeek, monthRec, estMonth: monthRec + expMonth, yearRec: sumR((r) => r.receipt_date.startsWith(yr) && r.receipt_date <= sun),
         monthBill: sumB((d) => d.startsWith(ym)), yearBill: sumB((d) => d.startsWith(yr) && d <= sun),
       }
     }
@@ -223,7 +236,7 @@ export async function weeklyBuffer({ items: items0, receipts: rec0, adj = [], ta
     const under = { bottom: { style: 'thin' } }
     ws.mergeCells(`B${top}:G${top}`); put('B', 0, '非自建案', { h: 'center', border: under })
     ws.mergeCells(`K${top}:L${top}`); put('K', 0, '自建案', { h: 'center', border: under })
-    const left = [['上週收款', n.lastWeek], [`${m}月收款(當月)`, n.monthRec], [`預估${m}月收款`, n.estMonth], ['至目前年度累積收款', n.yearRec], ['逾期未定(不含在預估)', n.undecided]]
+    const left = [['上週收款', n.lastWeek], [`${m}月收款(當月)`, n.monthRec], [`預估${m}月收款`, n.estMonth], ['至目前年度累積收款', n.yearRec]]
     left.forEach(([t, v], k) => { put('B', k + 1, t); put('C', k + 1, v, num); put('D', k + 1, null); put('E', k + 1, null) })
     put('F', 1, `${m}月請款`); put('G', 1, n.monthBill, num)
     put('F', 2, `${m}月目標營業額`); put('G', 2, tgt || '未設定', num)
@@ -241,15 +254,30 @@ export async function weeklyBuffer({ items: items0, receipts: rec0, adj = [], ta
     put('F', 8, '累計目標營業額\n(至當月底)', { red: true }); put('G', 8, tgtYtd || '未設定', { ...num, red: true })
     ws.pageSetup.printArea = `A1:Q${top + 8}`
   }
-  return finish(await wb.xlsx.writeBuffer())
+  return finish(await wb.xlsx.writeBuffer(), notes)
 }
 
 // 活頁簿預設字型改成跟原檔一樣的新細明體 12：Excel 用預設字型換算欄寬，不改的話每一欄都會變窄。ExcelJS 不能設，存檔後直接補
-async function finish(buf) {
+// 註解框也是：ExcelJS 的註解預設隱藏、大小固定，這裡改成一直顯示，並依文字和列高排好位置
+const noteVml = (id, list) => `<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
+<o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="${id}"/></o:shapelayout>
+<v:shapetype id="_x0000_t202" coordsize="21600,21600" o:spt="202" path="m,l,21600r21600,l21600,xe"><v:stroke joinstyle="miter"/><v:path gradientshapeok="t" o:connecttype="rect"/></v:shapetype>
+${list.map(({ row, height, wid }, k) => `<v:shape id="_x0000_s${id * 1024 + k + 1}" type="#_x0000_t202" style="position:absolute;z-index:${k + 1};visibility:visible;mso-wrap-style:tight" fillcolor="#ffffe1" o:insetmode="auto">
+<v:fill color2="#ffffe1"/><v:shadow color="none [81]" obscured="t"/><v:path o:connecttype="none"/>
+<v:textbox style="mso-direction-alt:auto"><div style="text-align:left"></div></v:textbox>
+<x:ClientData ObjectType="Note"><x:MoveWithCells/><x:SizeWithCells/><x:Anchor>10, 10, ${row - 1}, 2, 11, ${Math.floor(wid[11] * 8) - 10}, ${row - 1}, ${Math.floor(height * 96 / 72) - 2}</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>${row - 1}</x:Row><x:Column>9</x:Column><x:Visible/></x:ClientData></v:shape>`).join('\n')}
+</xml>`
+async function finish(buf, notes) {
   const JSZip = (await import('jszip')).default
   const zip = await JSZip.loadAsync(buf)
   const st = await zip.file('xl/styles.xml').async('string')
   zip.file('xl/styles.xml', st.replace(/<font>.*?<\/font>/s, '<font><sz val="12"/><color theme="1"/><name val="新細明體"/><family val="1"/><charset val="136"/></font>'))
+  for (const [id, list] of Object.entries(notes)) {
+    zip.file(`xl/drawings/vmlDrawing${id}.vml`, noteVml(Number(id), list))
+    // ExcelJS 會漏寫 cellComments（它把 asDisplayed 拼錯），列印才看得到註解框，所以在這裡補
+    const p = `xl/worksheets/sheet${id}.xml`
+    zip.file(p, (await zip.file(p).async('string')).replace('<pageSetup ', '<pageSetup cellComments="asDisplayed" '))
+  }
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' })
 }
 

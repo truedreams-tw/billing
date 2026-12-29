@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { meetings, trackRows, nextRows, alertRows, reportRows, reportTotals } from './track.js'
-import { statusOf, isUndecided } from './rules.js'
+import { statusOf } from './rules.js'
 
 const T = '2026-12-29'
 const cases = [{ id: 'A' }, { id: 'B' }]
@@ -40,8 +40,6 @@ test('過期未收：逾期看原預定，延後的寫明原定與延至', () =>
   const b = { bill_date: '2026-11-01', invoice_date: '2026-11-01', invoice_amount: 100, received: 0 }
   const x = one({ ...b, expected_receipt_date: '2026-11-20', latest_receipt_date: '2027-01-05', receipt_reason: '等使照' })
   assert.deepEqual([x.k, x.lateDays, x.note], ['B', 39, '原定 115/11/20，延至 116/1/5；等使照'])
-  assert.equal(isUndecided(x, T), false)
-  assert.equal(isUndecided({ ...x, latest_receipt_date: '2026-12-05' }, T), true)
   assert.equal(statusOf(x, T).t, '過期 39 天未收')
   assert.equal(one({ ...b, expected_receipt_date: '2027-01-30' }).k, 'R')
   assert.equal(statusOf({ ...b, expected_receipt_date: '2027-01-30' }, T).t, '已請款未收') // 還沒到期就不催
@@ -71,7 +69,26 @@ test('追蹤表：待更新的每案一列、灰底；預設不含自建；發�
 test('土機合併：同名的土建＋機電合成一列', () => {
   const m = { case_mode: '土機合併', forecast_date: T, name: '一樓版款' }
   const r = reportRows(trackRows([it(1, m), it(2, { ...m, unit: '機電', name: '一樓版' })], cases, T), T)
-  assert.deepEqual(r.map((x) => [x.n, x.amt, x.name]), [[2, 200, '一樓版款']])
+  assert.deepEqual(r.map((x) => [x.n, x.amt, x.name]), [[1, 200, '一樓版款']])
+})
+test('土機合併：每週追蹤合成一列，日期或狀態不同才分開並標明哪一邊', () => {
+  const m = { case_mode: '土機合併', name: '一樓版款' }; const e = { ...m, unit: '機電', block_id: 2 }
+  const go = (a, b) => trackRows([it(1, { ...m, ...a }), it(2, { ...e, ...b })], cases, T).map((r) => [r.k, r.ids, r.amt, r.tag])
+  for (const d of ['2026-12-01', T, '2027-06-01']) assert.deepEqual(go({ forecast_date: d }, { forecast_date: d }).map((r) => r.slice(1)), [[[1, 2], 200, '']])
+  assert.deepEqual(go({ forecast_date: '2026-12-01' }, { forecast_date: '2026-12-02' }), [['C', [1], 100, '土建'], ['C', [2], 100, '機電']])
+  assert.equal(go({ track_state: '可請款', ready_date: T, forecast_date: T }, { track_state: '可請款', ready_date: '2026-12-28' }).length, 1)
+  const b = { bill_date: '2026-11-01', invoice_date: '2026-11-01', invoice_amount: 60, received: 0, expected_receipt_date: '2026-12-20' }
+  assert.deepEqual(go(b, b), [['B', [1, 2], 120, '']])
+  assert.equal(go(b, { ...b, received: 60 }).length, 1) // 一邊收齊就只剩另一邊
+  assert.equal(go(b, { ...b, latest_receipt_date: '2027-01-31' }).length, 2)
+  assert.equal(trackRows([it(1, { ...m, case_mode: '土機分開', forecast_date: T }), it(2, { ...e, case_mode: '土機分開', forecast_date: T })], cases, T).length, 2)
+  assert.equal(trackRows([it(1, { ...m, ...b, receipt_reason: '等使照' }), it(2, { ...e, ...b, invoice_date: '2026-11-05', receipt_reason: '等使照' })], cases, T)[0].note, '等使照；發票日 115/11/5')
+  // 異常也是一列；其中一筆存過的對策、列入都讀得到
+  const rs = trackRows([it(1, { ...m, ...b }), it(2, { ...e, ...b })], cases, T)
+  const al = alertRows(rs, [{ kind: '過期未收', case_id: 'A', item_id: 2, action: '催款', included_for: '2026-12-31' }], T)
+  assert.deepEqual(al.map((a) => [a.item_id, a.ids, a.amt, a.action, a.on]), [[1, [1, 2], 120, '催款', true]])
+  const k = reportTotals(rs, [it(1, { ...m, ...b, bill_date: T }), it(2, { ...e, ...b, bill_date: T })], [{ id: 1, item_id: 1, receipt_date: T, amount: 5 }, { id: 2, item_id: 2, receipt_date: T, amount: 6 }], T)
+  assert.deepEqual(k.slice(1, 5).map((x) => [x.n, x.amt]), [[1, 120], [1, 11], [1, 120], [1, 120]])
 })
 test('六個總數', () => {
   const k = reportTotals(rows, many, [{ item_id: 5, receipt_date: '2026-12-25', amount: 7 }, { item_id: 5, receipt_date: '2026-12-01', amount: 9 }], T)

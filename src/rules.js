@@ -44,8 +44,6 @@ export const dueDate = (i) => i.latest_receipt_date || i.expected_receipt_date |
 export const UNPAID_DAYS = 30
 export const isLateUnpaid = (i, today) => isOpenAR(i) && (origDue(i) ? origDue(i) < today : i.bill_date < addDays(today, -UNPAID_DAYS))
 export const unpaidLateDays = (i, today) => (origDue(i) ? dayDiff(today, origDue(i)) : null)
-// 逾期未定：連最新預計收款日也過了（或沒填），不知道何時會收到。不計入當月預估收款，另外列出金額
-export const isUndecided = (i, today) => isLateUnpaid(i, today) && !(dueDate(i) >= today)
 // 營業額歸月日期：依設定採發票日期或請款日；缺發票日期時改用請款日
 export const revDate = (i, basis) => (basis === '發票日期' ? i.invoice_date || i.bill_date : i.bill_date)
 export const usesFallbackDate = (i, basis) => basis === '發票日期' && !!i.bill_date && !i.invoice_date

@@ -4,8 +4,8 @@ import { DateField, TextField, Dialog } from '../ui.jsx'
 import { useOp, SaveButtons } from './caseParts.jsx'
 import { ownerUnit } from '../track.js'
 
-// 承辦問完工地的結果：改新日期／已可請款／已送件審核中／暫時無法請款（要寫原因）
-const KINDS = [['改日期', '改新日期'], ['可請款', '已可請款'], ['已送件', '已送件審核中'], ['暫時無法', '暫時無法請款']]
+// 承辦問完工地的結果：還沒好有新日期／已可請款／已送件審核中／還沒好日期未定（要寫原因）。畫面分兩種「還沒好」，只看工地給不給得出日期
+const KINDS = [['改日期', '還沒好，有新日期'], ['可請款', '已可請款'], ['已送件', '已送件審核中'], ['暫時無法', '還沒好，日期未定']]
 function useReply(rows, onSaved) {
   const o = useOp()
   const [f, setF0] = useState({ kind: '', date: null, note: '' })
@@ -19,7 +19,7 @@ function useReply(rows, onSaved) {
     else if (f.kind === '改日期' && f.date < todayISO()) p.push(['date', '新日期不能早於今天'])
     if (f.kind === '暫時無法' && !f.note.trim()) p.push(['note', '請填原因'])
     if (p.length) return o.fail(p)
-    return o.run('track_reply', { p_ids: rows.map((r) => r.id), p_kind: f.kind, p_date: f.kind === '改日期' ? f.date : null, p_note: f.note || null }, done)
+    return o.run('track_reply', { p_ids: rows.flatMap((r) => r.ids), p_kind: f.kind, p_date: f.kind === '改日期' ? f.date : null, p_note: f.note || null }, done)
   }
   const body = <>
     <div className="grp" role="group" aria-label="問到的結果">{KINDS.map(([k, t]) => <button key={k} type="button" className="cz-btn cz-btn--sm" aria-pressed={f.kind === k} onClick={() => setF({ kind: k })}>{t}</button>)}</div>
@@ -61,13 +61,15 @@ export function AlertDialog({ a, item, today, onClose, onSaved }) {
     else if (f.date && f.date < today && f.date !== init.date) p.push(['date', '日期不能早於今天'])
     if (recv && f.date && !f.reason.trim()) p.push(['reason', '改收款日請寫原因'])
     if (p.length) return o.fail(p)
-    return o.run('save_alert', { p_kind: a.kind, p_case: a.case_id, p_item: a.item_id, p_reason: f.reason || null, p_action: f.action || null, p_date: f.date }, done)
+    const arg = (id) => ({ p_kind: a.kind, p_case: a.case_id, p_item: id, p_reason: f.reason || null, p_action: f.action || null, p_date: f.date })
+    // 土機合併的同名項目，土建、機電一起更新
+    return o.run('save_alert', arg(a.item_id), done, a.item_id ? a.ids.filter((id) => id !== a.item_id).map(arg) : [])
   }
   return (
     <Dialog title={`${a.kind}：${a.case_name}`} onClose={onClose} dirty={JSON.stringify(f) !== JSON.stringify(init)} err={o.err} actions={(close) => <SaveButtons o={o} closeIt={close} label="儲存" onSave={save} onOk={done} />}>
       <p>{a.name}　{money(a.amt)}</p>
       {recv && item && <p className="muted">請款日 {fmtDate(item.bill_date)}・原預定收款日 {fmtDate(item.expected_receipt_date) || '未填'}（不會改動，用來算過期天數）</p>}
-      <DateField label={recv ? '最新預計收款日' : '預計解決日'} value={f.date} onChange={(date) => setF({ date })} error={o.at.date} hint={recv ? '業主還沒給日期就留空，金額會列在「逾期未定」，不算進當月預估' : ''} />
+      <DateField label={recv ? '最新預計收款日' : '預計解決日'} value={f.date} onChange={(date) => setF({ date })} error={o.at.date} hint={recv ? '業主還沒給日期就留空，這筆不會算進當月預估收款' : ''} />
       <TextField label="原因" multiline value={f.reason} onChange={(reason) => setF({ reason })} error={o.at.reason} />
       <TextField label="對策" multiline value={f.action} onChange={(action) => setF({ action })} />
     </Dialog>

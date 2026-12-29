@@ -55,31 +55,41 @@ export default function Track({ profile, params }) {
   const nexts = nextRows(shown).sort((a, b) => (a.case_sort ?? 999) - (b.case_sort ?? 999) || (a.ou < b.ou ? 1 : -1))
   const noDate = shown.filter((r) => r.k === 'Z').length
   const total = (xs) => money(xs.reduce((s, r) => s + r.amt, 0))
-  const byId = new Map(rows.map((r) => [r.id, r]))
-  const asks = isAdmin ? refs.filter((r) => r.ask && !r.answer && byId.get(r.item_id) && !byId.get(r.item_id).bill_date) : []
-  const shownIds = new Set(shown.map((r) => r.id))
+  const byId = new Map(rows.flatMap((r) => r.ids.map((id) => [id, r])))
+  // 土機合併的同一項目，土建、機電各有一筆週報參考時只問一次
+  const asks = []
+  for (const r of isAdmin ? refs : []) {
+    const row = r.ask && !r.answer && byId.get(r.item_id)
+    if (!row || row.bill_date) continue
+    const same = asks.find((a) => byId.get(a.item_id) === row)
+    if (same) same.all.push(r.id); else asks.push({ ...r, all: [r.id] })
+  }
+  const shownIds = new Set(shown.flatMap((r) => r.ids))
   const al = als.filter((a) => a.ids.some((id) => shownIds.has(id)))
   // 現場參考：這個項目最近的工地回報或週報，沒有就用整案說明
   const refOf = (r) => {
-    const s = reports.find((x) => x.item_id === r.id)
+    const s = reports.find((x) => r.ids.includes(x.item_id))
     if (s) return `${fmtMD(tsDay(s.created_at))} 工地回報（${s.reporter_name}）：${s.status}${s.new_date ? ` ${fmtDate(s.new_date)}` : ''}${s.reason ? `，${s.reason}` : ''}`
-    const x = refs.find((y) => y.item_id === r.id) || refs.find((y) => !y.item_id && y.case_id === r.case_id && (!y.unit || y.unit === r.ou))
+    const x = refs.find((y) => r.ids.includes(y.item_id)) || refs.find((y) => !y.item_id && y.case_id === r.case_id && (!y.unit || y.unit === r.ou))
     return x ? `${fmtMD(x.report_date)} 週報：${x.note}` : ''
   }
-  const act = async (fn, args, done) => {
+  const answer = async (a, yes, done) => {
     setMsg('')
-    const r = await runOp(fn, args, newOpId())
-    if (r.ok) { setMsg(done); reload() } else setMsg(`沒有存好：${r.error}`)
+    for (const id of a.all) {
+      const r = await runOp('answer_ref', { p_id: id, p_yes: yes }, newOpId())
+      if (!r.ok) { setMsg(`沒有存好：${r.error}`); reload(); return }
+    }
+    setMsg(done); reload()
   }
   const include = async (list, on) => {
     const mark = (v) => setInc((x) => ({ ...x, ...Object.fromEntries(list.map((a) => [alertKey(a), v])) }))
     mark(on); setMsg('')
-    const r = await runOp('include_alerts', { p_meeting: mt.next, p_on: on, p_rows: list.map(({ kind, case_id, item_id }) => ({ kind, case_id, item_id })) }, newOpId())
+    const r = await runOp('include_alerts', { p_meeting: mt.next, p_on: on, p_rows: list.flatMap(({ kind, case_id, item_id, ids }) => (item_id ? ids : [null]).map((id) => ({ kind, case_id, item_id: id }))) }, newOpId())
     if (!r.ok) { mark(!on); setMsg(`沒有存好：${r.error}`) }
   }
   const saved = (t) => { setDlg(null); setMsg(t); reload() }
   const sec = (k) => !f.g || f.g === k
-  const p = { today, canEdit, refOf, onReply: (r) => setDlg({ t: 'reply', rows: [r] }), onAlert: (r) => setDlg({ t: 'alert', a: als.find((a) => a.kind === '過期未收' && a.item_id === r.id) || sideAlert(r, alerts, today) }) }
+  const p = { today, canEdit, refOf, onReply: (r) => setDlg({ t: 'reply', rows: [r] }), onAlert: (r) => setDlg({ t: 'alert', a: als.find((a) => a.kind === '過期未收' && a.ids.includes(r.id)) || sideAlert(r, alerts, today) }) }
   const left = C.filter((r) => !r.done)
   return (
     <>
@@ -105,8 +115,8 @@ export default function Track({ profile, params }) {
         <section className="askp"><h2>請您確認：從週報看可能已可請款（{asks.length}）</h2><p className="muted">推測的，或比內控提前的項目。按「可請款」就會列進要請款清單。只有管理者看得到。</p>
           {asks.map((a) => { const r = byId.get(a.item_id); return (
             <div className="q" key={a.id}><span><b>{r.case_name}</b> {r.ou}｜{r.name}｜{money(r.amt)} {early(r, a)}<br /><span className="muted">{fmtMD(a.report_date)} 週報：{a.note}</span></span>
-              <button type="button" className="cz-btn cz-btn--sm" onClick={() => act('answer_ref', { p_id: a.id, p_yes: true }, `${r.case_name}：已列為可請款`)}>可請款</button>
-              <button type="button" className="cz-btn cz-btn--sm" onClick={() => act('answer_ref', { p_id: a.id, p_yes: false }, `${r.case_name}：先不列入`)}>還不行</button></div>) })}
+              <button type="button" className="cz-btn cz-btn--sm" onClick={() => answer(a, true, `${r.case_name}：已列為可請款`)}>可請款</button>
+              <button type="button" className="cz-btn cz-btn--sm" onClick={() => answer(a, false, `${r.case_name}：先不列入`)}>還不行</button></div>) })}
         </section>)}
 
       {!f.g && <Alerts list={al} isAdmin={isAdmin} canEdit={canEdit} refOf={(a) => refOf(byId.get(a.ids[0]))} onInclude={include} onFill={(a) => setDlg({ t: 'alert', a })} ask={ask} />}
@@ -116,10 +126,10 @@ export default function Track({ profile, params }) {
         {C.length > 0 && <div className="cg">{groups(C).map((g) => <CaseGroup key={`${g[0].case_id}|${g[0].ou}`} g={g} manager={cases.find((c) => c.id === g[0].case_id)?.site_manager} today={today} canEdit={canEdit} refOf={refOf} onSaved={saved} />)}</div>}</Section>}
       {!f.g && nexts.length > 0 && (
         <section><details className="wk" key={owner} open={owner !== 'all'}><summary>各案下一期（{nexts.length}）</summary>
-          <p className="muted">問工地時順便確認有沒有提前。沒有提前就不用動；有提前再按「回覆進度」改日期或選已可請款。</p>
+          <p className="muted">問工地時順便確認有沒有提前。沒有提前就不用動；有提前再按「回覆進度」，選已可請款或填新日期。</p>
           <NextList rows={nexts} canEdit={canEdit} refOf={refOf} onReply={(r) => setDlg({ t: 'reply', rows: r.items })} /></details></section>)}
       {!f.g && F.length > 0 && <section><details className="wk"><summary>日期剛更新，兩週後才到期（{F.length}）</summary>
-        {F.map((r) => <p key={r.id} className="f-line"><b>{r.case_name}</b> {r.unit}｜{r.name}｜{fmtDate(r.plan)}｜{money(r.amt)}{r.note && <span className="muted">　{r.note}</span>}</p>)}</details></section>}
+        {F.map((r) => <p key={r.id} className="f-line"><b>{r.case_name}</b> {r.both ? '' : r.unit}｜{r.name}｜{fmtDate(r.plan)}｜{money(r.amt)}{r.note && <span className="muted">　{r.note}</span>}</p>)}</details></section>}
       {!f.g && noDate > 0 && <p className="muted">另有 {noDate} 筆還沒有預估請款日，不列在這裡，<a href="#/cases?t=nofc">到案件頁看</a>。</p>}
 
       {dlg?.t === 'reply' && <ReplyDialog rows={dlg.rows} onClose={() => setDlg(null)} onSaved={saved} />}
@@ -131,8 +141,8 @@ export default function Track({ profile, params }) {
 }
 const addD = (d) => { const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() + 14); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}` }
 // 自建案、修繕的過期未收不列異常，但一樣可以填新日期
-const sideAlert = (r, alerts, today) => ({ kind: '過期未收', case_id: r.case_id, item_id: r.id, ids: [r.id], case_name: r.case_name, name: r.name, amt: r.amt, days: r.lateDays ?? r.billed, reason: r.receipt_reason || '',
-  date: r.latest_receipt_date >= today ? r.latest_receipt_date : null, action: alerts.find((a) => alertKey(a) === `過期未收|${r.case_id}|${r.id}`)?.action || '' })
+const sideAlert = (r, alerts, today) => ({ kind: '過期未收', case_id: r.case_id, item_id: r.id, ids: r.ids, case_name: r.case_name, name: r.name, amt: r.amt, days: r.lateDays ?? r.billed, reason: r.receipt_reason || '',
+  date: r.latest_receipt_date >= today ? r.latest_receipt_date : null, action: alerts.find((a) => a.kind === '過期未收' && r.ids.includes(a.item_id) && a.action)?.action || '' })
 const early = (r, a) => {
   if (!r.forecast_date) return <span className="cz-tag">沒有內控日期</span>
   const n = Math.round((new Date(r.forecast_date) - new Date(a.report_date)) / 864e5)
@@ -142,7 +152,8 @@ const groups = (xs) => { const m = new Map(); xs.forEach((r) => { const k = `${r
 
 const Section = ({ t, n, hint, children }) => <section><h2>{t}（{n}）</h2><p className="muted">{hint}</p>{n ? children : <p className="ok none">✓ 沒有項目</p>}</section>
 const Who = ({ r }) => <span className="who">{r.ou !== r.unit || r.case_mode === '土機合併' ? '土建＋機電' : r.ou}・承辦 {r.owner || <span className="none-o">未指定</span>}</span>
-const hrefOf = (r) => `#/case/${encodeURIComponent(r.case_id)}?item=${r.id}${r.unit === '機電' ? '&u=機電' : ''}`
+// 合成一列的開「土建＋機電合併」頁籤並先勾好，直接按批次請款／收款就能一起登打
+const hrefOf = (r) => `#/case/${encodeURIComponent(r.case_id)}?${r.ids.length > 1 ? `u=合併&sel=${r.ids.join(',')}` : `item=${r.id}${r.unit === '機電' ? '&u=機電' : ''}`}`
 
 function List({ rows, k, today, canEdit, refOf, onReply, onAlert }) {
   const isA = k === 'A'
@@ -157,7 +168,7 @@ function List({ rows, k, today, canEdit, refOf, onReply, onAlert }) {
             const n = isA && r.plan ? Math.round((new Date(r.plan) - new Date(today)) / 864e5) : null
             return (
               <tr key={r.id}>
-                <td className="lead">{r.name}{r.ou !== r.unit && <> <span className="cz-tag">{r.unit}</span></>}</td>
+                <td className="lead">{r.name}{r.tag && <> <span className="cz-tag">{r.tag}</span></>}</td>
                 <td className="half" data-l={isA ? '預估請款日' : '最新預計收款日'}>{isA ? (n < 0 ? <span className="muted">原 {fmtDate(r.plan)}</span> : fmtDate(r.plan) || <span className="muted">未填</span>)
                   : r.due >= today ? fmtDate(r.due) : <span className="none-o">未定</span>}{!isA && <small className="dsub">原定 {fmtDate(r.orig) || '未填'}</small>}</td>
                 <td className="num half" data-l={isA ? '應請金額' : '未收金額'}>{money(r.amt)}</td>
@@ -214,7 +225,7 @@ function CaseGroup({ g, manager, today, canEdit, refOf, onSaved }) {
           {canEdit && <label className="it"><input type="checkbox" checked={sel.size === g.length} onChange={(e) => setSel(new Set(e.target.checked ? g.map((r) => r.id) : []))} /><b>全選</b></label>}
           {g.map((r) => (
             <label className="it" key={r.id}>{canEdit ? <input type="checkbox" checked={sel.has(r.id)} onChange={(e) => pick(r.id, e.target.checked)} /> : <span />}
-              <span>{r.name}{r.ou !== r.unit && <> <span className="cz-tag">{r.unit}</span></>}</span><span className="r">{money(r.amt)}</span><span>原定 {fmtDate(r.plan)}</span>
+              <span>{r.name}{r.tag && <> <span className="cz-tag">{r.tag}</span></>}</span><span className="r">{money(r.amt)}</span><span>原定 {fmtDate(r.plan)}</span>
               <span>{r.track_state === '暫時無法' ? <><span className={`cz-tag cz-tag--${r.done ? 'warning' : 'muted'}`}>{r.done ? '本週已回' : `${fmtMD(tsDay(r.track_at))} 回覆`}</span> {r.note}</> : <span className="muted">過期 {Math.round((new Date(today) - new Date(r.plan)) / 864e5)} 天</span>}</span></label>))}
           {canEdit && <ReplyForm rows={picked} onSaved={onSaved} />}
         </div>)}
