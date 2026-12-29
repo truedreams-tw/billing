@@ -107,7 +107,8 @@ const listNames = (xs, unit) => {
 const sum = (xs) => xs.reduce((s, x) => s + x.amt, 0)
 export const alertKey = (a) => `${a.kind}|${a.case_id}|${a.item_id || 0}`
 
-// 本週異常。saved＝track_alerts（承辦填的原因、對策、預計解決日，管理者列入哪次會議）
+// 本週異常。saved＝track_alerts（承辦填的原因、預計解決日，管理者列入哪次會議）。
+// 進度落差過大預設每案一列；承辦按「分開填」（整案那列 split）就每筆一列
 export function alertRows(rows, saved, today) {
   const { next } = meetings(today)
   const by = new Map(saved.map((a) => [alertKey(a), a]))
@@ -117,9 +118,9 @@ export function alertRows(rows, saved, today) {
       owner: uniq(xs.map((r) => r.owner)).join('、'), ids: xs.flatMap((r) => r.ids) }
     // 合成一列的項目，存的時候每一筆都寫；讀的時候取第一個有填的
     const ss = (item ? x.ids : [null]).map((id) => by.get(alertKey({ ...a, item_id: id }))).filter(Boolean)
-    const s = Object.fromEntries(['action', 'reason', 'resolve_date'].map((f) => [f, ss.map((r) => r[f]).find(Boolean)]))
+    const s = Object.fromEntries(['reason', 'resolve_date'].map((f) => [f, ss.map((r) => r[f]).find(Boolean)]))
     const recv = kind === '過期未收'
-    return { ...a, action: s.action || '', reason: (recv ? x.receipt_reason : s.reason || uniq(xs.map((r) => r.note)).join('；')) || '',
+    return { ...a, multi: !item && xs.length > 1, split: item && kind === '進度落差過大', reason: (recv ? x.receipt_reason : s.reason || uniq(xs.map((r) => r.note)).join('；')) || '',
       // 承辦填的日期已經過了，就等於還沒有新日期
       date: recv ? (x.latest_receipt_date >= today ? x.latest_receipt_date : null) : s.resolve_date || null, on: ss.some((r) => r.included_for === next) }
   }
@@ -134,7 +135,11 @@ export function alertRows(rows, saved, today) {
   const big = (a, b) => b.amt - a.amt
   return [
     ...ready.map((r) => mk('可請未請', [r], r.ready, true)).sort(big),
-    ...[...gap.values()].map((xs) => mk('進度落差過大', xs, Math.max(...xs.map((r) => dayDiff(today, r.forecast_date))), false)).sort(big),
+    ...[...gap.values()].sort((a, b) => sum(b) - sum(a)).flatMap((xs) => {
+      const late = (r) => dayDiff(today, r.forecast_date)
+      const apart = by.get(alertKey({ kind: '進度落差過大', case_id: xs[0].case_id }))?.split
+      return apart ? xs.map((r) => mk('進度落差過大', [r], late(r), true)).sort(big) : [mk('進度落差過大', xs, Math.max(...xs.map(late)), false)]
+    }),
     ...main.filter((r) => r.k === 'B').map((r) => mk('過期未收', [r], r.lateDays ?? r.billed, true)).sort(big),
   ]
 }

@@ -39,15 +39,15 @@ export async function trackBuffer({ alerts, rows, totals, meeting, today, side }
   const title = (r, t) => { wide(r, t, { size: 14, bold: true }); ws.getRow(r).height = 28 }
 
   title(5, '本週異常（工管提報）')
-  head(6, ['工地別', '項目', '金額', '異常', '天數', '負責人', '預計解決日', '原因', '', '對策']); ws.mergeCells('H6:I6')
+  head(6, ['工地別', '項目', '金額', '異常', '天數', '負責人', '預計解決日', '原因/處理情形', '', '']); ws.mergeCells('H6:J6')
   let r = 7
   if (!alerts.length) { wide(r, '本週沒有異常'); r++ }
   for (const a of alerts) {
     const c = { h: 'center', wrap: true }
     put(r, 1, a.case_name, c); put(r, 2, a.name, { wrap: true }); put(r, 3, Math.round(a.amt), { fmt: '#,##0' })
     put(r, 4, a.kind, { ...c, bold: true, color: RED }); put(r, 5, a.days, { ...c, color: RED }); put(r, 6, a.owner, c)
-    put(r, 7, xdate(a.date), { ...c, fmt: ROCFMT }); put(r, 8, a.reason, { wrap: true }); put(r, 9, null); ws.mergeCells(r, 8, r, 9); put(r, 10, a.action, { wrap: true })
-    ws.getRow(r).height = 17 * Math.max(lines(a.name, 44), lines(a.owner, 11), lines(a.reason, 30), lines(a.action, 54)) + 8
+    put(r, 7, xdate(a.date), { ...c, fmt: ROCFMT }); put(r, 8, a.reason, { wrap: true }); put(r, 9, null); put(r, 10, null); ws.mergeCells(r, 8, r, 10)
+    ws.getRow(r).height = 17 * Math.max(lines(a.name, 44), lines(a.owner, 11), lines(a.reason, 84)) + 8
     r++
   }
   wide(r, DAYS_NOTE, { size: 11, color: 'FF595959' })

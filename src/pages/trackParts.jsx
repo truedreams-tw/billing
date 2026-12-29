@@ -51,7 +51,7 @@ export function ReplyDialog({ rows, onClose, onSaved }) {
 export function AlertDialog({ a, item, today, onClose, onSaved }) {
   const o = useOp()
   const recv = a.kind === '過期未收'
-  const init = { reason: a.reason || '', action: a.action || '', date: a.date || null }
+  const init = { reason: a.reason || '', date: a.date || null }
   const [f, setF0] = useState(init)
   const setF = (x) => { setF0((y) => ({ ...y, ...x })); o.clear() }
   const done = () => onSaved(`${a.case_name}：已更新`)
@@ -61,7 +61,7 @@ export function AlertDialog({ a, item, today, onClose, onSaved }) {
     else if (f.date && f.date < today && f.date !== init.date) p.push(['date', '日期不能早於今天'])
     if (recv && f.date && !f.reason.trim()) p.push(['reason', '改收款日請寫原因'])
     if (p.length) return o.fail(p)
-    const arg = (id) => ({ p_kind: a.kind, p_case: a.case_id, p_item: id, p_reason: f.reason || null, p_action: f.action || null, p_date: f.date })
+    const arg = (id) => ({ p_kind: a.kind, p_case: a.case_id, p_item: id, p_reason: f.reason || null, p_date: f.date })
     // 土機合併的同名項目，土建、機電一起更新
     return o.run('save_alert', arg(a.item_id), done, a.item_id ? a.ids.filter((id) => id !== a.item_id).map(arg) : [])
   }
@@ -70,8 +70,7 @@ export function AlertDialog({ a, item, today, onClose, onSaved }) {
       <p>{a.name}　{money(a.amt)}</p>
       {recv && item && <p className="muted">請款日 {fmtDate(item.bill_date)}・原預定收款日 {fmtDate(item.expected_receipt_date) || '未填'}（不會改動，用來算過期天數）</p>}
       <DateField label={recv ? '最新預計收款日' : '預計解決日'} value={f.date} onChange={(date) => setF({ date })} error={o.at.date} hint={recv ? '業主還沒給日期就留空，這筆不會算進當月預估收款' : ''} />
-      <TextField label="原因" multiline value={f.reason} onChange={(reason) => setF({ reason })} error={o.at.reason} />
-      <TextField label="對策" multiline value={f.action} onChange={(action) => setF({ action })} />
+      <TextField label="原因/處理情形" multiline value={f.reason} onChange={(reason) => setF({ reason })} error={o.at.reason} hint="例如：等使照，1/15 核發後請業主付款" />
     </Dialog>
   )
 }
