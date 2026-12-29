@@ -4,8 +4,8 @@ import { DateField, TextField, Dialog } from '../ui.jsx'
 import { useOp, SaveButtons } from './caseParts.jsx'
 import { ownerUnit } from '../track.js'
 
-// 承辦問完工地的結果：改新日期／已可請款／已送件審核中／暫時無法請款（要寫原因）
-const KINDS = [['改日期', '改新日期'], ['可請款', '已可請款'], ['已送件', '已送件審核中'], ['暫時無法', '暫時無法請款']]
+// 承辦問完工地的結果：還沒好有新日期／已可請款／已送件審核中／還沒好日期未定（要寫原因）。畫面分兩種「還沒好」，只看工地給不給得出日期
+const KINDS = [['改日期', '還沒好，有新日期'], ['可請款', '已可請款'], ['已送件', '已送件審核中'], ['暫時無法', '還沒好，日期未定']]
 function useReply(rows, onSaved) {
   const o = useOp()
   const [f, setF0] = useState({ kind: '', date: null, note: '' })

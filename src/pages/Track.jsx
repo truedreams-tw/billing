@@ -116,7 +116,7 @@ export default function Track({ profile, params }) {
         {C.length > 0 && <div className="cg">{groups(C).map((g) => <CaseGroup key={`${g[0].case_id}|${g[0].ou}`} g={g} manager={cases.find((c) => c.id === g[0].case_id)?.site_manager} today={today} canEdit={canEdit} refOf={refOf} onSaved={saved} />)}</div>}</Section>}
       {!f.g && nexts.length > 0 && (
         <section><details className="wk" key={owner} open={owner !== 'all'}><summary>各案下一期（{nexts.length}）</summary>
-          <p className="muted">問工地時順便確認有沒有提前。沒有提前就不用動；有提前再按「回覆進度」改日期或選已可請款。</p>
+          <p className="muted">問工地時順便確認有沒有提前。沒有提前就不用動；有提前再按「回覆進度」，選已可請款或填新日期。</p>
           <NextList rows={nexts} canEdit={canEdit} refOf={refOf} onReply={(r) => setDlg({ t: 'reply', rows: r.items })} /></details></section>)}
       {!f.g && F.length > 0 && <section><details className="wk"><summary>日期剛更新，兩週後才到期（{F.length}）</summary>
         {F.map((r) => <p key={r.id} className="f-line"><b>{r.case_name}</b> {r.unit}｜{r.name}｜{fmtDate(r.plan)}｜{money(r.amt)}{r.note && <span className="muted">　{r.note}</span>}</p>)}</details></section>}
