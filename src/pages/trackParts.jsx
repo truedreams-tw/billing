@@ -19,7 +19,7 @@ function useReply(rows, onSaved) {
     else if (f.kind === '改日期' && f.date < todayISO()) p.push(['date', '新日期不能早於今天'])
     if (f.kind === '暫時無法' && !f.note.trim()) p.push(['note', '請填原因'])
     if (p.length) return o.fail(p)
-    return o.run('track_reply', { p_ids: rows.map((r) => r.id), p_kind: f.kind, p_date: f.kind === '改日期' ? f.date : null, p_note: f.note || null }, done)
+    return o.run('track_reply', { p_ids: rows.flatMap((r) => r.ids), p_kind: f.kind, p_date: f.kind === '改日期' ? f.date : null, p_note: f.note || null }, done)
   }
   const body = <>
     <div className="grp" role="group" aria-label="問到的結果">{KINDS.map(([k, t]) => <button key={k} type="button" className="cz-btn cz-btn--sm" aria-pressed={f.kind === k} onClick={() => setF({ kind: k })}>{t}</button>)}</div>
@@ -61,7 +61,9 @@ export function AlertDialog({ a, item, today, onClose, onSaved }) {
     else if (f.date && f.date < today && f.date !== init.date) p.push(['date', '日期不能早於今天'])
     if (recv && f.date && !f.reason.trim()) p.push(['reason', '改收款日請寫原因'])
     if (p.length) return o.fail(p)
-    return o.run('save_alert', { p_kind: a.kind, p_case: a.case_id, p_item: a.item_id, p_reason: f.reason || null, p_action: f.action || null, p_date: f.date }, done)
+    const arg = (id) => ({ p_kind: a.kind, p_case: a.case_id, p_item: id, p_reason: f.reason || null, p_action: f.action || null, p_date: f.date })
+    // 土機合併的同名項目，土建、機電一起更新
+    return o.run('save_alert', arg(a.item_id), done, a.item_id ? a.ids.filter((id) => id !== a.item_id).map(arg) : [])
   }
   return (
     <Dialog title={`${a.kind}：${a.case_name}`} onClose={onClose} dirty={JSON.stringify(f) !== JSON.stringify(init)} err={o.err} actions={(close) => <SaveButtons o={o} closeIt={close} label="儲存" onSave={save} onOk={done} />}>

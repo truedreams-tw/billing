@@ -33,7 +33,7 @@ export default function CaseDetail({ id, profile, focus, params }) {
   const [edit, setEdit] = useState(null)
   const [unit0, setUnit0] = useState(() => params?.get('u') || '')
   const [hide, setHide0] = useState(() => params?.get('hide') !== '0')
-  const [sel, setSel] = useState(() => new Set())
+  const [sel, setSel] = useState(() => new Set((params?.get('sel') || '').split(',').filter(Boolean).map(Number))) // 從每週追蹤來的先勾好
   const [batch, setBatch] = useState('')
   const [adding, setAdding] = useState(null)
   const [splitting, setSplitting] = useState(null)

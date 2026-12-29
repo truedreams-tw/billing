@@ -22,8 +22,13 @@ export function useOp() {
   const [busy, setBusy] = useState(false)
   const { err, at, setErr, fail } = useErrs()
   const [unknown, setUnknown] = useState(false)
-  const run = async (fn, args, onOk) => {
+  // before：同一個動作要先存的其他筆（土機合併的另一邊）。內容相同，中途失敗時直接再按一次儲存就好
+  const run = async (fn, args, onOk, before = []) => {
     setBusy(true); setErr(''); setUnknown(false)
+    for (const a of before) {
+      const b = await runOp(fn, a, newOpId())
+      if (!b.ok) { setBusy(false); setErr(b.error); return }
+    }
     const r = await runOp(fn, args, op)
     setBusy(false)
     if (r.ok) onOk(r.data); else { setErr(r.error); setUnknown(!!r.unknown) }
