@@ -107,7 +107,10 @@ const listNames = (xs, unit) => {
 const sum = (xs) => xs.reduce((s, x) => s + x.amt, 0)
 export const alertKey = (a) => `${a.kind}|${a.case_id}|${a.item_id || 0}`
 
-// 本週異常。saved＝track_alerts（承辦填的原因、預計解決日，管理者列入哪次會議）。
+// 預計請款日：就是工地預估請款日，承辦回覆進度就會帶進來。已經過了或沒有日期的算未定
+const dateText = (ds, none) => (!ds.length ? '未定' : `${ds.length > 1 ? `${roc(ds[0])}～${roc(ds.at(-1))}` : roc(ds[0])}${none ? `，${none} 筆未定` : ''}`)
+
+// 本週異常。saved＝track_alerts（承辦填的原因，管理者列入哪次會議）。日期不另外存，直接讀寫項目上的日期。
 // 進度落差過大預設每案一列；承辦按「分開填」（整案那列 split）就每筆一列
 export function alertRows(rows, saved, today) {
   const { next } = meetings(today)
@@ -118,11 +121,15 @@ export function alertRows(rows, saved, today) {
       owner: uniq(xs.map((r) => r.owner)).join('、'), ids: xs.flatMap((r) => r.ids) }
     // 合成一列的項目，存的時候每一筆都寫；讀的時候取第一個有填的
     const ss = (item ? x.ids : [null]).map((id) => by.get(alertKey({ ...a, item_id: id }))).filter(Boolean)
-    const s = Object.fromEntries(['reason', 'resolve_date'].map((f) => [f, ss.map((r) => r[f]).find(Boolean)]))
+    const saidWhy = ss.map((r) => r.reason).find(Boolean)
     const recv = kind === '過期未收'
-    return { ...a, multi: !item && xs.length > 1, split: item && kind === '進度落差過大', reason: (recv ? x.receipt_reason : s.reason || uniq(xs.map((r) => r.note)).join('；')) || '',
-      // 承辦填的日期已經過了，就等於還沒有新日期
-      date: recv ? (x.latest_receipt_date >= today ? x.latest_receipt_date : null) : s.resolve_date || null, on: ss.some((r) => r.included_for === next) }
+    const ds = xs.map((r) => (recv ? r.latest_receipt_date : r.plan)).map((d) => (d >= today ? d : null))
+    const known = uniq(ds).sort()
+    const multi = !item && xs.length > 1
+    const reason = (recv ? x.receipt_reason : saidWhy || uniq(xs.map((r) => r.note)).join('；')) || ''
+    // 一起填的只要有原因就算填完；日期由各筆自動帶入
+    return { ...a, multi, split: item && kind === '進度落差過大', reason,
+      date: multi ? null : ds[0], when: dateText(known, ds.filter((d) => !d).length), full: !!reason && (multi || !!ds[0]), on: ss.some((r) => r.included_for === next) }
   }
   const main = rows.filter((r) => !r.side)
   const ready = main.filter((r) => r.st === '可請未請')

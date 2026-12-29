@@ -9,6 +9,7 @@ const xdate = (d) => (d ? new Date(`${d}T00:00:00Z`) : null)
 const roc = (d) => `${Number(d.slice(0, 4)) - 1911}/${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`
 const lines = (t, w) => Math.max(1, Math.ceil([...String(t || '')].reduce((k, ch) => k + (ch.charCodeAt(0) > 0xff ? 2 : 1), 0) / w))
 export const HEAD = ['工地別', '估驗項目', '付款金額', '預定請款日\n(依內控預估)', '工地預估\n請款日', '差異天數', '實際請款日', '預定收款日', '狀況', '備註']
+export const DATE_HEAD = '預計請款／\n收款日'
 export const DAYS_NOTE = '天數：可請未請＝達成後未請款天數；進度落差過大＝已超過內控預定請款日的天數（同案取最久）；過期未收＝超過原預定收款日的天數（沒填的算請款後天數）'
 
 export async function trackBuffer({ alerts, rows, totals, meeting, today, side }, ExcelJS) {
@@ -39,15 +40,15 @@ export async function trackBuffer({ alerts, rows, totals, meeting, today, side }
   const title = (r, t) => { wide(r, t, { size: 14, bold: true }); ws.getRow(r).height = 28 }
 
   title(5, '本週異常（工管提報）')
-  head(6, ['工地別', '項目', '金額', '異常', '天數', '負責人', '預計解決日', '原因/處理情形', '', '']); ws.mergeCells('H6:J6')
+  head(6, ['工地別', '項目', '金額', '異常', '天數', '負責人', DATE_HEAD, '原因/處理情形', '', '']); ws.mergeCells('H6:J6')
   let r = 7
   if (!alerts.length) { wide(r, '本週沒有異常'); r++ }
   for (const a of alerts) {
     const c = { h: 'center', wrap: true }
     put(r, 1, a.case_name, c); put(r, 2, a.name, { wrap: true }); put(r, 3, Math.round(a.amt), { fmt: '#,##0' })
     put(r, 4, a.kind, { ...c, bold: true, color: RED }); put(r, 5, a.days, { ...c, color: RED }); put(r, 6, a.owner, c)
-    put(r, 7, xdate(a.date), { ...c, fmt: ROCFMT }); put(r, 8, a.reason, { wrap: true }); put(r, 9, null); put(r, 10, null); ws.mergeCells(r, 8, r, 10)
-    ws.getRow(r).height = 17 * Math.max(lines(a.name, 44), lines(a.owner, 11), lines(a.reason, 84)) + 8
+    put(r, 7, a.date ? xdate(a.date) : a.when, a.date ? { ...c, fmt: ROCFMT } : c); put(r, 8, a.reason, { wrap: true }); put(r, 9, null); put(r, 10, null); ws.mergeCells(r, 8, r, 10)
+    ws.getRow(r).height = 17 * Math.max(lines(a.name, 44), lines(a.owner, 11), a.date ? 1 : lines(a.when, 11), lines(a.reason, 84)) + 8
     r++
   }
   wide(r, DAYS_NOTE, { size: 11, color: 'FF595959' })

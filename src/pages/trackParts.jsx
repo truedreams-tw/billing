@@ -59,17 +59,21 @@ export function AlertDialog({ a, item, today, onClose, onSaved }) {
     const p = []
     if (f.date === undefined) p.push(['date', '日期格式不正確'])
     else if (f.date && f.date < today && f.date !== init.date) p.push(['date', '日期不能早於今天'])
+    else if (!recv && !f.date && init.date) p.push(['date', '日期不能清空，請改成新的日期'])
     if (recv && f.date && !f.reason.trim()) p.push(['reason', '改收款日請寫原因'])
     if (p.length) return o.fail(p)
-    const arg = (id) => ({ p_kind: a.kind, p_case: a.case_id, p_item: id, p_reason: f.reason || null, p_date: f.date })
+    // 請款日沒改就不送，免得蓋掉別人剛更新的日期；整案那一列只存原因，日期要寫在項目上
+    const moved = recv || f.date !== init.date
+    const arg = (id) => ({ p_kind: a.kind, p_case: a.case_id, p_item: id, p_reason: f.reason || null, p_date: id && moved ? f.date : null })
     // 土機合併的同名項目，土建、機電一起更新
-    return o.run('save_alert', arg(a.item_id), done, a.item_id ? a.ids.filter((id) => id !== a.item_id).map(arg) : [])
+    return o.run('save_alert', arg(a.item_id), done, (a.item_id || moved ? a.ids : []).filter((id) => id !== a.item_id).map(arg))
   }
   return (
     <Dialog title={`${a.kind}：${a.case_name}`} onClose={onClose} dirty={JSON.stringify(f) !== JSON.stringify(init)} err={o.err} actions={(close) => <SaveButtons o={o} closeIt={close} label="儲存" onSave={save} onOk={done} />}>
       <p>{a.name}　{money(a.amt)}</p>
       {recv && item && <p className="muted">請款日 {fmtDate(item.bill_date)}・原預定收款日 {fmtDate(item.expected_receipt_date) || '未填'}（不會改動，用來算過期天數）</p>}
-      <DateField label={recv ? '最新預計收款日' : '預計解決日'} value={f.date} onChange={(date) => setF({ date })} error={o.at.date} hint={recv ? '業主還沒給日期就留空，這筆不會算進當月預估收款' : ''} />
+      {a.multi ? <p>預計請款日　<b>{a.when}</b><br /><span className="muted">自動帶入回覆進度的日期，不用填。要逐筆改日期或寫不同原因，請按「分開填」。</span></p>
+        : <DateField label={recv ? '最新預計收款日' : '預計請款日'} value={f.date} onChange={(date) => setF({ date })} error={o.at.date} hint={recv ? '業主還沒給日期就留空，這筆不會算進當月預估收款' : ''} />}
       <TextField label="原因/處理情形" multiline value={f.reason} onChange={(reason) => setF({ reason })} error={o.at.reason} hint="例如：等使照，1/15 核發後請業主付款" />
     </Dialog>
   )

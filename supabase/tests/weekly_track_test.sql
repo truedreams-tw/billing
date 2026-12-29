@@ -48,6 +48,13 @@ select t.eq((select count(*) from track_alerts where kind='進度落差過大' a
 select split_alert(gen_random_uuid(), 'W1', array[t.id('W1','第二期'), t.id('W1','第三期')], true);
 select t.eq((select string_agg(reason, ',') from track_alerts where kind='進度落差過大' and item_id is not null), '介面落後2,介面落後2', '帶入整案原因');
 select save_alert(gen_random_uuid(), '進度落差過大', 'W1', t.id('W1','第二期'), '缺料', _today_tw() + 5);
+-- 分開填的日期就是工地預估請款日；沒帶日期只改原因，不動日期
+select t.eq((t.it('W1','主約','第二期')).site_forecast_date, _today_tw() + 5, '寫回工地預估日');
+select t.eq((t.it('W1','主約','第二期')).site_forecast_at is not null, true, '記下更新時間');
+select save_alert(gen_random_uuid(), '進度落差過大', 'W1', t.id('W1','第二期'), '缺料', null);
+select t.eq((t.it('W1','主約','第二期')).site_forecast_date, _today_tw() + 5, '沒帶日期就不動');
+select t.fails(format('select save_alert(gen_random_uuid(), ''進度落差過大'', ''W1'', %s, null, _today_tw() - 1)', t.id('W1','第二期')), '不能早於今天');
+select t.fails(format('select save_alert(gen_random_uuid(), ''進度落差過大'', ''W1'', %s, null, _today_tw() + 9)', t.id('W1','第一期')), '已經登打請款');
 select split_alert(gen_random_uuid(), 'W1', array[t.id('W1','第二期'), t.id('W1','第三期')], false);
 select t.eq((select reason || split from track_alerts where kind='進度落差過大' and case_id='W1' and item_id is null), '介面落後2false', '改回');
 select split_alert(gen_random_uuid(), 'W1', array[t.id('W1','第二期')], true);
