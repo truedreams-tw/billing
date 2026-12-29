@@ -67,7 +67,7 @@ export function AlertDialog({ a, item, today, onClose, onSaved }) {
     <Dialog title={`${a.kind}：${a.case_name}`} onClose={onClose} dirty={JSON.stringify(f) !== JSON.stringify(init)} err={o.err} actions={(close) => <SaveButtons o={o} closeIt={close} label="儲存" onSave={save} onOk={done} />}>
       <p>{a.name}　{money(a.amt)}</p>
       {recv && item && <p className="muted">請款日 {fmtDate(item.bill_date)}・原預定收款日 {fmtDate(item.expected_receipt_date) || '未填'}（不會改動，用來算過期天數）</p>}
-      <DateField label={recv ? '最新預計收款日' : '預計解決日'} value={f.date} onChange={(date) => setF({ date })} error={o.at.date} hint={recv ? '業主還沒給日期就留空，金額會列在「逾期未定」，不算進當月預估' : ''} />
+      <DateField label={recv ? '最新預計收款日' : '預計解決日'} value={f.date} onChange={(date) => setF({ date })} error={o.at.date} hint={recv ? '業主還沒給日期就留空，這筆不會算進當月預估收款' : ''} />
       <TextField label="原因" multiline value={f.reason} onChange={(reason) => setF({ reason })} error={o.at.reason} />
       <TextField label="對策" multiline value={f.action} onChange={(action) => setF({ action })} />
     </Dialog>

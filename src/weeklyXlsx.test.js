@@ -61,14 +61,15 @@ test('下方統計', () => {
   assert.equal(ws.getCell('F16').value, '年度目標(60億)\n達成率')
   assert.equal(ws.getCell('G17').value, 1)
 })
-test('收款日延後：日期欄寫最新預計、註解框寫原定與原因；沒有新日期的列在逾期未定', () => {
+test('收款日延後：日期欄寫最新預計、註解框寫原定與原因', () => {
   assert.equal(ws.getCell('J4').value.toISOString().slice(0, 10), '2026-12-28')
   assert.equal(ws.getCell('I4').value, '一期')
   assert.equal(ws.getCell('J4').note.texts[0].text, '原定 115/12/1，延至 115/12/28\n業主簽核中')
   assert.equal(ws.getCell('J7').note, undefined) // 沒填原因、也沒有新日期的不放框
   assert.equal(ws.getCell('J7').value.toISOString().slice(0, 10), '2026-10-30')
   assert.equal(ws.getCell('C13').value, 400000) // 預估12月收款：已收 30 萬＋延到 12/28 的 10 萬
-  assert.equal(ws.getCell('B15').value, '逾期未定(不含在預估)')
+  assert.equal(ws.getCell('B14').value, '至目前年度累積收款')
+  assert.equal(ws.getCell('B15').value, null) // 統計區跟人工版一樣，左邊只有四列
 })
 test('註解框直接顯示、會印出來，而且不超出自己那一列', async () => {
   const zip = await JSZip.loadAsync(buf)

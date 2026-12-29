@@ -1,4 +1,4 @@
-import { origDue, dueDate, isOpenAR, isUndecided } from './rules.js'
+import { origDue, dueDate, isOpenAR } from './rules.js'
 
 // 週表 Excel：版面照人工維護的「個案請款進度明細表(新).xlsx」的「總表 (週)」「總表 (週) (機電)」兩張
 // （欄寬、列高、標楷體、框線、底色、A3 橫式列印、頁首都相同），數字用系統資料
@@ -207,12 +207,12 @@ export async function weeklyBuffer({ items: items0, receipts: rec0, adj = [], ta
       const sumB = (f) => [...its, ...adjs].filter((i) => revDate(i) && f(revDate(i))).reduce((s, i) => s + Number(i.invoice_amount || 0), 0)
       const lastWeek = sumR((r) => r.receipt_date >= mon && r.receipt_date <= sun)
       const monthRec = sumR((r) => r.receipt_date.startsWith(ym) && r.receipt_date <= sun)
-      // 當月還會收的：最新預計收款日在當月、還沒過期。已過期又沒有新日期的不算進預估，另列「逾期未定」
+      // 當月還會收的：最新預計收款日在當月、還沒過期。已過期又沒有新日期的不算進預估
       const owe = (f) => its.filter((i) => isOpenAR(i) && f(i))
         .reduce((s, i) => s + Number(i.invoice_amount || 0) - Number(i.received || 0), 0)
       const expMonth = owe((i) => dueDate(i)?.startsWith(ym) && dueDate(i) >= asOf)
       return {
-        lastWeek, monthRec, estMonth: monthRec + expMonth, undecided: owe((i) => isUndecided(i, asOf)), yearRec: sumR((r) => r.receipt_date.startsWith(yr) && r.receipt_date <= sun),
+        lastWeek, monthRec, estMonth: monthRec + expMonth, yearRec: sumR((r) => r.receipt_date.startsWith(yr) && r.receipt_date <= sun),
         monthBill: sumB((d) => d.startsWith(ym)), yearBill: sumB((d) => d.startsWith(yr) && d <= sun),
       }
     }
@@ -236,7 +236,7 @@ export async function weeklyBuffer({ items: items0, receipts: rec0, adj = [], ta
     const under = { bottom: { style: 'thin' } }
     ws.mergeCells(`B${top}:G${top}`); put('B', 0, '非自建案', { h: 'center', border: under })
     ws.mergeCells(`K${top}:L${top}`); put('K', 0, '自建案', { h: 'center', border: under })
-    const left = [['上週收款', n.lastWeek], [`${m}月收款(當月)`, n.monthRec], [`預估${m}月收款`, n.estMonth], ['至目前年度累積收款', n.yearRec], ['逾期未定(不含在預估)', n.undecided]]
+    const left = [['上週收款', n.lastWeek], [`${m}月收款(當月)`, n.monthRec], [`預估${m}月收款`, n.estMonth], ['至目前年度累積收款', n.yearRec]]
     left.forEach(([t, v], k) => { put('B', k + 1, t); put('C', k + 1, v, num); put('D', k + 1, null); put('E', k + 1, null) })
     put('F', 1, `${m}月請款`); put('G', 1, n.monthBill, num)
     put('F', 2, `${m}月目標營業額`); put('G', 2, tgt || '未設定', num)

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { meetings, trackRows, nextRows, alertRows, reportRows, reportTotals } from './track.js'
-import { statusOf, isUndecided } from './rules.js'
+import { statusOf } from './rules.js'
 
 const T = '2026-12-29'
 const cases = [{ id: 'A' }, { id: 'B' }]
@@ -40,8 +40,6 @@ test('過期未收：逾期看原預定，延後的寫明原定與延至', () =>
   const b = { bill_date: '2026-11-01', invoice_date: '2026-11-01', invoice_amount: 100, received: 0 }
   const x = one({ ...b, expected_receipt_date: '2026-11-20', latest_receipt_date: '2027-01-05', receipt_reason: '等使照' })
   assert.deepEqual([x.k, x.lateDays, x.note], ['B', 39, '原定 115/11/20，延至 116/1/5；等使照'])
-  assert.equal(isUndecided(x, T), false)
-  assert.equal(isUndecided({ ...x, latest_receipt_date: '2026-12-05' }, T), true)
   assert.equal(statusOf(x, T).t, '過期 39 天未收')
   assert.equal(one({ ...b, expected_receipt_date: '2027-01-30' }).k, 'R')
   assert.equal(statusOf({ ...b, expected_receipt_date: '2027-01-30' }, T).t, '已請款未收') // 還沒到期就不催
