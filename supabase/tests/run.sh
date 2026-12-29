@@ -15,6 +15,8 @@ build() {
     20261222_reports 20261222_split_amount 20261222_supplement 20261222_invoice_void 20261222_supplement_newblock \
     20261222_new_case 20261222_add_item_newblock 20261222_case_blocks 20261223_pz_sync 20261223_backup_sql 20261223_user_status 20261229_weekly_track 20261229_alert_split 20261229_drop_alert_action 20261230_alert_bill_date; do run "migrations/$m.sql"; done
 }
+# 使用手冊截圖要用同一套結構：BUILD_ONLY=資料庫名 時只建資料庫、不跑測試
+if [ -n "${BUILD_ONLY:-}" ]; then DB="$BUILD_ONLY"; build; exit; fi
 build
 for t in tests/*_test.sql; do run "$t"; echo "通過 $t"; done
 

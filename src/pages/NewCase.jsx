@@ -170,7 +170,7 @@ export default function NewCase() {
   return (
     <>
       <p><a href="#/cases">← 全部案件</a></p>
-      <H1 doc="新增案件">新增案件</H1>
+      <H1 help="m-newcase" doc="新增案件">新增案件</H1>
       {restored && dirty && <p className="muted">已帶回上次還沒建立的內容。<button type="button" className="linkbtn" onClick={clear}>清除重填</button></p>}
 
       <section className="nc-sec">

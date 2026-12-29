@@ -108,7 +108,7 @@ function Form({ c, blocks, items }) {
   return (
     <>
       <p><a href={back}>← 回到{c.name}</a></p>
-      <H1 doc={`${c.name}新增合約表`}>新增變更設計、附約、平轉合約 <span className="muted">{c.name}・{c.id}・{modeLabel(c.mode)}</span></H1>
+      <H1 help="m-tables" doc={`${c.name}新增合約表`}>新增變更設計、附約、平轉合約 <span className="muted">{c.name}・{c.id}・{modeLabel(c.mode)}</span></H1>
       <p className="muted">變更設計和附約會計入營業額，但不列入案件進度百分比。一般追加減請回案件頁用「＋新增補充合約」。</p>
       {c.has_prepay && c.prepay_rate == null && <p className="warn-line">這個案件有扣回預付款，但還沒填比例。如果新的表比例合計超過 100%，請先到案件設定填扣回比例。</p>}
       {c.has_retention && c.retention_rate == null && <p className="warn-line">這個案件有扣保留款，但還沒填比例，所以不會自動加「核退保留款」。需要的話請先到案件設定填比例，或自己加一列。</p>}

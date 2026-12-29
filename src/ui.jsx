@@ -148,9 +148,12 @@ function keepClick(e) {
   }, { once: true })
 }
 
+// 跳到使用手冊的那一章；開新分頁，正在填的內容才不會不見
+export const HelpLink = ({ to }) => <a className="help-link no-print" href={`#/manual?s=${to}`} target="_blank" rel="noreferrer" aria-label="說明（開新分頁）">說明</a>
+
 // 對話框：手機全螢幕、按鈕列固定在底部；點背景不關閉；有修改時關閉前先確認
 // err：錯誤提示，固定顯示在按鈕列上方；同時捲到第一個紅字欄位
-export function Dialog({ title, onClose, children, actions, dirty, small, side, onEdit, err }) {
+export function Dialog({ title, onClose, children, actions, dirty, small, side, onEdit, err, help }) {
   const box = useRef(null)
   const closeRef = useRef(onClose)
   const dirtyRef = useRef(dirty)
@@ -186,6 +189,7 @@ export function Dialog({ title, onClose, children, actions, dirty, small, side, 
       <div className="dlg" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={box} tabIndex={-1}>
         <div className="dlg-hd">
           <h2 id={titleId}>{title}</h2>
+          {help && <HelpLink to={help} />}
           <button type="button" className="iconbtn" aria-label="關閉" onClick={requestClose}>
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
@@ -333,11 +337,13 @@ export function ThemeSwitch() {
 }
 
 // 頁面標題：設定瀏覽器分頁標題；換頁後把焦點移到標題，螢幕閱讀器會念出新頁名
-export function H1({ doc, children }) {
+// help：使用手冊的章節代號，標題旁會多一個「說明」
+export function H1({ doc, help, children }) {
   const ref = useRef(null)
   useEffect(() => {
     document.title = `${doc}｜${location.hash.startsWith('#/site/') ? '工地請款回報' : '請收款系統'}｜晨禎營造`
     if (window.__czNavigated) ref.current?.focus({ preventScroll: true })
   }, [doc])
-  return <h1 ref={ref} tabIndex={-1}>{children}</h1>
+  const h = <h1 ref={ref} tabIndex={-1}>{children}</h1>
+  return help ? <div className="h1-row">{h}<HelpLink to={help} /></div> : h
 }

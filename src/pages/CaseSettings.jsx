@@ -48,7 +48,7 @@ function SettingsDialog({ c, onSaved, onClose, canDelete, itemCount }) {
   }
   const dirty = JSON.stringify(f) !== JSON.stringify(c) || preT !== pctText(c.prepay_rate) || retT !== pctText(c.retention_rate)
   return (
-    <Dialog err={err || del.err} onEdit={() => { if (!o.unknown) setErr(''); del.setErr('') }} title={`案件設定：${c.name}`} onClose={onClose} dirty={dirty}
+    <Dialog err={err || del.err} onEdit={() => { if (!o.unknown) setErr(''); del.setErr('') }} help="m-newcase" title={`案件設定：${c.name}`} onClose={onClose} dirty={dirty}
       actions={(close) => <>
         <SaveButtons o={o} closeIt={close} label="儲存" onSave={save} onOk={done} />
       </>}>

@@ -93,7 +93,7 @@ export default function Weekly({ params, profile }) {
   }
   return (
     <>
-      <PageTitle doc="週表">週表 {fmtDate(mon)}～{fmtDate(sun)}</PageTitle>
+      <PageTitle help={isAdmin ? 'm-weekly' : undefined} doc="週表">週表 {fmtDate(mon)}～{fmtDate(sun)}</PageTitle>
       <div className="toolbar">
         <DateField label="選擇週內任一天" value={day} onChange={(v) => v && setDay(v)} />
         <button type="button" className="cz-btn" onClick={() => setDay(addDays(mon, -7))}>上一週</button>

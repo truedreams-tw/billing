@@ -35,7 +35,7 @@ export default function Admin({ params }) {
   const tabs = [['users', '帳號'], ['links', '工地回報連結'], ['settings', '設定']]
   return (
     <>
-      <H1 doc="管理">管理</H1>
+      <H1 help="m-users" doc="管理">管理</H1>
       <div className="seg" role="tablist">
         {tabs.map(([k, t]) => <button key={k} role="tab" type="button" className="cz-btn" aria-pressed={tab === k} aria-selected={tab === k} onClick={() => setTab(k)}>{t}</button>)}
       </div>

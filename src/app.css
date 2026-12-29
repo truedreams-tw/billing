@@ -508,3 +508,82 @@ fieldset.cz-field legend{padding:0;margin-bottom:4px;font-size:14px;line-height:
 }
 /* 上下相疊的欄位固定留間距：欄位下方沒有說明文字時，下一欄的標題才不會貼到上面的框 */
 :is(.dlg-body,.batch-row,.nc-sub,.nc-sec,.nc-card)>:is(.cz-field,.grid2,.rcpt-grid,.seg)+:is(.cz-field,.grid2){margin-top:var(--space-4)}
+
+/* ---------- 使用手冊 ---------- */
+.h1-row{display:flex;align-items:baseline;gap:var(--space-4);flex-wrap:wrap;margin:0 0 var(--space-6)}
+.h1-row h1{margin:0}
+.help-link{flex:none;display:inline-flex;align-items:center;min-height:44px;font-size:14px;line-height:20px;font-weight:700;color:var(--link)}
+.dlg-hd .help-link{padding:0 8px}
+.mn{display:grid;grid-template-columns:264px minmax(0,1fr);gap:var(--space-12)}
+.mn-side{position:sticky;top:var(--space-4);align-self:start;max-height:calc(100dvh - 32px);overflow:auto}
+.mn-toc p{margin:0;padding:8px 12px;font-weight:700;border-bottom:2px solid var(--ink)}
+.mn-toc div+div{margin-top:var(--space-6)}
+.mn-toc a{display:flex;align-items:center;min-height:44px;padding:6px 12px;box-sizing:border-box;color:var(--ink);font-size:15px;line-height:22px;text-decoration:none;border-bottom:1px solid var(--line)}
+.mn-toc a[aria-current]{background:var(--brand-blue-tint);color:var(--link);font-weight:700;box-shadow:inset 4px 0 var(--link)}
+.mn-pick{display:none}
+.mn-body a:not(.cz-btn),.mn-all a{color:var(--link)}
+.mn-part{margin:0}
+.mn-body,.mn-all{max-width:880px;font-size:17px;line-height:30px}
+.mn-body h1{margin-bottom:var(--space-3)}
+.mn-body h3,.mn-all h3{margin:var(--space-8) 0 var(--space-2);font-size:20px;line-height:30px}
+.mn-body p,.mn-all p{margin:var(--space-3) 0}
+.mn-body .muted{font-size:14px;margin:0}
+.mn-body ul,.mn-all ul{margin:var(--space-3) 0;padding-left:1.4em}
+.mn-body ul li,.mn-all ul li{margin:6px 0}
+.mn-fig{margin:var(--space-4) 0}
+.mn-fig img{display:block;width:100%;height:auto;border:1px solid var(--line);box-sizing:border-box}
+.mn-fig figcaption{display:none;color:var(--brand-grey);font-size:14px;line-height:20px;margin-top:4px}
+/* 步驟的號碼和圖上的號碼同一個顏色 */
+.mn-steps{list-style:none;counter-reset:s;margin:var(--space-4) 0;padding:0}
+.mn-steps li{counter-increment:s;display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;margin:10px 0}
+.mn-steps li::before{content:counter(s);width:28px;height:28px;margin-top:1px;border-radius:50%;background:#d9480f;color:#fff;font:700 16px/28px Arial,sans-serif;text-align:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.mn-pair.side{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:var(--space-6);align-items:start}
+.mn-note{padding:12px 16px;border-left:4px solid var(--link);background:var(--brand-blue-tint)}
+.mn-table{width:100%;border-collapse:collapse;margin:var(--space-3) 0 var(--space-4);font-size:16px;line-height:26px}
+.mn-table th{text-align:left;padding:8px 12px 8px 0;border-bottom:2px solid var(--ink);font-size:14px;line-height:20px}
+.mn-table td{padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.mn-table td:first-child{font-weight:700;width:30%}
+.mn-next{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-4);margin-top:var(--space-12);padding-top:var(--space-4);border-top:1px solid var(--line)}
+.mn-next a{display:block;min-height:44px;font-weight:700;line-height:26px}
+.mn-next small{display:block;color:var(--brand-grey);font-weight:400;font-size:14px}
+.mn-next .r{text-align:right}
+.mn-out{display:flex;flex-wrap:wrap;gap:var(--space-3);margin-top:var(--space-6)}
+.mn-out a{text-decoration:none}
+.mn-ch+.mn-ch{margin-top:64px}
+.mn-index li{margin:4px 0}
+@media (max-width:899px){
+  .h1-row{margin-bottom:var(--space-4)}
+  .cz-header .hd-nav[style*="--nav-n: 6"] a{font-size:13px;padding:0 1px}
+  .mn{display:block}
+  .mn-side{position:static;max-height:none;overflow:visible;margin-bottom:var(--space-6)}
+  .mn-toc{display:none}
+  .mn-pick{display:block}
+  .mn-pick select{width:100%}
+  .mn-body{font-size:16px;line-height:28px}
+  .mn-pair.side{display:block}
+  .mn-fig figcaption{display:block}
+  .mn-out .cz-btn{width:100%}
+}
+@media print{
+  .mn{display:block}
+  body main.wrap:has(.mn,.mn-all){max-width:none;padding:0!important}
+  .mn-body,.mn-all{max-width:none;font-size:14.5px;line-height:23px}
+  .mn-ch{break-before:page}
+  .mn-ch:first-child{break-before:auto}
+  .mn-ch+.mn-ch{margin-top:0}
+  .mn-ch h2{margin:0 0 8px}
+  .mn-body h3,.mn-all h3{margin:14px 0 4px;font-size:17px;line-height:24px;break-after:avoid}
+  .mn-body p,.mn-all p,.mn-steps,.mn-fig{margin:8px 0}
+  .mn-steps li{margin:5px 0;grid-template-columns:24px minmax(0,1fr);gap:8px;break-inside:avoid}
+  .mn-steps li::before{width:22px;height:22px;font-size:13px;line-height:22px}
+  .mn-fig{break-inside:avoid}
+  /* 高的圖縮小，讓一章放得進一頁 */
+  .mn-fig img{width:auto;max-width:100%;max-height:118mm}
+  .mn-pair~.mn-pair .mn-fig img,:has(~.mn-pair)>.mn-fig img{max-height:82mm}
+  .mn-pair.side{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;break-inside:avoid}
+  .mn-pair.side .mn-steps{margin-top:0}
+  .mn-note{padding:6px 12px;-webkit-print-color-adjust:exact;print-color-adjust:exact;break-inside:avoid}
+  .mn-table{font-size:13.5px;line-height:20px;margin:6px 0 8px}
+  .mn-table td,.mn-table th{padding:5px 10px 5px 0}
+  .mn-table tr{break-inside:avoid}
+}
