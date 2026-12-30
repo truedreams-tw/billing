@@ -69,6 +69,19 @@ test('保留款案件：三個金額欄、合計只算已請款、核退不算�
   const no = new ExcelJS.Workbook(); await no.xlsx.load(await progressBuffer({ list: run(its, false), today: T, amounts: false, notes: false }))
   assert.doesNotMatch(all(no).join('|'), /扣保留款|金額/)
 })
+test('扣回預付款：多一欄，已請比例不重複計；兩種扣款都有時兩欄都列', async () => {
+  const c2 = [{ id: 'B3', name: '丙', mode: '土建' }]
+  const b2 = [{ id: 8, case_id: 'B3', seq: 1, title: '土建工程付款比例表', unit: '土建', kind: '主約', contract_amount: 1000 }]
+  const y = (id, o) => it(id, 8, { case_id: 'B3', bill_date: '2026-10-01', ...o })
+  const its = [y(31, { name: '預付款', ratio: 0.3, calc_amount: 300, invoice_amount: 300 }), y(32, { ratio: 1, calc_amount: 1000, prepay_deduct: 300, invoice_amount: 700 })]
+  const run = (xs) => progressCases({ cases: c2, blocks: b2, items: xs, amounts: true })[0]
+  const c = run(its); const t = c.tables[0]
+  assert.deepEqual([c.prepay, c.retention, t.total, t.preCut, t.invoiced, t.billedPct], [true, false, 1300, -300, 1000, 1])
+  const head = async (x) => { const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await progressBuffer({ list: [x], today: T, amounts: true, notes: false })); return wb.worksheets[1].getRow(7).values.slice(4, -3) }
+  assert.deepEqual(await head(c), ['估驗金額', '扣回預付款', '發票金額'])
+  assert.deepEqual(await head(run([its[0], { ...its[1], retention_deduct: 50, invoice_amount: 650 }])), ['估驗金額', '扣回預付款', '扣保留款', '發票金額'])
+  assert.deepEqual(await head(run([its[0]])), ['付款金額'])
+})
 test('一覽有案號，依案號由小到大', async () => {
   const list = progressCases({ cases: ['CC2', 'AA104', 'AA98'].map((id) => ({ id, name: id, mode: '土建' })), blocks: [], items: [] })
   assert.deepEqual(list.map((c) => c.id), ['AA98', 'AA104', 'CC2'])

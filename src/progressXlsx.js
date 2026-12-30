@@ -61,10 +61,11 @@ export async function progressBuffer({ list, amounts, notes, today }, ExcelJS) {
 
   // ---------- 一案一頁 ----------
   list.forEach((c, k) => {
-    const money = !amounts ? [] : c.retention ? [['估驗金額', 21], ['扣保留款', 18], ['發票金額', 21]] : [['付款金額', 21]]
+    const cuts = amounts && (c.retention || c.prepay)
+    const money = !amounts ? [] : cuts ? [['估驗金額', 21], ...(c.prepay ? [['扣回預付款', 18]] : []), ...(c.retention ? [['扣保留款', 18]] : []), ['發票金額', 21]] : [['付款金額', 21]]
     const C = [['項次', 7], ['估驗項目', 48], ['付款比例', 16], ...money, ...(notes ? [['備註', 36]] : []), ['請款日期', 16], ['預計\n付款日期', 16], ['付款日期', 16]]
     const at = Object.fromEntries(C.map(([t], j) => [t.replace('\n', ''), j + 1])); const N = C.length
-    const amtCol = c.retention ? at.估驗金額 : at.付款金額
+    const amtCol = cuts ? at.估驗金額 : at.付款金額
     const w = wb.addWorksheet(tabs[k], { pageSetup: page(false), headerFooter: footer })
     w.columns = C.map(([, width]) => ({ width }))
     const full = (row, v, o) => { w.mergeCells(row, 1, row, N); put(w, row, 1, v, { box: false, ...o }) }
@@ -72,6 +73,11 @@ export async function progressBuffer({ list, amounts, notes, today }, ExcelJS) {
     put(w, 2, 1, '回進度一覽', { link: `#'${LIST}'!A1`, color: 'FF0563C1', box: false }); w.mergeCells(2, 1, 2, 2)
     w.mergeCells(2, 3, 2, N); put(w, 2, 3, `資料截至 ${roc(today)}　深灰＝業主已付款　淺灰＝請款中`, { size: 11, h: 'right', box: false }); w.getRow(2).height = 20
     let y = 2
+    const cutCells = (pre, ret, inv, o) => {
+      if (c.prepay) put(w, y, at.扣回預付款, pre, { ...o, size: 13, fmt: CUT })
+      if (c.retention) put(w, y, at.扣保留款, ret, { ...o, size: 13, fmt: CUT })
+      put(w, y, at.發票金額, inv, { ...o, size: 13, fmt: NUM })
+    }
     for (const t of c.tables) {
       y += 2
       full(y, t.title, { size: 18, h: 'center' }); w.getRow(y).height = 32
@@ -90,7 +96,7 @@ export async function progressBuffer({ list, amounts, notes, today }, ExcelJS) {
         const code = /^\d+$/.test(x.code) ? Number(x.code) : x.code
         put(w, y, 1, code, mid); put(w, y, 2, x.name, { ...o, size: 13, wrap: true }); put(w, y, 3, x.ratio, { ...mid, size: 13, fmt: '0.####%' })
         if (amounts) put(w, y, amtCol, x.amt, { ...o, size: 13, fmt: NUM })
-        if (c.retention) { put(w, y, at.扣保留款, x.cut, { ...o, size: 13, fmt: CUT }); put(w, y, at.發票金額, x.inv, { ...o, size: 13, fmt: NUM }) }
+        if (cuts) cutCells(x.preCut, x.cut, x.inv, o)
         if (notes) put(w, y, at.備註, x.note, { ...o, size: 11, wrap: true })
         put(w, y, at.請款日期, xdate(x.bill), dt); put(w, y, at.預計付款日期, xdate(x.due), dt); put(w, y, at.付款日期, x.part ? '部分付款' : xdate(x.paid), dt)
         w.getRow(y).height = Math.max(28, 19 * lines(x.name, 38) + 6, notes ? 16 * lines(x.note, 34) + 6 : 0)
@@ -99,11 +105,12 @@ export async function progressBuffer({ list, amounts, notes, today }, ExcelJS) {
         y += 1; const o = { bold: true, fill: YELLOW }
         w.mergeCells(y, 1, y, 2); put(w, y, 1, '合計', { ...o, h: 'center' }); put(w, y, 3, t.ratio, { ...o, h: 'center', size: 13, fmt: '0.####%' })
         if (amounts) put(w, y, amtCol, t.total, { ...o, size: 13, fmt: NUM })
-        if (c.retention) { put(w, y, at.扣保留款, t.cut, { ...o, size: 13, fmt: CUT }); put(w, y, at.發票金額, t.invoiced, { ...o, size: 13, fmt: NUM }) }
+        if (cuts) cutCells(t.preCut, t.cut, t.invoiced, o)
         w.getRow(y).height = 28
+        if (cuts && t.preCut) { y += 1; full(y, '預付款已先付，之後從各期扣回，所以估驗合計會比合約金額多，多出的就是扣回的預付款。', { size: 11 }) }
       }
     }
-    if (c.retention) full(y + 1, '扣保留款：負數是業主扣下的保留款，正數是退還。合計的扣保留款、發票金額只算已請款的。', { size: 11 })
+    if (cuts) full(y + 1, '合計的扣款和發票金額只算已請款的。', { size: 11 })
     if (!c.tables.length) full(4, '這個案件還沒有付款比例表。')
   })
   return wb.xlsx.writeBuffer()
