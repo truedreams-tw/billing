@@ -3,6 +3,7 @@ import { sb, money, pct, newOpId, runOp, checkOp, pgText, todayISO, fmtDate } fr
 import { Dialog, DateField, MoneyField, TextField, useAsk, useErrs } from '../ui.jsx'
 import { settled, isPaidUp, openAmount } from '../rules.js'
 import { invoiceView, isMirror, entryMepBlock, mirrorOf } from '../pz.js'
+import { billedOf } from './caseCalc.js'
 
 // 有比例表的區塊：可用比例或金額新增；追加減、其它：只填金額
 const RATIO_KINDS = ['主約', '平轉', '附約', '變更設計']
@@ -330,7 +331,7 @@ export function summarize(allBlocks, allItems) {
   const its = items.filter((i) => bset.some((b) => b.id === i.block_id) && !i.pz_shadow)
   const shadowBlock = new Set(items.filter((i) => i.pz_shadow).map((i) => i.block_id))
   const contract = bset.filter((b) => !shadowBlock.has(b.id)).reduce((s, b) => s + Number(b.contract_amount || 0), 0)
-  const billed = its.filter((i) => i.bill_date).reduce((s, i) => s + Number(i.invoice_amount || 0) + Number(i.prepay_deduct || 0) + Number(i.retention_deduct || 0), 0)
+  const billed = its.filter((i) => i.bill_date).reduce((s, i) => s + billedOf(i), 0)
   const recv = its.reduce((s, i) => s + Number(i.received || 0), 0)
   const invoiced = its.filter((i) => i.bill_date).reduce((s, i) => s + Number(i.invoice_amount || 0), 0)
   return { contract, billed, recv, open: Math.max(0, invoiced - recv), unbilled: Math.max(0, contract - billed) }

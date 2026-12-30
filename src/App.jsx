@@ -56,7 +56,7 @@ function Authed({ path, params }) {
   const cur = path.startsWith('/case/') || path === '/new-case' || path === '/add-table' ? '/cases' : path === '/weekly' ? '/reports' : path
   let page
   if (path === '/' || path === '') page = <Track profile={profile} params={params} />
-  else if (path === '/cases') page = <Cases params={params} isAdmin={isAdmin} />
+  else if (path === '/cases') page = <Cases params={params} isAdmin={isAdmin} canExport={profile.role !== 'viewer'} />
   else if (path === '/new-case' && isAdmin) page = <NewCase />
   else if (path === '/add-table' && isAdmin && params.get('case')) page = <AddTables key={params.get('case')} id={params.get('case')} />
   else if (path.startsWith('/case/')) page = <CaseDetail id={decodeURIComponent(path.slice(6))} profile={profile} focus={params.get('item')} params={params} />

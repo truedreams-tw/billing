@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { sb, money, pct, fmtDate, todayISO, newOpId, runOp, checkOp, pgText } from '../lib.js'
 import { DateField, MoneyField, TextField, Dialog, useAsk, useErrs } from '../ui.jsx'
-import { isOther, deductOf } from './caseCalc.js'
+import { isOther, deductOf, preLabel } from './caseCalc.js'
 import { isPaidUp, openAmount, overReceived } from '../rules.js'
 import { PzNote } from './caseParts.jsx'
 
@@ -49,7 +49,7 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
     if (live.length && !f.bill_date) p.push(['bill_date', '要先有請款日，才能登收款'])
     fmt('invoice_amount', '發票金額')
     if (f.bill_date && f.invoice_amount == null) p.push(['invoice_amount', '有請款日時，請填發票金額'])
-    fmt('prepay_deduct', '扣回預付款'); fmt('retention_deduct', '扣保留款')
+    fmt('prepay_deduct', preLabel(c)); fmt('retention_deduct', '扣保留款')
     if (needReason && !(f.diff_reason || '').trim()) p.push(['diff_reason', `發票金額與應請金額差 ${money(diff)} 元，請填差額原因`])
     fmt('invoice_date', '發票日期'); fmt('expected_receipt_date', '預計收款日'); fmt('latest_receipt_date', '最新預計收款日')
     // 新登請款（含發票作廢後重開）一定要填預計收款日；以前請款但沒填的舊項目只提醒
@@ -132,11 +132,11 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
       </div>
       {(showPre || showRet) && (
         <div className="grid2">
-          {showPre && <MoneyField label="扣回預付款" value={f.prepay_deduct} onChange={set('prepay_deduct')} error={at.prepay_deduct} hint={item.bill_date ? '' : (c?.prepay_rate ? `依案件設定 ${pct(c.prepay_rate)} 估算，可修改` : '依同區塊已請款項目的比例預估，可修改')} />}
+          {showPre && <MoneyField label={preLabel(c)} value={f.prepay_deduct} onChange={set('prepay_deduct')} error={at.prepay_deduct} hint={item.bill_date ? '' : (c?.prepay_rate ? `依案件設定 ${pct(c.prepay_rate)} 估算，可修改` : '依同區塊已請款項目的比例預估，可修改')} />}
           {showRet && <MoneyField label="扣保留款" value={f.retention_deduct} onChange={set('retention_deduct')} error={at.retention_deduct} hint={item.bill_date ? '' : (c?.retention_rate ? `依案件設定 ${pct(c.retention_rate)} 估算，可修改` : '依同區塊已請款項目的比例預估，可修改')} />}
         </div>
       )}
-      {(showPre || showRet) && <p className="muted">應請金額＝計算金額 {money(calc)}{showPre ? ` − 扣回預付款 ${money(f.prepay_deduct || 0)}` : ''}{showRet ? ` − 扣保留款 ${money(f.retention_deduct || 0)}` : ''} ＝ {money(net)}</p>}
+      {(showPre || showRet) && <p className="muted">應請金額＝計算金額 {money(calc)}{showPre ? ` − ${preLabel(c)} ${money(f.prepay_deduct || 0)}` : ''}{showRet ? ` − 扣保留款 ${money(f.retention_deduct || 0)}` : ''} ＝ {money(net)}</p>}
       {inv == null && net > 0 && <p><button type="button" className="cz-btn cz-btn--sm" onClick={() => set('invoice_amount')(Math.round(net))}>帶入應請金額 {money(net)}</button></p>}
       {needReason && <TextField label="差額原因（必填）" value={f.diff_reason} onChange={set('diff_reason')} hint="例如：尾數調整、業主扣款" error={at.diff_reason} />}
       <h3 className="sec-h">發票</h3>

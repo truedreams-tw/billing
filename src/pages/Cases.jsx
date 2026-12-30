@@ -3,6 +3,7 @@ import { sb, fetchAll, money, pct, fmtDate, todayISO, replaceQuery } from '../li
 import { Loading, LoadError, useLoad, H1 } from '../ui.jsx'
 import { isUnbilled, planDate, isLateUnpaid, modeLabel, BILL_FILTERS } from '../rules.js'
 import { summarize } from './caseParts.jsx'
+import { ProgressExportButton } from './ProgressExport.jsx'
 
 async function load() {
   const [cs, bs] = await Promise.all([
@@ -34,7 +35,7 @@ const recent = () => { try { return JSON.parse(localStorage.getItem('recentCases
 const TABS = [['', '進行中'], ...BILL_FILTERS.map((x) => [x.k, x.t]), ['unpaid', '有過期未收'], ['closed', '已結案']]
 const SORTS = { next: '下次預估請款日', open: '已請未收', billed: '已請比例' }
 
-export default function Cases({ params, isAdmin }) {
+export default function Cases({ params, isAdmin, canExport }) {
   const [st, reload] = useLoad(load, [])
   const [q, setQ0] = useState(params?.get('q') || '')
   const [tab, setTab0] = useState(params?.get('t') || '')
@@ -74,7 +75,7 @@ export default function Cases({ params, isAdmin }) {
   return (
     <>
       <H1 doc="案件">案件</H1>
-      {isAdmin && <p className="mob-full"><a className="cz-btn cz-btn--primary" href="#/new-case">＋新增案件</a></p>}
+      {canExport && <p className="mob-full">{isAdmin && <><a className="cz-btn cz-btn--primary" href="#/new-case">＋新增案件</a> </>}<ProgressExportButton /></p>}
       {rc.length > 0 && <p className="recent">最近看過：{rc.map((c) => <a key={c.id} href={`#/case/${encodeURIComponent(c.id)}`}>{c.name}</a>)}</p>}
       <div className="tabs" role="group" aria-label="篩選">
         {TABS.map(([k, t]) => <button key={k} type="button" className="cz-btn cz-btn--sm" aria-pressed={tab === k} onClick={() => setTab(k)}>{t}</button>)}
