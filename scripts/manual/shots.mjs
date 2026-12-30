@@ -87,7 +87,7 @@ export const SHOTS = {
 
   progress: { who: 'staff', url: '/cases', async run(p) {
     await btn(p, '匯出各案進度明細').click(); const d = dlg(p); await d.locator('.px-grp').first().waitFor()
-    return { clip: [d], marks: [d.locator('.px-opts label').first(), d.locator('.px-opts label').nth(1), d.locator('.px-grp').first(), d.locator('.cz-btn--primary')] }
+    return { clip: [d], marks: [d.locator('.px-opts label').first(), d.locator('.px-opts label').nth(1), d.locator('.px-year'), d.locator('.px-grp').first(), d.locator('.cz-btn--primary')] }
   } },
   // ---------- 管理者篇 ----------
   'm-week': { who: 'admin', url: '/', async run(p) {
@@ -112,7 +112,7 @@ export const SHOTS = {
     return { clip: [p.locator('.rep-tabs'), p.locator('.kpis')], marks: [p.locator('.toolbar .cz-field'), btn(p, '週表案件與順序'), btn(p, '匯出 Excel'), p.locator('.kpis')] }
   } },
   'm-monthly': { who: 'admin', url: '/reports?tab=monthly&m=2026-12', async run(p) {
-    return { clip: [p.locator('.rep-tabs'), p.locator('.m-charts').first()], marks: [p.locator('.toolbar .cz-field').first(), btn(p, '列印／存成 PDF'), btn(p, '匯出 Excel')] }
+    return { clip: [p.locator('.rep-tabs'), p.locator('.m-charts').first()], marks: [p.locator('.toolbar .cz-field').first(), btn(p, '列印／存成 PDF'), btn(p, '匯出 Excel'), p.locator('.m-tabs')] }
   } },
   'm-newcase-a': { who: 'admin', url: '/new-case', height: 1900, async run(p) {
     await newCase(p)

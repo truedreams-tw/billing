@@ -3,7 +3,6 @@ import * as XLSX from 'xlsx'
 import { sb, fetchAll, money, pct, fmtDate, fmtYM, rocY, todayISO, addDays, downloadXlsx, replaceQuery, loadRevAdj } from '../lib.js'
 import { Loading, LoadError, useLoad, H1 } from '../ui.jsx'
 import { entryItems } from '../pz.js'
-import { ProgressExportButton } from './ProgressExport.jsx'
 import { isUnbilled, planDate, revDate as revDateOf, usesFallbackDate, AGING, agingBucket, isOpenAR, openAmount, billedDays } from '../rules.js'
 
 // 管理者總覽：年度請款／收款、每月趨勢、未收帳款帳齡、逾期未請
@@ -103,7 +102,6 @@ export default function Overview({ params }) {
           </select>
         </div>
         <button type="button" className="cz-btn cz-btn--primary" onClick={exportX}>匯出 Excel</button>
-        <ProgressExportButton />
       </div>
       <div className="cz-focus">
         <div className="cz-focus__main"><p>{rocY(Y)} 年請款合計（依{basis}）</p><b>{money(yb)}</b></div>

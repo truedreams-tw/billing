@@ -1,41 +1,27 @@
-import { revDate } from '../rules.js'
 import { useState } from 'react'
-import { sb, fetchAll, money, pct, fmtDate, fmtYM, rocY, todayISO, replaceQuery, loadRevAdj } from '../lib.js'
+import { money, pct, fmtDate, rocY, todayISO, replaceQuery } from '../lib.js'
 import { Loading, LoadError, useLoad, H1 } from '../ui.jsx'
-import { monthReport, ymAdd, UNITS } from '../monthly.js'
+import { monthReport, lastBilledYm, ymAdd, UNITS } from '../monthly.js'
+import { loadMonthly } from '../monthlyData.js'
 
 // 月報（管理者）：當月請款／收款明細、累積營業額與目標、每月請收款折線圖
 // 產出方式兩種：網頁檢視後列印（存 PDF），或匯出 Excel（版面同原月表、圖表為 Excel 原生圖表）
-async function load() {
-  const [items, receipts, history, { data: s, error: e1 }, { data: targets, error: e2 }, { data: cases, error: e3 }, adj] = await Promise.all([
-    fetchAll(() => sb.from('v_items')
-      .select('id,case_id,case_name,unit,block_title,name,bill_date,invoice_date,invoice_amount,expected_receipt_date,latest_receipt_date,received,counts_revenue,excluded')
-      .order('id')),
-    fetchAll(() => sb.from('receipts').select('id,item_id,receipt_date,amount,pay_method,due_date').order('receipt_date').order('id')),
-    fetchAll(() => sb.from('monthly_history').select('ym,unit,billed,received,note').order('ym')),
-    sb.from('settings').select('*'), sb.from('annual_targets').select('*'), sb.from('cases').select('id,sort'), loadRevAdj(),
-  ])
-  if (e1) throw new Error(`讀不到營業額認列設定（${e1.message}），暫停計算`)
-  if (e2) throw new Error(`讀不到年度目標（${e2.message}），暫停計算`)
-  if (e3) throw e3
-  const basis = (s || []).find((x) => x.key === 'revenue_date_basis')?.value || '請款日'
-  return { items: [...items, ...adj.map((a) => ({ ...a, received: 0, expected_receipt_date: null }))], receipts, history, basis, targets: targets || [], caseSort: new Map((cases || []).map((c) => [c.id, c.sort])) }
-}
-
 const nowYm = () => todayISO().slice(0, 7)
 const ymText = (ym) => `${rocY(ym.slice(0, 4))}年${Number(ym.slice(5, 7))}月`
 
 export default function Monthly({ params }) {
-  const [st, reload] = useLoad(load, [])
+  const [st, reload] = useLoad(loadMonthly, [])
   const [ym, setYm0] = useState(() => (/^\d{4}-\d{2}$/.test(params?.get('m') || '') ? params.get('m') : ymAdd(nowYm(), -1)))
+  const [unit, setUnit0] = useState(() => (params?.get('u') === '機電' ? '機電' : '土建'))
   const [busy, setBusy] = useState(false)
   const [xerr, setXerr] = useState('')
-  const setYm = (v) => { setYm0(v); replaceQuery('/reports', { tab: 'monthly', m: v }) }
+  const setYm = (v) => { setYm0(v); replaceQuery('/reports', { tab: 'monthly', m: v, u: unit }) }
+  const setUnit = (v) => { setUnit0(v); replaceQuery('/reports', { tab: 'monthly', m: ym, u: v }) }
   if (st.loading && !st.data) return <Loading what="月報資料" />
   if (st.error) return <LoadError error={st.error} onRetry={reload} />
   const data = st.data
   // 已經有請款（例如年底請款、隔年開發票）的未來月份也可以看
-  const lastYm = data.items.reduce((m, i) => { const d = i.counts_revenue && revDate(i, data.basis); return d && d.slice(0, 7) > m ? d.slice(0, 7) : m }, nowYm())
+  const lastYm = lastBilledYm(data, nowYm())
   const reps = UNITS.map((unit) => monthReport({ ...data, ym, unit, nowYm: lastYm }))
   const exportX = async () => {
     setBusy(true); setXerr('')
@@ -65,18 +51,22 @@ export default function Monthly({ params }) {
         <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={exportX}>{busy ? '產生中…' : '匯出 Excel'}</button>
       </div>
       {xerr && <p className="err" role="alert">{xerr}</p>}
-      <p className="muted no-print">兩種產出擇一：「列印／存成 PDF」照這個畫面印；「匯出 Excel」版面同原月表、圖表是 Excel 圖表可再編輯。已結帳月份用月表凍結數字，{ymText(nowYm())}起即時計算；請款依{data.basis}歸月，自建案與不計營業額的「其它」不列入。</p>
-      {reps.map((r) => <UnitReport key={r.unit} r={r} />)}
+      <p className="muted no-print">兩種產出擇一：「列印／存成 PDF」會印土建和機電兩份；「匯出 Excel」版面同原月表、圖表是 Excel 圖表可再編輯。已結帳月份用月表凍結數字，{ymText(nowYm())}起即時計算；請款依{data.basis}歸月，自建案與不計營業額的「其它」不列入。</p>
+      <div className="tabs m-tabs no-print" role="tablist" aria-label="土建或機電">
+        {UNITS.map((u) => <button key={u} type="button" role="tab" id={`m-tab-${u}`} aria-controls={`m-${u}`} className="cz-btn cz-btn--sm" aria-selected={unit === u} aria-pressed={unit === u} onClick={() => setUnit(u)}>{u}</button>)}
+      </div>
+      {/* 兩個都畫出來：畫面只顯示選到的，列印時土建、機電都印 */}
+      {reps.map((r) => <UnitReport key={r.unit} r={r} on={r.unit === unit} />)}
     </div>
   )
 }
 
-function UnitReport({ r }) {
+function UnitReport({ r, on }) {
   const M = Number(r.ym.slice(5, 7))
   const yr = Number(r.ym.slice(0, 4))
   const diff = r.frozen && Math.round(r.billSum - r.monthBill)
   return (
-    <section className="m-unit">
+    <section className={`m-unit${on ? '' : ' m-off'}`} id={`m-${r.unit}`} role="tabpanel" aria-labelledby={`m-tab-${r.unit}`}>
       <h2>{r.unit}每月個案請付款明細表</h2>
       <div className="m-charts">
         <LineChart title={`每月請款金額（${rocY(yr)} 年 vs ${rocY(yr - 1)} 年）`} series={[

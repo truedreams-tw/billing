@@ -1,10 +1,13 @@
 import { useState } from 'react'
-import { sb, fetchAll, todayISO } from '../lib.js'
+import { sb, fetchAll, todayISO, mondayOf, addDays, fmtMD, rocY } from '../lib.js'
 import { Dialog, Loading, LoadError, useLoad } from '../ui.jsx'
 import { progressCases, byCaseNo } from '../progress.js'
 import { downloadProgress } from '../progressXlsx.js'
+import { loadWeekly } from '../weeklyData.js'
+import { loadMonthly } from '../monthlyData.js'
+import { yearReport, defaultYear, UNITS } from '../monthly.js'
 
-// 匯出各案進度明細：案件頁（登打人員、管理者）與總覽頁共用
+// 匯出各案進度明細：放在案件頁，登打人員、管理者都能用
 async function loadCases() {
   const { data, error } = await sb.from('cases').select('id,name,mode,category,closed,has_prepay').order('id')
   if (error) throw error
@@ -36,8 +39,12 @@ export function ProgressExportButton() {
 function ProgressExport({ onClose }) {
   const [st, reload] = useLoad(loadCases, [])
   const [picked, setPicked] = useState(null) // null＝還沒改過，用預設（進行中的一般案件）
-  const [amounts, setAmounts] = useState(true)
   const [notes, setNotes] = useState(false)
+  const [week, setWeek] = useState(true)
+  const [yearOn, setYearOn] = useState(true) // 登打人員也能附年度月表；報表頁的月報仍只有管理者看得到
+  const [year, setYear] = useState(() => defaultYear(todayISO()))
+  const thisYear = Number(todayISO().slice(0, 4))
+  const mon = mondayOf(todayISO()); const sun = addDays(mon, 6)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const cases = st.data || []
@@ -46,8 +53,10 @@ function ProgressExport({ onClose }) {
   const go = async () => {
     setBusy(true); setErr('')
     try {
-      const list = progressCases({ cases: cases.filter((c) => sel.has(c.id)), ...(await loadDetail()), amounts, notes })
-      await downloadProgress({ list, amounts, notes, today: todayISO() })
+      const [detail, weekly, monthly] = await Promise.all([loadDetail(), week ? loadWeekly() : null, yearOn ? loadMonthly() : null])
+      const list = progressCases({ cases: cases.filter((c) => sel.has(c.id)), ...detail, notes })
+      await downloadProgress({ list, notes, today: todayISO(), weekly: weekly && { ...weekly, mon, sun },
+        yearly: monthly && UNITS.map((u) => yearReport(monthly, year, u, todayISO().slice(0, 7))) })
       onClose()
     } catch (e) { setErr(`匯出失敗：${e.message || e}`); setBusy(false) }
   }
@@ -59,10 +68,18 @@ function ProgressExport({ onClose }) {
       </>}>
       <p className="muted">給沒有帳號的部門看的 Excel：第一頁是各案進度一覽，之後一案一頁。</p>
       <div className="px-opts">
-        <label className="check"><input type="checkbox" checked={amounts} onChange={(e) => setAmounts(e.target.checked)} /> 含金額</label>
         <label className="check"><input type="checkbox" checked={notes} onChange={(e) => setNotes(e.target.checked)} /> 含備註</label>
+        <label className="check"><input type="checkbox" checked={week} onChange={(e) => setWeek(e.target.checked)} /> 含當週週表（{fmtMD(mon)}～{fmtMD(sun)}）</label>
+        <span className="px-year">
+          <label className="check"><input type="checkbox" checked={yearOn} onChange={(e) => setYearOn(e.target.checked)} /> 含年度月表</label>
+          <select aria-label="月表年度" value={year} disabled={!yearOn} onChange={(e) => setYear(Number(e.target.value))}>
+            {[thisYear, thisYear - 1].map((y) => <option key={y} value={y}>{rocY(y)} 年</option>)}
+          </select>
+        </span>
       </div>
       {notes && <p className="cz-hint cz-hint-warn">備註可能有內部紀錄（例如發票被退、作廢），給其他部門前請先看過。</p>}
+      {yearOn && <p className="muted">年度月表列出全公司每月的請款、收款和達成率。不想給對方看，請取消勾選。</p>}
+      {week && <p className="muted">週表列出「週表案件與順序」勾選的案件，和下面選的案件無關；逾期原因、平轉金額和年度目標也會一起給對方。</p>}
       {st.loading && !st.data ? <Loading what="案件" /> : st.error ? <LoadError error={st.error} onRetry={reload} /> : GROUPS.map(([t, f]) => {
         const xs = cases.filter(f)
         if (!xs.length) return null

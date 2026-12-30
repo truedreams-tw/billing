@@ -2,13 +2,13 @@ import { origDue, dueDate, isOpenAR, isPaidUp, isDeduct, openAmount, withBill } 
 
 // 週表 Excel：版面照人工維護的「個案請款進度明細表(新).xlsx」的「總表 (週)」「總表 (週) (機電)」兩張
 // （欄寬、列高、標楷體、框線、底色、A3 橫式列印、頁首都相同），數字用系統資料
-const COLS = ['項次', '案別', '契約金額', '變更後金額', '履約保證金', '已領工程款', '請款中工程款', '請款\n日期', '請款項目',
+const COLS = ['項次', '案別', '契約金額', '變更後金額', '已領工程款', '請款中工程款', '請款\n日期', '請款項目',
   '預定\n收款日期', '實際\n收款日期', '本期\n收款金額', '本期\n收款項目', '票期', '累計\n請款比例', '累計\n付款比例', '未領工程款金額']
 const LAYOUT = {
   土建: { sheet: '總表 (週)', title: '土建工程業主計價表', zoom: 85, titleH: 31.9, headSize: 13,
-    wid: [9.5, 36.25, 25.625, 23.125, 24.125, 21.75, 25.75, 17.625, 55.75, 17.125, 20.25, 28.5, 55.75, 17, 14, 19.25, 21.125] },
+    wid: [9.5, 36.25, 25.625, 23.125, 21.75, 25.75, 17.625, 55.75, 17.125, 20.25, 28.5, 55.75, 17, 14, 19.25, 21.125] },
   機電: { sheet: '總表 (週) (機電)', title: '機電工程業主計價表', zoom: 80, titleH: 29.25, headSize: 16,
-    wid: [8.75, 30.125, 27.625, 22.75, 21.625, 22.75, 20.75, 16.875, 54.125, 20.125, 20.875, 20.75, 55.75, 16.25, 11.25, 14.5, 20.625] },
+    wid: [8.75, 30.125, 27.625, 22.75, 22.75, 20.75, 16.875, 54.125, 20.125, 20.875, 20.75, 55.75, 16.25, 11.25, 14.5, 20.625] },
 }
 const KAI = '標楷體'
 const RED = { argb: 'FFFF0000' }
@@ -27,7 +27,7 @@ const lines = (text, wid) => String(text || '').split('\n').reduce((n, t) => {
 // 逾期未收的註解框（原檔在「預定收款日期」右邊，直接顯示也會印出來）：蓋在這一列空著的「實際收款日期、本期收款金額」上
 // 粗體 11 級字，一行高 15pt、全形字寬約 15px；預設字型新細明體 12，一個欄寬單位 8px
 const noteSize = (text, wid) => {
-  const px = (wid[10] + wid[11]) * 8 - 24
+  const px = (wid[9] + wid[10]) * 8 - 24
   const n = text.split('\n').reduce((k, t) => k + Math.max(1, Math.ceil([...t].reduce((w, ch) => w + (ch.charCodeAt(0) > 0xff ? 15 : 7.5), 0) / (px - 16))), 0)
   return n * 15 + 12
 }
@@ -119,9 +119,10 @@ function contractRows(items0, receipts, unit, mon, sun, asOf) {
   return out
 }
 
-// 測試用時可傳入 ExcelJS
-export async function weeklyBuffer({ items: items0, receipts: rec0, adj = [], targets, basis, mon, sun, today }, ExcelJS) {
-  if (!ExcelJS) ExcelJS = (await import('exceljs')).default
+export const WEEKLY_SHEETS = Object.values(LAYOUT).map((l) => l.sheet)
+
+// 把土建、機電兩張週表加進活頁簿；傳回註解框的位置，存檔時交給 finish
+export function addWeekly(wb, { items: items0, receipts: rec0, adj = [], targets, basis, mon, sun, today }) {
   // 以統計週最後一天為基準：之後的請款、收款都不算（看過去的週表時數字才對）
   const receipts = rec0.filter((r) => r.receipt_date <= sun)
   const got = {}
@@ -129,7 +130,6 @@ export async function weeklyBuffer({ items: items0, receipts: rec0, adj = [], ta
   const items = withBill(items0.map((i) => (i.bill_date && i.bill_date > sun
     ? { ...i, bill_date: null, invoice_date: null, invoice_amount: null, received: 0 }
     : { ...i, received: got[i.id] || 0 })))
-  const wb = new ExcelJS.Workbook()
   const yellow = solid('FFFFFF00'); const headFill = solid('FFBFBFBF'); const grey = solid('FFD9D9D9')
   const asOf = today < sun ? today : sun // 逾期以統計週最後一天判斷，本週則看今天
   const ym = mon.slice(0, 7)
@@ -147,7 +147,7 @@ export async function weeklyBuffer({ items: items0, receipts: rec0, adj = [], ta
         printTitlesRow: '1:2', margins: { left: 0, right: 0, top: 0, bottom: 0, header: 0, footer: 0 } },
       headerFooter: { oddHeader: `&C&"微軟正黑體,標準"&16${L.title}&R&"微軟正黑體,標準"&10製表:&D` },
     })
-    ws.columns = L.wid.map((width, k) => ({ width, hidden: k === 4 })) // E 履約保證金：原檔就是隱藏欄
+    ws.columns = L.wid.map((width) => ({ width })) // 原檔 E 欄「履約保證金」是隱藏的空白欄，手機預覽會露出來，所以不放
     ws.getRow(1).height = L.titleH
     const a1 = ws.getCell('A1')
     a1.value = `統計日期區間 ${md(mon)}~${md(sun)}`
@@ -158,7 +158,7 @@ export async function weeklyBuffer({ items: items0, receipts: rec0, adj = [], ta
     COLS.forEach((t, k) => {
       const c = hr.getCell(k + 1)
       c.value = t; c.font = { name: KAI, size: k < 2 ? L.headSize : 13 }; c.fill = headFill
-      c.border = box(k ? 'thin' : 'medium', k === 16 ? 'medium' : 'thin', 'medium', 'thin')
+      c.border = box(k ? 'thin' : 'medium', k === 15 ? 'medium' : 'thin', 'medium', 'thin')
       c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: t.includes('\n') }
     })
     const rows = contractRows(items, receipts, unit, mon, sun, asOf)
@@ -166,34 +166,34 @@ export async function weeklyBuffer({ items: items0, receipts: rec0, adj = [], ta
     rows.sort((a, b) => a.case_sort - b.case_sort)
     rows.forEach((r, k) => {
       const recItems = r.recItems || ''
-      const row = ws.addRow([k + 1, r.name, r.contract, r.changed, null, r.received, r.pending || 0, xdate(r.billDate), r.billItems || null, xdate(r.expDate),
+      const row = ws.addRow([k + 1, r.name, r.contract, r.changed, r.received, r.pending || 0, xdate(r.billDate), r.billItems || null, xdate(r.expDate),
         xdate(r.recDate), r.recAmt ?? null, recItems || null, r.recTerm || null, r.billPct, r.payPct, r.left])
-      row.height = 17.25 * Math.max(1, lines(r.name, L.wid[1]), lines(r.billItems, L.wid[8]), lines(recItems, L.wid[12]))
+      row.height = 17.25 * Math.max(1, lines(r.name, L.wid[1]), lines(r.billItems, L.wid[7]), lines(recItems, L.wid[11]))
       if (r.note) {
         row.height = Math.max(row.height, noteSize(r.note, L.wid))
-        row.getCell(10).note = { texts: [{ text: r.note, font: { name: '細明體', family: 3, charset: 136, size: 11, bold: true, color: { indexed: 81 } } }] }
+        row.getCell(9).note = { texts: [{ text: r.note, font: { name: '細明體', family: 3, charset: 136, size: 11, bold: true, color: { indexed: 81 } } }] }
         ;(notes[ws.id] ||= []).push({ row: row.number, height: row.height, wid: L.wid })
       }
       const last = k === rows.length - 1
       const hot = r.newBill || !!r.recDate // 本週請款或收款：整列粗體，該段日期、項目轉紅字
-      for (let col = 1; col <= 17; col++) {
+      for (let col = 1; col <= 16; col++) {
         const c = row.getCell(col)
-        const red = (r.newBill && col >= 8 && col <= 10) || (r.recDate && col >= 11 && col <= 14)
+        const red = (r.newBill && col >= 7 && col <= 9) || (r.recDate && col >= 10 && col <= 13)
         c.font = { name: KAI, size: 13, ...(hot ? { bold: true } : {}), ...(red ? { color: RED } : {}) }
-        c.border = box(col === 1 ? 'medium' : 'thin', col === 17 ? 'medium' : 'thin', 'thin', last ? 'medium' : 'thin')
+        c.border = box(col === 1 ? 'medium' : 'thin', col === 16 ? 'medium' : 'thin', 'thin', last ? 'medium' : 'thin')
         c.alignment = {
-          vertical: 'middle', wrapText: [1, 2, 8, 9, 10, 11, 13, 14, 15, 16].includes(col),
-          horizontal: [2, 9, 13].includes(col) ? 'left' : [1, 8, 10, 11, 14, 15, 16].includes(col) ? 'center' : 'right',
+          vertical: 'middle', wrapText: [1, 2, 7, 8, 9, 10, 12, 13, 14, 15].includes(col),
+          horizontal: [2, 8, 12].includes(col) ? 'left' : [1, 7, 9, 10, 13, 14, 15].includes(col) ? 'center' : 'right',
         }
-        if ([3, 4, 5, 6, 7, 12].includes(col)) c.numFmt = MONEY
-        if (col === 17) c.numFmt = '"$"#,##0'
-        if ([8, 10, 11, 14].includes(col)) c.numFmt = ROCFMT
-        if (col === 15 || col === 16) c.numFmt = '0.00%'
-        if (col === 7 || col === 12) c.fill = grey
-        if (r.late && (col === 2 || col === 10)) c.fill = yellow
+        if ([3, 4, 5, 6, 11].includes(col)) c.numFmt = MONEY
+        if (col === 16) c.numFmt = '"$"#,##0'
+        if ([7, 9, 10, 13].includes(col)) c.numFmt = ROCFMT
+        if (col === 14 || col === 15) c.numFmt = '0.00%'
+        if (col === 6 || col === 11) c.fill = grey
+        if (r.late && (col === 2 || col === 9)) c.fill = yellow
       }
     })
-    ws.autoFilter = `A2:Q${rows.length + 2}`
+    ws.autoFilter = `A2:P${rows.length + 2}`
     // 下方統計區（只算這張表的土建或機電）
     const uItems = items.filter((i) => i.unit === unit && !i.pz_shadow && (i.counts_revenue || (isSelf(i.category) && i.block_counts_revenue)))
     const uIds = new Set(uItems.map((i) => i.id))
@@ -234,26 +234,34 @@ export async function weeklyBuffer({ items: items0, receipts: rec0, adj = [], ta
     }
     const num = { h: 'right' }; const rate = { h: 'right', fmt: '0%' }
     const under = { bottom: { style: 'thin' } }
-    ws.mergeCells(`B${top}:G${top}`); put('B', 0, '非自建案', { h: 'center', border: under })
-    ws.mergeCells(`K${top}:L${top}`); put('K', 0, '自建案', { h: 'center', border: under })
+    ws.mergeCells(`B${top}:F${top}`); put('B', 0, '非自建案', { h: 'center', border: under })
+    ws.mergeCells(`J${top}:K${top}`); put('J', 0, '自建案', { h: 'center', border: under })
     const left = [['上週收款', n.lastWeek], [`${m}月收款(當月)`, n.monthRec], [`預估${m}月收款`, n.estMonth], ['至目前年度累積收款', n.yearRec]]
-    left.forEach(([t, v], k) => { put('B', k + 1, t); put('C', k + 1, v, num); put('D', k + 1, null); put('E', k + 1, null) })
-    put('F', 1, `${m}月請款`); put('G', 1, n.monthBill, num)
-    put('F', 2, `${m}月目標營業額`); put('G', 2, tgt || '未設定', num)
-    put('F', 3, '月達成率'); put('G', 3, tgt ? n.monthBill / tgt : '-', rate)
-    put('F', 4, '累積已請款金額\n(營業額)'); put('G', 4, n.yearBill, num)
+    left.forEach(([t, v], k) => { put('B', k + 1, t); put('C', k + 1, v, num); put('D', k + 1, null) })
+    put('E', 1, `${m}月請款`); put('F', 1, n.monthBill, num)
+    put('E', 2, `${m}月目標營業額`); put('F', 2, tgt || '未設定', num)
+    put('E', 3, '月達成率'); put('F', 3, tgt ? n.monthBill / tgt : '-', rate)
+    put('E', 4, '累積已請款金額\n(營業額)'); put('F', 4, n.yearBill, num)
     // 自建案請款與收款同額時只寫一個數字（原檔做法）；不同額才兩個都寫
     const both = (b, r) => (Math.abs(b - r) < 1 ? b : `$${Math.round(b).toLocaleString('en-US')} / $${Math.round(r).toLocaleString('en-US')}`)
-    put('K', 1, `${m}月請/收款`); put('L', 1, both(s.monthBill, s.monthRec), num)
-    put('K', 2, '累積請/收款金額'); put('L', 2, both(s.yearBill, s.yearRec), num)
+    put('J', 1, `${m}月請/收款`); put('K', 1, both(s.monthBill, s.monthRec), num)
+    put('J', 2, '累積請/收款金額'); put('K', 2, both(s.yearBill, s.yearRec), num)
     ws.getCell(`B${top + 6}`).fill = yellow
     put('C', 6, '黃底色表示已逾預定收款日期，但尚未收款之項目', { border: null }).alignment = { horizontal: 'left', vertical: 'middle', wrapText: true }
     const yi = tgtYear ? `(${Number((tgtYear / 1e8).toFixed(2))}億)` : ''
-    put('F', 6, `年度目標${yi}\n達成率`, { red: true }); put('G', 6, tgtYear ? n.yearBill / tgtYear : '-', { ...rate, red: true })
-    put('F', 7, '累計目標應達成率\n(至當月底)', { red: true }); put('G', 7, tgtYear ? tgtYtd / tgtYear : '-', { ...rate, red: true })
-    put('F', 8, '累計目標營業額\n(至當月底)', { red: true }); put('G', 8, tgtYtd || '未設定', { ...num, red: true })
-    ws.pageSetup.printArea = `A1:Q${top + 8}`
+    put('E', 6, `年度目標${yi}\n達成率`, { red: true }); put('F', 6, tgtYear ? n.yearBill / tgtYear : '-', { ...rate, red: true })
+    put('E', 7, '累計目標應達成率\n(至當月底)', { red: true }); put('F', 7, tgtYear ? tgtYtd / tgtYear : '-', { ...rate, red: true })
+    put('E', 8, '累計目標營業額\n(至當月底)', { red: true }); put('F', 8, tgtYtd || '未設定', { ...num, red: true })
+    ws.pageSetup.printArea = `A$1:P$${top + 8}`
   }
+  return notes
+}
+
+// 測試用時可傳入 ExcelJS
+export async function weeklyBuffer(args, ExcelJS) {
+  if (!ExcelJS) ExcelJS = (await import('exceljs')).default
+  const wb = new ExcelJS.Workbook()
+  const notes = addWeekly(wb, args)
   return finish(await wb.xlsx.writeBuffer(), notes)
 }
 
@@ -265,9 +273,9 @@ const noteVml = (id, list) => `<xml xmlns:v="urn:schemas-microsoft-com:vml" xmln
 ${list.map(({ row, height, wid }, k) => `<v:shape id="_x0000_s${id * 1024 + k + 1}" type="#_x0000_t202" style="position:absolute;z-index:${k + 1};visibility:visible;mso-wrap-style:tight" fillcolor="#ffffe1" o:insetmode="auto">
 <v:fill color2="#ffffe1"/><v:shadow color="none [81]" obscured="t"/><v:path o:connecttype="none"/>
 <v:textbox style="mso-direction-alt:auto"><div style="text-align:left"></div></v:textbox>
-<x:ClientData ObjectType="Note"><x:MoveWithCells/><x:SizeWithCells/><x:Anchor>10, 10, ${row - 1}, 2, 11, ${Math.floor(wid[11] * 8) - 10}, ${row - 1}, ${Math.floor(height * 96 / 72) - 2}</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>${row - 1}</x:Row><x:Column>9</x:Column><x:Visible/></x:ClientData></v:shape>`).join('\n')}
+<x:ClientData ObjectType="Note"><x:MoveWithCells/><x:SizeWithCells/><x:Anchor>9, 10, ${row - 1}, 2, 10, ${Math.floor(wid[10] * 8) - 10}, ${row - 1}, ${Math.floor(height * 96 / 72) - 2}</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>${row - 1}</x:Row><x:Column>8</x:Column><x:Visible/></x:ClientData></v:shape>`).join('\n')}
 </xml>`
-async function finish(buf, notes) {
+export async function finish(buf, notes) {
   const JSZip = (await import('jszip')).default
   const zip = await JSZip.loadAsync(buf)
   const st = await zip.file('xl/styles.xml').async('string')
