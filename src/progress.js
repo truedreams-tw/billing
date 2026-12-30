@@ -11,9 +11,20 @@ const sum = (xs, f) => xs.reduce((s, x) => s + f(x), 0)
 // 項目名稱裡直接寫的金額（如「空污費$1,234+手續費$15」），不含金額的版本要拿掉
 export const hideMoney = (s) => String(s || '').replace(/(?:NT)?[$＄]\s*[\d,，.]*\d(?:\s*元)?/gi, '').replace(/\d{1,3}(?:,\d{3})+(?:\s*元)?/g, '')
 
+// 依案號由小到大（AA98 在 AA104 前面）
+export const byCaseNo = (a, b) => a.id.localeCompare(b.id, 'en', { numeric: true })
+// 有扣保留款的案件才用「估驗金額／扣保留款／發票金額」表格：累計真的有扣到錢。
+// 扣完又全數退還的（合計約 0）、把變更設計增加款登成負數的（合計為負）都維持一般表格
+const hasRetention = (its) => sum(its, (i) => n(i.retention_deduct)) >= 1
+const isRefund = (i) => i.ratio == null && /保留款/.test(i.name || '')
+
 export function progressCases({ cases, blocks, items, amounts = true, notes = false }) {
   const text = (s) => (amounts ? s || '' : hideMoney(s))
-  return cases.map((c) => {
+  const caseOf = new Map(blocks.filter((b) => b.kind !== '平轉').map((b) => [b.id, b.case_id]))
+  return [...cases].sort(byCaseNo).map((c) => {
+    const retention = amounts && hasRetention(items.filter((i) => caseOf.get(i.block_id) === c.id && !i.void_kind))
+    // 核退保留款是還之前扣的錢，不是新的估驗：不放估驗金額，也不再算進已請比例
+    const refund = (i) => retention && isRefund(i)
     // 平轉是公司內部的金額，對外只列跟業主請款的機電合約
     const tables = blocks.filter((b) => b.case_id === c.id && b.kind !== '平轉').sort((a, b) => a.seq - b.seq).map((b) => {
       const its = items.filter((i) => i.block_id === b.id).sort((x, y) => x.seq - y.seq || x.id - y.id)
@@ -22,14 +33,17 @@ export function progressCases({ cases, blocks, items, amounts = true, notes = fa
       const contract = b.contract_amount == null ? sum(live, amt) : n(b.contract_amount)
       const recv = sum(live, (i) => n(i.received))
       // 變更設計的增加款有的登成負的扣款，已請會比實收少；收到的一定請過，所以不低於實收
-      const got = sum(live, gross); const billed = got > 0 ? Math.max(got, recv) : got
+      const got = sum(live, (i) => (refund(i) ? 0 : gross(i))); const billed = got > 0 ? Math.max(got, recv) : got
       const inProgress = b.kind !== '其它'
       return {
         title: b.title, unit: b.unit, kind: b.kind, contract, billed, recv, live,
         billedPct: inProgress && contract ? billed / contract : null, recvPct: inProgress && contract ? recv / contract : null,
-        ratio: live.some((i) => i.ratio != null) ? sum(live, (i) => n(i.ratio)) : null, total: sum(live, amt),
+        ratio: live.some((i) => i.ratio != null) ? sum(live, (i) => n(i.ratio)) : null, total: sum(live, (i) => (refund(i) ? 0 : amt(i))),
+        // 保留款表格的合計：扣款與發票只加已請款的
+        cut: sum(live, (i) => (i.bill_date ? (refund(i) ? n(i.invoice_amount) : -n(i.retention_deduct)) : 0)), invoiced: sum(live, (i) => (i.bill_date ? n(i.invoice_amount) : 0)),
         rows: its.map((i, k) => ({
-          code: i.code || String(k + 1), name: text(i.name) + (VOID[i.void_kind] || ''), ratio: i.ratio == null ? null : n(i.ratio), amt: amt(i), void: !!i.void_kind,
+          code: i.code || String(k + 1), name: text(i.name) + (VOID[i.void_kind] || ''), ratio: i.ratio == null ? null : n(i.ratio), amt: refund(i) ? null : amt(i),
+          cut: refund(i) ? amt(i) : i.bill_date && n(i.retention_deduct) ? -n(i.retention_deduct) : null, inv: i.bill_date ? n(i.invoice_amount) : null, void: !!i.void_kind,
           note: notes ? text(i.note) : '', bill: i.bill_date || null, due: i.bill_date ? dueDate(i) : null,
           paid: i.bill_date && isPaidUp(i) ? i.last_receipt_date || null : null, part: !!i.bill_date && !isPaidUp(i) && n(i.received) !== 0,
           st: !i.bill_date || i.void_kind ? '' : isPaidUp(i) ? 'paid' : 'billed',
@@ -47,6 +61,6 @@ export function progressCases({ cases, blocks, items, amounts = true, notes = fa
       return { unit: u, contract, billedPct: contract ? sum(ts, (t) => t.billed) / contract : null, recvPct: contract ? sum(ts, (t) => t.recv) / contract : null,
         last, lastName: names.length > 3 ? `${names.slice(0, 3).join('、')}等 ${names.length} 項` : names.join('、') }
     }).filter(Boolean)
-    return { id: c.id, name: c.name, tables: tables.map(({ live, ...t }) => t), summary }
+    return { id: c.id, name: c.name, retention, tables: tables.map(({ live, ...t }) => t), summary }
   })
 }

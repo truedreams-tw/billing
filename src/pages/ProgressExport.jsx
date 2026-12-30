@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { sb, fetchAll, todayISO } from '../lib.js'
 import { Dialog, Loading, LoadError, useLoad } from '../ui.jsx'
-import { progressCases } from '../progress.js'
+import { progressCases, byCaseNo } from '../progress.js'
 import { downloadProgress } from '../progressXlsx.js'
 
 // 匯出各案進度明細：案件頁（登打人員、管理者）與總覽頁共用
 async function loadCases() {
-  const { data, error } = await sb.from('cases').select('id,name,mode,category,closed').order('sort').order('id')
+  const { data, error } = await sb.from('cases').select('id,name,mode,category,closed').order('id')
   if (error) throw error
-  return data
+  return data.sort(byCaseNo)
 }
 // 按下匯出才讀明細，拿到的一定是當下最新資料
 async function loadDetail() {
@@ -70,7 +70,7 @@ function ProgressExport({ onClose }) {
         return (
           <fieldset key={t} className="px-grp">
             <legend>{t}（{xs.filter((c) => sel.has(c.id)).length}／{xs.length}） <button type="button" className="linkbtn" onClick={() => set(xs, !all)}>{all ? '全部取消' : '全選'}</button></legend>
-            {xs.map((c) => <label key={c.id} className="check"><input type="checkbox" checked={sel.has(c.id)} onChange={(e) => set([c], e.target.checked)} /> {c.name}</label>)}
+            {xs.map((c) => <label key={c.id} className="check"><input type="checkbox" checked={sel.has(c.id)} onChange={(e) => set([c], e.target.checked)} /> <span>{c.name} <small className="muted">{c.id}</small></span></label>)}
           </fieldset>
         )
       })}

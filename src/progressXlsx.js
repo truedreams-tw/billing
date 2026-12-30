@@ -4,7 +4,7 @@ const solid = (argb) => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } 
 const T = { style: 'thin' }
 const BOX = { left: T, right: T, top: T, bottom: T }
 const YELLOW = 'FFFFFF99'; const PAID = 'FFA6A6A6'; const BILLED = 'FFD9D9D9' // 和原個表的底色相同
-const ROCFMT = '[$-404]e/m/d;@'; const PCT = '0.0#%'; const NUM = '#,##0;[Red]-#,##0'
+const ROCFMT = '[$-404]e/m/d;@'; const PCT = '0.0#%'; const NUM = '#,##0;[Red]-#,##0'; const CUT = '+#,##0;-#,##0;0'
 const xdate = (d) => (d ? new Date(`${d}T00:00:00Z`) : null)
 const roc = (d) => `${Number(d.slice(0, 4)) - 1911}/${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`
 const wide = (s) => [...s].reduce((k, ch) => k + (ch.charCodeAt(0) > 0xff ? 2 : 1), 0)
@@ -41,7 +41,7 @@ export async function progressBuffer({ list, amounts, notes, today }, ExcelJS) {
   const tabs = sheetNames(list.map((c) => c.name))
 
   // ---------- 第一頁：一覽 ----------
-  const L = [['案件', 20], ['類別', 9], ...(amounts ? [['合約金額\n（含追加減）', 20]] : []), ['累計\n請款比例', 12], ['累計\n收款比例', 12], ['最近一次請款項目', 62], ['最近\n請款日期', 14]]
+  const L = [['案號', 12], ['案件', 20], ['類別', 9], ...(amounts ? [['合約金額\n（含追加減）', 20]] : []), ['累計\n請款比例', 12], ['累計\n收款比例', 12], ['最近一次請款項目', 62], ['最近\n請款日期', 14]]
   const ws = wb.addWorksheet(LIST, { pageSetup: page(true), headerFooter: footer, views: [{ state: 'frozen', ySplit: 3 }] })
   ws.columns = L.map(([, width]) => ({ width }))
   ws.mergeCells(1, 1, 1, L.length); put(ws, 1, 1, '各案請款進度一覽', { size: 18, bold: true, h: 'center', box: false }); ws.getRow(1).height = 32
@@ -51,7 +51,7 @@ export async function progressBuffer({ list, amounts, notes, today }, ExcelJS) {
   list.forEach((c, k) => {
     for (const s of c.summary.length ? c.summary : [{ unit: '' }]) {
       r += 1
-      const v = [[c.name, { link: `#'${tabs[k].replace(/'/g, "''")}'!A1`, color: 'FF0563C1' }], [s.unit, { h: 'center' }], ...(amounts ? [[s.contract, { fmt: NUM }]] : []),
+      const v = [[c.id, { h: 'center' }], [c.name, { link: `#'${tabs[k].replace(/'/g, "''")}'!A1`, color: 'FF0563C1' }], [s.unit, { h: 'center' }], ...(amounts ? [[s.contract, { fmt: NUM }]] : []),
         [s.billedPct, { h: 'center', fmt: PCT }], [s.recvPct, { h: 'center', fmt: PCT }], [s.lastName, { wrap: true }], [xdate(s.last), { h: 'center', fmt: ROCFMT }]]
       v.forEach(([x, o], j) => put(ws, r, j + 1, x, o))
       ws.getRow(r).height = Math.max(22, 17 * lines(s.lastName, 58) + 5)
@@ -60,9 +60,11 @@ export async function progressBuffer({ list, amounts, notes, today }, ExcelJS) {
   ws.pageSetup.printTitlesRow = '3:3'
 
   // ---------- 一案一頁 ----------
-  const C = [['項次', 7], ['估驗項目', 48], ['付款比例', 16], ...(amounts ? [['付款金額', 21]] : []), ...(notes ? [['備註', 36]] : []), ['請款日期', 16], ['預計\n付款日期', 16], ['付款日期', 16]]
-  const at = Object.fromEntries(C.map(([t], k) => [t.replace('\n', ''), k + 1])); const N = C.length
   list.forEach((c, k) => {
+    const money = !amounts ? [] : c.retention ? [['估驗金額', 21], ['扣保留款', 18], ['發票金額', 21]] : [['付款金額', 21]]
+    const C = [['項次', 7], ['估驗項目', 48], ['付款比例', 16], ...money, ...(notes ? [['備註', 36]] : []), ['請款日期', 16], ['預計\n付款日期', 16], ['付款日期', 16]]
+    const at = Object.fromEntries(C.map(([t], j) => [t.replace('\n', ''), j + 1])); const N = C.length
+    const amtCol = c.retention ? at.估驗金額 : at.付款金額
     const w = wb.addWorksheet(tabs[k], { pageSetup: page(false), headerFooter: footer })
     w.columns = C.map(([, width]) => ({ width }))
     const full = (row, v, o) => { w.mergeCells(row, 1, row, N); put(w, row, 1, v, { box: false, ...o }) }
@@ -79,7 +81,7 @@ export async function progressBuffer({ list, amounts, notes, today }, ExcelJS) {
         const p = t.billedPct != null
         bar([...(amounts ? [[1, '合約\n金額', { wrap: true, size: 10 }], [2, t.contract, { fmt: NUM }]] : []), ...(p ? [[3, '累計付款比例'], [4, t.recvPct, { fmt: PCT }]] : []), ...(amounts ? [[5, '累計付款金額'], [6, Math.round(t.recv), { fmt: NUM }]] : [])])
         w.getRow(y).height = 30
-        bar([...(p ? [[3, '累計請款比例'], [4, t.billedPct, { fmt: PCT }]] : [])])
+        if (p) bar([[3, '累計請款比例'], [4, t.billedPct, { fmt: PCT }]])
       }
       y += 1; C.forEach(([h], j) => put(w, y, j + 1, h, { size: 11, bold: true, h: 'center', wrap: true })); w.getRow(y).height = 34
       for (const x of t.rows) {
@@ -87,18 +89,21 @@ export async function progressBuffer({ list, amounts, notes, today }, ExcelJS) {
         const o = { fill: x.st === 'paid' ? PAID : x.st === 'billed' ? BILLED : undefined, color: x.void ? 'FF7F7F7F' : undefined }; const mid = { ...o, h: 'center' }; const dt = { ...mid, fmt: ROCFMT }
         const code = /^\d+$/.test(x.code) ? Number(x.code) : x.code
         put(w, y, 1, code, mid); put(w, y, 2, x.name, { ...o, size: 13, wrap: true }); put(w, y, 3, x.ratio, { ...mid, size: 13, fmt: '0.####%' })
-        if (amounts) put(w, y, at.付款金額, x.amt, { ...o, size: 13, fmt: NUM })
+        if (amounts) put(w, y, amtCol, x.amt, { ...o, size: 13, fmt: NUM })
+        if (c.retention) { put(w, y, at.扣保留款, x.cut, { ...o, size: 13, fmt: CUT }); put(w, y, at.發票金額, x.inv, { ...o, size: 13, fmt: NUM }) }
         if (notes) put(w, y, at.備註, x.note, { ...o, size: 11, wrap: true })
         put(w, y, at.請款日期, xdate(x.bill), dt); put(w, y, at.預計付款日期, xdate(x.due), dt); put(w, y, at.付款日期, x.part ? '部分付款' : xdate(x.paid), dt)
-        w.getRow(y).height = Math.max(28, 19 * lines(x.name, 42) + 6, notes ? 16 * lines(x.note, 34) + 6 : 0)
+        w.getRow(y).height = Math.max(28, 19 * lines(x.name, 38) + 6, notes ? 16 * lines(x.note, 34) + 6 : 0)
       }
       if (t.ratio != null || amounts) {
         y += 1; const o = { bold: true, fill: YELLOW }
         w.mergeCells(y, 1, y, 2); put(w, y, 1, '合計', { ...o, h: 'center' }); put(w, y, 3, t.ratio, { ...o, h: 'center', size: 13, fmt: '0.####%' })
-        if (amounts) put(w, y, at.付款金額, t.total, { ...o, size: 13, fmt: NUM })
+        if (amounts) put(w, y, amtCol, t.total, { ...o, size: 13, fmt: NUM })
+        if (c.retention) { put(w, y, at.扣保留款, t.cut, { ...o, size: 13, fmt: CUT }); put(w, y, at.發票金額, t.invoiced, { ...o, size: 13, fmt: NUM }) }
         w.getRow(y).height = 28
       }
     }
+    if (c.retention) full(y + 1, '扣保留款：負數是業主扣下的保留款，正數是退還。合計的扣保留款、發票金額只算已請款的。', { size: 11 })
     if (!c.tables.length) full(4, '這個案件還沒有付款比例表。')
   })
   return wb.xlsx.writeBuffer()

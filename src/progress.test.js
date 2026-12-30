@@ -51,10 +51,33 @@ test('內部欄位不外流；備註要勾才有', async () => {
   assert.doesNotMatch(plain, /內部|XX12345678|平轉|備註/)
   assert.match(await s({ amounts: true, notes: true }), /內部備註77/)
 })
+test('保留款案件：三個金額欄、合計只算已請款、核退不算估驗；全數退還或負數的維持一般表格', async () => {
+  const c2 = [{ id: 'B2', name: '乙', mode: '土建' }]
+  const b2 = [{ id: 9, case_id: 'B2', seq: 1, title: '土建工程付款比例表', unit: '土建', kind: '主約', contract_amount: 300 }]
+  const x = (id, o) => it(id, 9, { case_id: 'B2', ratio: 0.5, calc_amount: 150, ...o })
+  const its = [x(21, { invoice_amount: 140, retention_deduct: 10, received: 140, bill_date: '2026-10-01' }), x(22, { invoice_amount: 143, retention_deduct: 7 }), x(23, { ratio: null, name: '核退保留款', calc_amount: 17, invoice_amount: 17 })]
+  const run = (y, amounts = true) => progressCases({ cases: c2, blocks: b2, items: y, amounts })
+  const [c] = run(its); const t = c.tables[0]
+  assert.deepEqual([c.retention, t.total, t.cut, t.invoiced, t.billedPct], [true, 300, -10, 140, 0.5])
+  assert.deepEqual(t.rows.map((r) => [r.amt, r.cut, r.inv]), [[150, -10, 140], [150, null, null], [null, 17, null]])
+  const done = run(its.map((i) => ({ ...i, bill_date: '2026-10-01', received: i.invoice_amount })))[0].tables[0]
+  assert.deepEqual([done.billedPct, done.recvPct, done.cut, done.invoiced], [1, 1, 0, 300])
+  assert.equal(run([{ ...its[0] }, { ...its[1], retention_deduct: -10 }])[0].retention, false)
+  assert.equal(run([{ ...its[0], retention_deduct: -10 }])[0].retention, false)
+  const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await progressBuffer({ list: [c], today: T, amounts: true, notes: false }))
+  assert.deepEqual(wb.worksheets[1].getRow(7).values.slice(1), ['項次', '估驗項目', '付款比例', '估驗金額', '扣保留款', '發票金額', '請款日期', '預計\n付款日期', '付款日期'])
+  const no = new ExcelJS.Workbook(); await no.xlsx.load(await progressBuffer({ list: run(its, false), today: T, amounts: false, notes: false }))
+  assert.doesNotMatch(all(no).join('|'), /扣保留款|金額/)
+})
+test('一覽有案號，依案號由小到大', async () => {
+  const list = progressCases({ cases: ['CC2', 'AA104', 'AA98'].map((id) => ({ id, name: id, mode: '土建' })), blocks: [], items: [] })
+  assert.deepEqual(list.map((c) => c.id), ['AA98', 'AA104', 'CC2'])
+  assert.equal((await book({ amounts: true, notes: false })).worksheets[0].getCell('A4').value, 'A')
+})
 test('分頁名稱合法不重複，一覽可連到各案', async () => {
   assert.deepEqual(sheetNames(['甲/案', '甲:案', '進度一覽']), ['甲-案', '甲-案(2)', '進度一覽(2)'])
   const wb = await book({ amounts: true, notes: false })
   assert.deepEqual(wb.worksheets.map((w) => w.name), ['進度一覽', '甲-案'])
-  assert.equal(wb.worksheets[0].getCell('A4').value.hyperlink, "#'甲-案'!A1")
+  assert.equal(wb.worksheets[0].getCell('B4').value.hyperlink, "#'甲-案'!A1")
   assert.equal(progressName(T, false), '各案請款進度明細_115.12.30（不含金額）.xlsx')
 })
