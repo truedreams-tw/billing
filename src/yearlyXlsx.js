@@ -33,7 +33,7 @@ export function addYearly(wb, reps) {
     const o = { bold: true, fill: true }
     ws.getRow(16).height = 26; put(16, 1, '合計', { ...o, h: 'center' })
     ;[r.billSum, null, r.yearTarget ? r.billSum / r.yearTarget : null, r.recSum, null, prev('billPrev'), prev('recPrev')].forEach((v, j) => put(16, j + 2, v, { ...o, ...(j === 2 ? { fmt: PCT, h: 'center' } : { fmt: NUM }) }))
-    ws.pageSetup.printArea = 'A1:H36'
+    ws.pageSetup.printArea = 'A$1:H$36'
     const cats = r.months.map((m) => `${m.m}月`)
     const chart = (what, cols, keys, from, to) => ({ title: `${r.unit}每月${what}金額（${y}年 vs ${y - 1}年）`, cats, catCol: 'A', head: 3, from, to,
       series: cols.map((col, k) => ({ col, name: `${y - k}年${what}`, vals: r.months.map((m) => m[keys[k]]) })) })

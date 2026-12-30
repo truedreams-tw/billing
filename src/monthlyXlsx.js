@@ -1,98 +1,115 @@
-// 月報 Excel：版面照原「每月明細表」（左邊當月請款、右邊當月收款、下方累積營業額與目標），
-// 每個工作表另放兩張 Excel 原生折線圖（每月請款、每月收款，今年 vs 去年），資料在 S～W 欄，可再編輯
+// 月報 Excel：版面照人工維護的「每月明細表-新.xlsx」（欄寬、列高、字型、底色、框線、A3 直式列印、頁首頁尾簽名欄都相同），
+// 土建、機電各一張工作表；上方請款與收款明細，接著累積營業額與目標，最下方是請款、收款兩張折線圖（近 6 個月，今年 vs 去年同期）
 import ExcelJS from 'exceljs'
 import { addCharts } from './xlsxCharts.js'
+import { finish } from './weeklyXlsx.js'
 
+const F = '微軟正黑體'
 const rocY = (y) => Number(y) - 1911
-const roc = (d) => (d ? `${rocY(d.slice(0, 4))}/${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : '')
-const MONEY = '#,##0;(#,##0)'
-const thin = { style: 'thin', color: { argb: 'FFBFBFBF' } }
-const border = { top: thin, left: thin, bottom: thin, right: thin }
+const xdate = (d) => (d ? new Date(`${d}T00:00:00Z`) : null)
+const MONEY = '"$"#,##0;[Red]\\-"$"#,##0'; const MD = 'm/d;@'
 const fill = (argb) => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } })
-const HEAD = fill('FFD9E1F2'); const GREEN = fill('FFC6EFCE'); const ORANGE = fill('FFFCE4D6')
-const CHART_TOP = 2; const CHART_BOTTOM = 21 // 圖表放在第 3～21 列
-const DATA_COL = 19 // S 欄起放圖表資料
+const GREY = fill('FFD9D9D9'); const YELLOW = fill('FFFFFF00')
+const GREEN = fill('FFD8E4BC'); const LATE = fill('FFFFC000'); const LATE5 = fill('FFFFE89F') // 逾期 5 天以內用淺橘，和原表相同
+const COLS = 'AFGHIJKLMNOPQ'.split('') // B～E 和原表一樣是隱藏欄，欄位代號才會相同
+const WID = [20, 4.66, 4.66, 4.66, 4.66, 24.22, 10.66, 31.22, 10.66, 10.55, 19.22, 10.66, 10.66, 10.66, 24.44, 29.89, 10.66]
+const HEADS = ['工地別', '請款金額', '請款日期', '請款項目', '預定收款日期', '備註', '工地別', '請款日期', '預定收款日期', '實際收款日期', '收款金額', '收款項目', '票期']
+const CENTER = new Set('GILMN'); const RIGHT = new Set('FO')
+const DATA = { col: 19, head: 5 } // 圖表資料放在列印範圍外的 S～W 欄
+// J 右邊、K 左邊是雙線，隔開請款和收款
+const box = (c) => ({ top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: c === 'K' ? 'double' : 'thin' }, right: { style: c === 'J' ? 'double' : 'thin' } })
+const wide = (s) => [...s].reduce((k, ch) => k + (ch.charCodeAt(0) > 0xff ? 2 : 1), 0)
+const lines = (t, w) => String(t || '').split('\n').reduce((k, s) => k + Math.max(1, Math.ceil(wide(s) / w)), 0)
 
 function sheetFor(wb, r) {
-  const ws = wb.addWorksheet(r.unit, { pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } })
-  ws.columns = [4, 4, 4, 4, 4, 14, 11, 26, 11, 9, 12, 11, 11, 11, 14, 26, 10, 3, 8, 14, 14, 14, 14].map((w) => ({ width: w }))
   const yr = Number(r.ym.slice(0, 4)); const M = Number(r.ym.slice(5, 7))
-  const title = `${rocY(yr)}年${M}月份`
-  ws.getCell('A1').value = `${r.unit}每月個案請付款明細表　${title}`
-  ws.getCell('A1').font = { bold: true, size: 14 }
-
-  // 圖表資料（S～W 欄）
-  const dc = (k) => ws.getColumn(DATA_COL + k).letter
-  const hd = ['月份', `${rocY(yr)}年請款`, `${rocY(yr - 1)}年請款`, `${rocY(yr)}年收款`, `${rocY(yr - 1)}年收款`]
-  hd.forEach((t, k) => { const c = ws.getCell(`${dc(k)}2`); c.value = t; c.font = { bold: true }; c.fill = HEAD; c.border = border })
-  r.series.forEach((s, k) => {
-    const vals = [`${s.m}月`, s.bill, s.billPrev, s.rec, s.recPrev]
-    vals.forEach((v, j) => { const c = ws.getCell(`${dc(j)}${3 + k}`); c.value = v ?? null; c.border = border; if (j) c.numFmt = MONEY })
+  const ws = wb.addWorksheet(r.unit, {
+    views: [{ state: 'frozen', ySplit: 5, zoomScale: 70, zoomScaleNormal: 70 }],
+    properties: { defaultRowHeight: 15.6 },
+    pageSetup: { paperSize: 8, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 1, horizontalCentered: true, margins: { left: 0.197, right: 0.197, top: 0.394, bottom: 0.394, header: 0, footer: 0.276 } },
+    headerFooter: { oddHeader: `&R&"${F},標準"&10製表日期:&D`, oddFooter: `&C&"${F},標準"&14總經理:    _____________________________&R&"${F},標準"&14製表人:    ________________________` },
   })
-  ws.getCell(`${dc(0)}16`).value = '圖表資料：已結帳月份為月表凍結數字'
-  ws.getCell(`${dc(0)}16`).font = { size: 9, color: { argb: 'FF808080' } }
-
-  // 明細
-  let row = CHART_BOTTOM + 2
-  ws.getCell(`A${row}`).value = title; ws.getCell(`A${row}`).font = { bold: true, size: 12 }
-  row += 1
-  const H1 = [['A', '工地別'], ['F', '請款金額'], ['G', '請款日期'], ['H', '請款項目'], ['I', '預定收款日期'], ['J', '備註']]
-  const H2 = [['K', '工地別'], ['L', '請款日期'], ['M', '預定收款日期'], ['N', '實際收款日期'], ['O', '收款金額'], ['P', '收款項目'], ['Q', '票期']]
-  ws.mergeCells(`A${row}:E${row}`)
-  for (const [c, t] of [...H1, ...H2]) {
-    const cell = ws.getCell(`${c}${row}`); cell.value = t; cell.font = { bold: true }; cell.fill = HEAD; cell.border = border
-    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }
+  ws.columns = [...WID, 13.89, 12, 16, 16, 16, 16].map((width, k) => ({ width, hidden: k >= 1 && k <= 4 }))
+  const put = (a, v, { size = 12, bold, h, wrap, fmt, bg } = {}) => {
+    const x = ws.getCell(a)
+    x.value = v === '' || v === undefined ? null : v
+    x.font = { name: F, size, bold: !!bold }; x.alignment = { vertical: 'middle', horizontal: h, wrapText: !!wrap }
+    if (fmt) x.numFmt = fmt
+    if (bg) x.fill = bg
+    return x
   }
-  ws.getRow(row).height = 30
-  const first = row + 1
+
+  // 標題與表頭（第 1～5 列）
+  ws.mergeCells('A1:Q1'); put('A1', `${r.unit}每月個案請付款明細表`, { size: 16, bold: true, h: 'center' }); ws.getRow(1).height = 30
+  for (const c of COLS) ws.getCell(`${c}1`).border = { bottom: { style: 'thin' } }
+  ws.getRow(2).height = 17.25; for (const k of [3, 4, 5]) ws.getRow(k).height = 20
+  const hd = { bold: true, h: 'center', wrap: true, bg: GREY }
+  put('A3', null, hd); put('F3', '請款', hd); put('K3', '收款', hd)
+  COLS.forEach((c, k) => { put(`${c}4`, HEADS[k], hd); for (const n of [3, 4, 5]) ws.getCell(`${c}${n}`).border = box(c) })
+  ws.mergeCells('F3:J3'); ws.mergeCells('K3:Q3')
+  for (const c of COLS) ws.mergeCells(`${c}4:${c}5`)
+
+  // 明細：左邊請款、右邊收款
+  const first = 6
   const n = Math.max(r.bills.length, r.recs.length, 1)
   for (let k = 0; k < n; k++) {
-    const rr = first + k
-    ws.mergeCells(`A${rr}:E${rr}`)
-    const b = r.bills[k]; const x = r.recs[k]
-    const put = (c, v, fmt) => { const cell = ws.getCell(`${c}${rr}`); cell.value = v; cell.border = border; if (fmt) cell.numFmt = fmt; cell.alignment = { vertical: 'middle', wrapText: c === 'H' || c === 'P' } }
-    put('A', b?.case_name ?? ''); put('F', b ? b.amount : null, MONEY); put('G', roc(b?.date)); put('H', b ? b.name : ''); put('I', roc(b?.expected)); put('J', b?.paid ? '已收款' : '')
-    put('K', x?.case_name ?? ''); put('L', roc(x?.billDate)); put('M', roc(x?.expected)); put('N', roc(x?.date)); put('O', x ? x.amount : null, MONEY); put('P', x ? x.name : '')
-    put('Q', x ? (/^\d{4}-/.test(x.term) ? roc(x.term) : x.term) : '')
-    if (x?.timing) for (const c of ['K', 'L', 'M', 'N', 'O', 'P', 'Q']) ws.getCell(`${c}${rr}`).fill = x.timing === 'ok' ? GREEN : ORANGE
+    const b = r.bills[k]; const x = r.recs[k]; const y = first + k
+    const v = [b?.case_name, b?.amount, xdate(b?.date), b?.name, xdate(b?.expected), b?.paid ? '已收款' : null,
+      x?.case_name, xdate(x?.billDate), xdate(x?.expected), xdate(x?.date), x?.amount, x?.name, x && /^\d{4}-/.test(x.term) ? xdate(x.term) : x?.term]
+    COLS.forEach((c, j) => {
+      put(`${c}${y}`, v[j], { h: CENTER.has(c) ? 'center' : RIGHT.has(c) ? 'right' : 'left', wrap: true, fmt: RIGHT.has(c) ? MONEY : CENTER.has(c) || c === 'Q' ? MD : undefined }).border = box(c)
+    })
+    if (x?.timing) for (const c of ['M', 'N']) ws.getCell(`${c}${y}`).fill = x.timing === 'ok' ? GREEN : x.lateDays <= 5 ? LATE5 : LATE
+    ws.getRow(y).height = Math.max(31.2, 16.5 * Math.max(lines(b?.name, 28), lines(x?.name, 27), lines(b?.case_name, 18), lines(x?.case_name, 17)))
   }
-  row = first + n + 1
-  ws.getCell(`N${row}`).value = '綠底色表示按時(或提前)收款'; ws.getCell(`N${row}`).fill = GREEN
-  ws.getCell(`N${row + 1}`).value = '橘底色表示逾期收款'; ws.getCell(`N${row + 1}`).fill = ORANGE
-  row += 2
-  const tot = ws.getRow(row)
-  tot.getCell('A').value = title
-  tot.getCell('F').value = { formula: `SUM(F${first}:F${first + n - 1})`, result: r.billSum }
-  tot.getCell('O').value = { formula: `SUM(O${first}:O${first + n - 1})`, result: r.recSum }
-  for (const c of ['A', 'F', 'O']) { tot.getCell(c).font = { bold: true }; tot.getCell(c).border = { top: { style: 'thin' }, bottom: { style: 'double' } } }
-  tot.getCell('F').numFmt = MONEY; tot.getCell('O').numFmt = MONEY
-  row += 2
-  const line = (label, v, ratio) => {
-    const rw = ws.getRow(row++)
-    rw.getCell('A').value = label; rw.getCell('A').font = { bold: true }
-    rw.getCell('H').value = v; rw.getCell('H').numFmt = MONEY
-    if (ratio != null) { rw.getCell('I').value = ratio; rw.getCell('I').numFmt = '0.0%' }
+  // 顏色說明兩列、合計列
+  let y = first + n
+  for (const [bg, t] of [[GREEN, '綠底色表示按時(或提前)收款'], [LATE, '橘底色表示逾期收款']]) {
+    for (const c of COLS) ws.getCell(`${c}${y}`).border = box(c)
+    ws.getCell(`M${y}`).fill = bg; ws.mergeCells(`N${y}:O${y}`); put(`N${y}`, t, { h: 'left' }); ws.getRow(y).height = 17
+    y += 1
   }
-  line(`${rocY(yr)}年累積營業額(累積開立發票金額)`, r.ytdRev, r.yearTarget ? r.ytdRev / r.yearTarget : null)
-  line(`累積目標營業額(至${M}月底)`, r.ytdTarget || '未設定', r.ytdTarget && r.yearTarget ? r.ytdTarget / r.yearTarget : null)
-  line(`${rocY(yr)}年總收款金額(累積收款金額)`, r.ytdRec)
-  if (r.yearTarget) { const rw = ws.getRow(row++); rw.getCell('A').value = `${rocY(yr)}年度目標營業額`; rw.getCell('H').value = r.yearTarget; rw.getCell('H').numFmt = MONEY }
+  for (const c of COLS) put(`${c}${y}`, null, { size: 16, bold: true, bg: YELLOW }).border = box(c)
+  put(`A${y}`, `${rocY(yr)}年${M}月份`, { size: 16, bold: true, h: 'left', bg: YELLOW })
+  for (const [c, res] of [['F', r.billSum], ['O', r.recSum]]) put(`${c}${y}`, { formula: `SUM(${c}${first}:${c}${y - 1})`, result: res }, { size: 16, bold: true, h: 'right', fmt: MONEY, bg: YELLOW })
+  ws.getRow(y).height = 21.6
+  y += 1; ws.getRow(y).height = 15.6
+
+  // 累積營業額、累積目標、累積收款
+  const sum = (label, v, ratio, fmt, bg) => {
+    y += 1; ws.getRow(y).height = 28
+    if (bg) for (const c of 'AFGHIJ') ws.getCell(`${c}${y}`).fill = bg
+    put(`A${y}`, label, { size: 16, bold: true, bg }); put(`H${y}`, v, { size: 18, bold: true, h: 'right', fmt: '#,##0_ ', bg })
+    ws.mergeCells(`I${y}:J${y}`); put(`I${y}`, ratio, { size: 14, h: 'center', fmt, bg })
+  }
+  const rate = (v) => (r.yearTarget ? v / r.yearTarget : null)
+  sum(`${rocY(yr)}年累積營業額(累積開立發票金額)`, r.ytdRev, rate(r.ytdRev), '\\("年""度""目""標"0.0%\\)')
+  sum(`累積目標營業額(至${M}月底)`, r.ytdTarget || '未設定', r.ytdTarget ? rate(r.ytdTarget) : null, '\\("應""達""成""率"0.0%\\)', GREY)
+  sum(`${rocY(yr)}年總收款金額(累積收款金額)`, r.ytdRec)
   if (r.frozen && Math.round(r.billSum - r.monthBill)) {
-    ws.getRow(row + 1).getCell('A').value = `註：月表凍結的${M}月請款為 ${Math.round(r.monthBill).toLocaleString()}，與明細合計差 ${Math.round(r.billSum - r.monthBill).toLocaleString()}（明細為目前資料）。`
+    y += 1; put(`A${y}`, `註：月表凍結的${M}月請款為 ${Math.round(r.monthBill).toLocaleString()}，與明細合計差 ${Math.round(r.billSum - r.monthBill).toLocaleString()}（明細為目前資料）。`, { size: 11 })
   }
-  ws.pageSetup.printArea = `A1:Q${row + 1}`
-  // 圖表：左邊請款、右邊收款
-  const cats = r.series.map((x) => `${x.m}月`)
-  const chart = (what, cols, vals, from, to) => ({ title: `${r.unit}每月${what}金額（${rocY(yr)}年 vs ${rocY(yr - 1)}年）`, cats, catCol: 'S', head: 2, from, to,
-    series: cols.map((col, k) => ({ col, name: `${rocY(yr - k)}年${what}`, vals: r.series.map((x) => x[vals[k]]) })) })
-  return { sheet: r.unit, no: ws.id, charts: [chart('請款', ['T', 'U'], ['bill', 'billPrev'], [0, CHART_TOP], [8, CHART_BOTTOM]), chart('收款', ['V', 'W'], ['rec', 'recPrev'], [9, CHART_TOP], [17, CHART_BOTTOM])] }
+
+  // 圖表資料與兩張圖（上請款、下收款，與表格同寬）
+  const dc = (k) => ws.getColumn(DATA.col + k).letter
+  const names = [`${rocY(yr)}年請款金額`, `${rocY(yr - 1)}年同期金額`, `${rocY(yr)}年收款金額`, `${rocY(yr - 1)}年同期收款`]
+  const keys = ['bill', 'billPrev', 'rec', 'recPrev']
+  ;['月份', ...names].forEach((t, k) => { put(`${dc(k)}${DATA.head}`, t, { bold: true, bg: GREY, h: 'center' }) })
+  r.recent.forEach((s, k) => [s.label, ...keys.map((x) => s[x])].forEach((v, j) => put(`${dc(j)}${DATA.head + 1 + k}`, v, { fmt: j ? '#,##0' : undefined })))
+  put(`${dc(0)}${DATA.head - 1}`, '圖表資料：已結帳月份為月表凍結數字', { size: 10 })
+  const top = y + 1; const H = 24
+  const chart = (what, at, colors, from) => ({
+    title: `每月${what}金額（${rocY(yr)}年 vs ${rocY(yr - 1)}年同期）`, cats: r.recent.map((s) => s.label), catCol: dc(0), head: DATA.head, colors, labels: true, axis: '#,##0',
+    series: [0, 1].map((k) => ({ col: dc(at + k + 1), name: names[at + k], vals: r.recent.map((s) => s[keys[at + k]]) })), from: [0, from], to: [17, from + H] })
+  ws.pageSetup.printArea = `A$1:Q$${top + H * 2 + 2}`
+  return { sheet: r.unit, no: ws.id, charts: [chart('請款', 0, ['C0504D', 'FF9999'], top), chart('收款', 2, ['4F81BD', '8EB4E3'], top + H + 1)] }
 }
 
 export async function monthlyBuffer({ reps }) {
   const wb = new ExcelJS.Workbook()
   wb.creator = '請收款系統'
   const specs = reps.map((r) => sheetFor(wb, r))
-  return addCharts(await wb.xlsx.writeBuffer(), specs)
+  return addCharts(await finish(await wb.xlsx.writeBuffer(), {}), specs)
 }
 
 export async function buildMonthlyXlsx(args) {

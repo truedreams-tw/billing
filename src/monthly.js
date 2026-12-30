@@ -47,7 +47,8 @@ export function monthReport({ items, receipts, history, targets, basis, caseSort
     .map((r) => {
       const i = byId.get(r.item_id)
       return { id: r.id, case_id: i.case_id, case_name: i.case_name, billDate: i.bill_date, expected: i.expected_receipt_date, date: r.receipt_date, amount: n(r.amount),
-        name: i.name, block: i.block_title, term: payTermOf(r), timing: i.expected_receipt_date ? (r.receipt_date <= i.expected_receipt_date ? 'ok' : 'late') : '' }
+        name: i.name, block: i.block_title, term: payTermOf(r), timing: i.expected_receipt_date ? (r.receipt_date <= i.expected_receipt_date ? 'ok' : 'late') : '',
+        lateDays: i.expected_receipt_date ? (Date.parse(r.receipt_date) - Date.parse(i.expected_receipt_date)) / 864e5 : null }
     })
     .sort((a, b) => sortKey(a) - sortKey(b) || a.date.localeCompare(b.date))
 
@@ -71,6 +72,11 @@ export function monthReport({ items, receipts, history, targets, basis, caseSort
     const b = monthVal(p)
     return { m: k + 1, bill: a?.bill ?? null, rec: a?.rec ?? null, frozen: !!a?.frozen, billPrev: b?.bill ?? null, recPrev: b?.rec ?? null }
   })
+  // 近 6 個月與去年同期（可能跨年）：匯出 Excel 的折線圖用，和原月表相同
+  const recent = [-5, -4, -3, -2, -1, 0].map((k) => {
+    const m = ymAdd(ym, k); const a = monthVal(m); const b = monthVal(ymAdd(m, -12))
+    return { label: `${Number(m.slice(0, 4)) - 1911}年${Number(m.slice(5, 7))}月`, bill: a?.bill ?? null, rec: a?.rec ?? null, billPrev: b?.bill ?? null, recPrev: b?.rec ?? null }
+  })
   const cur = monthVal(ym) || { bill: 0, rec: 0, frozen: false }
   const tg = targets.filter((t) => t.unit === unit && t.ym.startsWith(String(yr)))
   const yearTarget = tg.reduce((s, t) => s + n(t.target), 0)
@@ -79,5 +85,5 @@ export function monthReport({ items, receipts, history, targets, basis, caseSort
   const ytdRec = series.slice(0, M).reduce((s, x) => s + n(x.rec), 0)
   const billSum = bills.reduce((s, x) => s + x.amount, 0)
   const recSum = recs.reduce((s, x) => s + x.amount, 0)
-  return { unit, ym, bills, recs, billSum, recSum, monthBill: cur.bill, monthRec: cur.rec, frozen: cur.frozen, series, yearTarget, ytdTarget, ytdRev, ytdRec }
+  return { unit, ym, bills, recs, billSum, recSum, monthBill: cur.bill, monthRec: cur.rec, frozen: cur.frozen, series, recent, yearTarget, ytdTarget, ytdRev, ytdRec }
 }

@@ -41,7 +41,7 @@ function ProgressExport({ isAdmin, onClose }) {
   const [picked, setPicked] = useState(null) // null＝還沒改過，用預設（進行中的一般案件）
   const [notes, setNotes] = useState(false)
   const [week, setWeek] = useState(true)
-  const [yearOn, setYearOn] = useState(false) // 月報只有管理者看得到，年度月表也一樣
+  const [yearOn, setYearOn] = useState(true) // 月報只有管理者看得到，年度月表也一樣
   const [year, setYear] = useState(() => defaultYear(todayISO()))
   const thisYear = Number(todayISO().slice(0, 4))
   const mon = mondayOf(todayISO()); const sun = addDays(mon, 6)
@@ -71,13 +71,14 @@ function ProgressExport({ isAdmin, onClose }) {
         <label className="check"><input type="checkbox" checked={notes} onChange={(e) => setNotes(e.target.checked)} /> 含備註</label>
         <label className="check"><input type="checkbox" checked={week} onChange={(e) => setWeek(e.target.checked)} /> 含當週週表（{fmtMD(mon)}～{fmtMD(sun)}）</label>
         {isAdmin && <span className="px-year">
-          <label className="check"><input type="checkbox" checked={yearOn} onChange={(e) => setYearOn(e.target.checked)} /> 含年度月表彙總</label>
+          <label className="check"><input type="checkbox" checked={yearOn} onChange={(e) => setYearOn(e.target.checked)} /> 含年度月表</label>
           <select aria-label="月表年度" value={year} disabled={!yearOn} onChange={(e) => setYear(Number(e.target.value))}>
             {[thisYear, thisYear - 1].map((y) => <option key={y} value={y}>{rocY(y)} 年</option>)}
           </select>
         </span>}
       </div>
       {notes && <p className="cz-hint cz-hint-warn">備註可能有內部紀錄（例如發票被退、作廢），給其他部門前請先看過。</p>}
+      {isAdmin && yearOn && <p className="muted">年度月表列出全公司每月的請款、收款和達成率。不想給對方看，請取消勾選。</p>}
       {week && <p className="muted">週表列出「週表案件與順序」勾選的案件，和下面選的案件無關；逾期原因、平轉金額和年度目標也會一起給對方。</p>}
       {st.loading && !st.data ? <Loading what="案件" /> : st.error ? <LoadError error={st.error} onRetry={reload} /> : GROUPS.map(([t, f]) => {
         const xs = cases.filter(f)

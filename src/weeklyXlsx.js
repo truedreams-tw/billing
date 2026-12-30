@@ -252,7 +252,7 @@ export function addWeekly(wb, { items: items0, receipts: rec0, adj = [], targets
     put('F', 6, `年度目標${yi}\n達成率`, { red: true }); put('G', 6, tgtYear ? n.yearBill / tgtYear : '-', { ...rate, red: true })
     put('F', 7, '累計目標應達成率\n(至當月底)', { red: true }); put('G', 7, tgtYear ? tgtYtd / tgtYear : '-', { ...rate, red: true })
     put('F', 8, '累計目標營業額\n(至當月底)', { red: true }); put('G', 8, tgtYtd || '未設定', { ...num, red: true })
-    ws.pageSetup.printArea = `A1:Q${top + 8}`
+    ws.pageSetup.printArea = `A$1:Q$${top + 8}`
   }
   return notes
 }
