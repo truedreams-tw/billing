@@ -6,7 +6,7 @@ import { downloadProgress } from '../progressXlsx.js'
 
 // 匯出各案進度明細：案件頁（登打人員、管理者）與總覽頁共用
 async function loadCases() {
-  const { data, error } = await sb.from('cases').select('id,name,mode,category,closed').order('id')
+  const { data, error } = await sb.from('cases').select('id,name,mode,category,closed,has_prepay').order('id')
   if (error) throw error
   return data.sort(byCaseNo)
 }

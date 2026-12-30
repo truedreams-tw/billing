@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import ExcelJS from 'exceljs'
 import { progressCases, hideMoney } from './progress.js'
+import { deductOf } from './pages/caseCalc.js'
 import { progressBuffer, sheetNames, progressName } from './progressXlsx.js'
 
 const T = '2026-12-30'
@@ -70,7 +71,7 @@ test('保留款案件：三個金額欄、合計只算已請款、核退不算�
   assert.doesNotMatch(all(no).join('|'), /扣保留款|金額/)
 })
 test('扣回預付款：多一欄，已請比例不重複計；兩種扣款都有時兩欄都列', async () => {
-  const c2 = [{ id: 'B3', name: '丙', mode: '土建' }]
+  const c2 = [{ id: 'B3', name: '丙', mode: '土建', has_prepay: true }]
   const b2 = [{ id: 8, case_id: 'B3', seq: 1, title: '土建工程付款比例表', unit: '土建', kind: '主約', contract_amount: 1000 }]
   const y = (id, o) => it(id, 8, { case_id: 'B3', bill_date: '2026-10-01', ...o })
   const its = [y(31, { name: '預付款', ratio: 0.3, calc_amount: 300, invoice_amount: 300 }), y(32, { ratio: 1, calc_amount: 1000, prepay_deduct: 300, invoice_amount: 700 })]
@@ -81,6 +82,12 @@ test('扣回預付款：多一欄，已請比例不重複計；兩種扣款都�
   assert.deepEqual(await head(c), ['估驗金額', '扣回預付款', '發票金額'])
   assert.deepEqual(await head(run([its[0], { ...its[1], retention_deduct: 50, invoice_amount: 650 }])), ['估驗金額', '扣回預付款', '扣保留款', '發票金額'])
   assert.deepEqual(await head(run([its[0]])), ['付款金額'])
+  // 沒勾「請款時扣回預付款」＝合約減價後一次扣回多領的，不能寫成逐期扣回，也不會拿來估後面各期
+  c2[0].has_prepay = false
+  const once = run(its); assert.deepEqual(await head(once), ['估驗金額', '扣回多領款', '發票金額'])
+  const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await progressBuffer({ list: [once], today: T, amounts: true, notes: false }))
+  assert.match(all(wb).join('|'), /合約變更減價，一次扣回先前多領的 300 元/); assert.doesNotMatch(all(wb).join('|'), /扣回預付款|各期扣回/)
+  assert.equal(deductOf(y(33, { bill_date: null, calc_amount: 100 }), its, c2[0]).pre, 0)
 })
 test('一覽有案號，依案號由小到大', async () => {
   const list = progressCases({ cases: ['CC2', 'AA104', 'AA98'].map((id) => ({ id, name: id, mode: '土建' })), blocks: [], items: [] })

@@ -1,7 +1,7 @@
 // 各案請款進度明細（給沒有帳號的其他部門看）：從案件、區塊、項目整理成匯出用的資料。
 // 只取對外需要的欄位；內控／工地預估日、逾期原因、追蹤備註、承辦、發票號碼一律不帶出。
 import { isPaidUp, dueDate, unitsOf } from './rules.js'
-import { PROGRESS_KINDS, billedOf } from './pages/caseCalc.js'
+import { PROGRESS_KINDS, billedOf, preLabel } from './pages/caseCalc.js'
 
 const n = (v) => Number(v || 0)
 const VOID = { 作廢: '（已作廢）', 併入主約: '（已併入主約）' }
@@ -13,7 +13,7 @@ export const hideMoney = (s) => String(s || '').replace(/(?:NT)?[$＄]\s*[\d,，
 
 // 依案號由小到大（AA98 在 AA104 前面）
 export const byCaseNo = (a, b) => a.id.localeCompare(b.id, 'en', { numeric: true })
-// 有哪種扣款才多哪一欄（扣回預付款、扣保留款），沒有扣款的案件只有「付款金額」。要累計真的有扣到錢才算：
+// 有哪種扣款才多哪一欄（扣回預付款或扣回多領款、扣保留款），沒有扣款的案件只有「付款金額」。要累計真的有扣到錢才算：
 // 扣完又全數退還的（合計約 0）、把變更設計增加款登成負數的（合計為負）都維持一般表格
 const has = (its, k) => sum(its, (i) => n(i[k])) >= 1
 const isRefund = (i) => i.ratio == null && /保留款/.test(i.name || '')
@@ -63,6 +63,6 @@ export function progressCases({ cases, blocks, items, amounts = true, notes = fa
       return { unit: u, contract, billedPct: contract ? sum(ts, (t) => t.billed) / contract : null, recvPct: contract ? sum(ts, (t) => t.recv) / contract : null,
         last, lastName: names.length > 3 ? `${names.slice(0, 3).join('、')}等 ${names.length} 項` : names.join('、') }
     }).filter(Boolean)
-    return { id: c.id, name: c.name, retention, prepay, tables: tables.map(({ live, ...t }) => t), summary }
+    return { id: c.id, name: c.name, retention, prepay, preLabel: preLabel(c), tables: tables.map(({ live, ...t }) => t), summary }
   })
 }

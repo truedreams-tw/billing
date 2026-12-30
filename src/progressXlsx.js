@@ -62,7 +62,7 @@ export async function progressBuffer({ list, amounts, notes, today }, ExcelJS) {
   // ---------- 一案一頁 ----------
   list.forEach((c, k) => {
     const cuts = amounts && (c.retention || c.prepay)
-    const money = !amounts ? [] : cuts ? [['估驗金額', 21], ...(c.prepay ? [['扣回預付款', 18]] : []), ...(c.retention ? [['扣保留款', 18]] : []), ['發票金額', 21]] : [['付款金額', 21]]
+    const money = !amounts ? [] : cuts ? [['估驗金額', 21], ...(c.prepay ? [[c.preLabel, 18]] : []), ...(c.retention ? [['扣保留款', 18]] : []), ['發票金額', 21]] : [['付款金額', 21]]
     const C = [['項次', 7], ['估驗項目', 48], ['付款比例', 16], ...money, ...(notes ? [['備註', 36]] : []), ['請款日期', 16], ['預計\n付款日期', 16], ['付款日期', 16]]
     const at = Object.fromEntries(C.map(([t], j) => [t.replace('\n', ''), j + 1])); const N = C.length
     const amtCol = cuts ? at.估驗金額 : at.付款金額
@@ -74,7 +74,7 @@ export async function progressBuffer({ list, amounts, notes, today }, ExcelJS) {
     w.mergeCells(2, 3, 2, N); put(w, 2, 3, `資料截至 ${roc(today)}　深灰＝業主已付款　淺灰＝請款中`, { size: 11, h: 'right', box: false }); w.getRow(2).height = 20
     let y = 2
     const cutCells = (pre, ret, inv, o) => {
-      if (c.prepay) put(w, y, at.扣回預付款, pre, { ...o, size: 13, fmt: CUT })
+      if (c.prepay) put(w, y, at[c.preLabel], pre, { ...o, size: 13, fmt: CUT })
       if (c.retention) put(w, y, at.扣保留款, ret, { ...o, size: 13, fmt: CUT })
       put(w, y, at.發票金額, inv, { ...o, size: 13, fmt: NUM })
     }
@@ -107,7 +107,8 @@ export async function progressBuffer({ list, amounts, notes, today }, ExcelJS) {
         if (amounts) put(w, y, amtCol, t.total, { ...o, size: 13, fmt: NUM })
         if (cuts) cutCells(t.preCut, t.cut, t.invoiced, o)
         w.getRow(y).height = 28
-        if (cuts && t.preCut) { y += 1; full(y, '預付款已先付，之後從各期扣回，所以估驗合計會比合約金額多，多出的就是扣回的預付款。', { size: 11 }) }
+        if (cuts && t.preCut) { y += 1; full(y, c.preLabel === '扣回預付款' ? '預付款已先付，之後從各期扣回，所以估驗合計會比合約金額多，多出的就是扣回的預付款。'
+          : `合約變更減價，一次扣回先前多領的 ${Math.round(-t.preCut).toLocaleString('en-US')} 元，所以估驗合計會比合約金額多這個數。`, { size: 11 }) }
       }
     }
     if (cuts) full(y + 1, '合計的扣款和發票金額只算已請款的。', { size: 11 })

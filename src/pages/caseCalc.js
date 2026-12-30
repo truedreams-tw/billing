@@ -4,6 +4,8 @@ export const PROGRESS_KINDS = ['主約', '追加減', '平轉']
 export const isOther = (i) => i.block_kind === '其它'
 // 一筆請款佔合約多少：發票金額＋扣下的保留款。扣回的預付款在付預付款那一期已經算過，不再加，否則進度會超過 100%
 export const billedOf = (i) => Number(i.invoice_amount || 0) + Number(i.retention_deduct || 0)
+// 扣回欄的名稱：案件設定有勾「請款時扣回預付款」才是逐期扣回；沒勾的是合約減價後，把先前多領的一次扣回
+export const preLabel = (c) => (c?.has_prepay ? '扣回預付款' : '扣回多領款')
 // 扣預付款／扣保留款：已請款的用登錄值；未請款的依案件設定的扣款比例，沒設定就用同區塊已請款項目推估（案件設定有勾才扣）
 const median = (xs) => { if (!xs.length) return 0; const a = [...xs].sort((x, y) => x - y); return a[Math.floor(a.length / 2)] }
 export function deductOf(item, all, c) {
