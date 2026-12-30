@@ -592,5 +592,7 @@ fieldset.cz-field legend{padding:0;margin-bottom:4px;font-size:14px;line-height:
 }
 /* 匯出各案進度明細 */
 .px-opts{display:flex;flex-wrap:wrap;gap:0 var(--space-4)}
+.px-year{display:inline-flex;align-items:center;gap:8px}
+.px-year select{min-height:40px}
 .px-grp{border:0;border-top:1px solid var(--line);margin:12px 0 0;padding:8px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0 12px;min-width:0}
 .px-grp legend{float:left;grid-column:1/-1;width:100%;font-weight:700;padding:0}

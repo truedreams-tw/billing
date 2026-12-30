@@ -1,5 +1,6 @@
 // 各案請款進度明細 Excel：第一頁各案進度一覽，之後一案一頁，版面照原本的「個案請款進度明細表」個表
 import { addWeekly, finish, WEEKLY_SHEETS } from './weeklyXlsx.js'
+import { addYearly, yearlySheet } from './yearlyXlsx.js'
 
 const F = '微軟正黑體'
 const solid = (argb) => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } })
@@ -15,8 +16,8 @@ const LIST = '進度一覽'
 export const progressName = (today) => `各案請款進度明細_${roc(today).replace(/\//g, '.')}.xlsx`
 
 // 分頁名稱：Excel 不接受 []:*?/\、最長 31 字、不能重複（不分大小寫）
-export function sheetNames(names) {
-  const used = new Set([LIST, ...WEEKLY_SHEETS])
+export function sheetNames(names, taken = []) {
+  const used = new Set([LIST, ...WEEKLY_SHEETS, ...taken])
   return names.map((x) => {
     const base = String(x).replace(/[[\]:*?/\\]/g, '-').replace(/^'+|'+$/g, '').slice(0, 31) || '案件'
     let s = base
@@ -26,7 +27,7 @@ export function sheetNames(names) {
   })
 }
 
-export async function progressBuffer({ list, notes, today, weekly }, ExcelJS) {
+export async function progressBuffer({ list, notes, today, weekly, yearly }, ExcelJS) {
   if (!ExcelJS) ExcelJS = (await import('exceljs')).default
   const wb = new ExcelJS.Workbook()
   const page = (landscape) => ({ paperSize: landscape ? 9 : 8, orientation: landscape ? 'landscape' : 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true, margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.6, header: 0.2, footer: 0.3 } })
@@ -40,7 +41,7 @@ export async function progressBuffer({ list, notes, today, weekly }, ExcelJS) {
     if (fill) x.fill = solid(fill)
     if (box) x.border = BOX
   }
-  const tabs = sheetNames(list.map((c) => c.name))
+  const tabs = sheetNames(list.map((c) => c.name), (yearly || []).map((r) => yearlySheet(r.year, r.unit)))
 
   // ---------- 第一頁：一覽 ----------
   const L = [['案號', 12], ['案件', 20], ['類別', 9], ['合約金額\n（含追加減）', 20], ['累計\n請款比例', 12], ['累計\n收款比例', 12], ['最近一次請款項目', 62], ['最近\n請款日期', 14]]
@@ -63,6 +64,8 @@ export async function progressBuffer({ list, notes, today, weekly }, ExcelJS) {
 
   // 當週週表（勾選才放）：和「報表」的週表匯出同一份版面，排在一覽後面
   const boxes = weekly ? addWeekly(wb, { ...weekly, today }) : null
+
+  const charts = yearly ? addYearly(wb, yearly) : null
 
   // ---------- 一案一頁 ----------
   list.forEach((c, k) => {
@@ -115,8 +118,9 @@ export async function progressBuffer({ list, notes, today, weekly }, ExcelJS) {
     if (cuts) full(y + 1, '合計的扣款和發票金額只算已請款的。', { size: 11 })
     if (!c.tables.length) full(4, '這個案件還沒有付款比例表。')
   })
-  const buf = await wb.xlsx.writeBuffer()
-  return boxes ? finish(buf, boxes) : buf
+  let buf = await wb.xlsx.writeBuffer()
+  if (boxes) buf = await finish(buf, boxes)
+  return charts ? (await import('./xlsxCharts.js')).addCharts(buf, charts) : buf
 }
 
 export async function downloadProgress(args) {

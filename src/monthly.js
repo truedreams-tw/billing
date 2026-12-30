@@ -13,6 +13,24 @@ export const ymAdd = (ym, k) => {
 // 票期：支票顯示到期日，匯款顯示「匯款」
 export const payTermOf = (r) => (r.pay_method === '支票' ? (r.due_date || '支票') : r.pay_method === '匯款' ? '匯款' : '')
 
+// 最後一個有請款的月份（例如年底請款、隔年開發票會落在未來），至少到這個月
+export const lastBilledYm = ({ items, basis }, now) => items.reduce((m, i) => { const d = i.counts_revenue && revDateOf(i, basis); return d && ymOf(d) > m ? ymOf(d) : m }, now)
+
+// 年度彙總：一年 12 個月的請款、收款、累積營業額與年度達成率；還沒到的月份留空
+export function yearReport(data, year, unit, nowYm) {
+  const r = monthReport({ ...data, ym: `${year}-12`, unit, nowYm: lastBilledYm(data, nowYm) })
+  let bill = 0; let rec = 0
+  const months = r.series.map((s) => {
+    if (s.bill == null) return { ...s, billYtd: null, recYtd: null, rate: null }
+    bill += s.bill; rec += s.rec
+    return { ...s, billYtd: bill, recYtd: rec, rate: r.yearTarget ? bill / r.yearTarget : null }
+  })
+  return { unit, year: Number(year), months, yearTarget: r.yearTarget, billSum: bill, recSum: rec, live: months.filter((m) => m.bill != null && !m.frozen).map((m) => m.m) }
+}
+
+// 1 月通常在檢討上一年，預設選上一年；其他月份選當年
+export const defaultYear = (today) => Number(today.slice(0, 4)) - (today.slice(5, 7) === '01' ? 1 : 0)
+
 export function monthReport({ items, receipts, history, targets, basis, caseSort, ym, unit, nowYm }) {
   const its = items.filter((i) => i.unit === unit && i.counts_revenue)
   const byId = new Map(its.map((i) => [i.id, i]))

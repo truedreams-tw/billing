@@ -75,7 +75,7 @@ export default function Cases({ params, isAdmin, canExport }) {
   return (
     <>
       <H1 doc="案件">案件</H1>
-      {canExport && <p className="mob-full">{isAdmin && <><a className="cz-btn cz-btn--primary" href="#/new-case">＋新增案件</a> </>}<ProgressExportButton /></p>}
+      {canExport && <p className="mob-full">{isAdmin && <><a className="cz-btn cz-btn--primary" href="#/new-case">＋新增案件</a> </>}<ProgressExportButton isAdmin={isAdmin} /></p>}
       {rc.length > 0 && <p className="recent">最近看過：{rc.map((c) => <a key={c.id} href={`#/case/${encodeURIComponent(c.id)}`}>{c.name}</a>)}</p>}
       <div className="tabs" role="group" aria-label="篩選">
         {TABS.map(([k, t]) => <button key={k} type="button" className="cz-btn cz-btn--sm" aria-pressed={tab === k} onClick={() => setTab(k)}>{t}</button>)}
