@@ -1,4 +1,4 @@
-// 月報要的資料（管理者）：月報頁與「匯出各案進度明細」的年度月表彙總共用
+// 月報要的資料：月報頁（管理者）與「匯出各案進度明細」的年度月表（登打人員也能用）共用
 import { sb, fetchAll, loadRevAdj } from './lib.js'
 
 export async function loadMonthly() {

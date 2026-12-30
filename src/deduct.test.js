@@ -48,10 +48,10 @@ const sheet = async (xs, receipts, mon, sun, today) => {
 }
 test('週表：請款中扣掉追減、請款項目列出名稱；一起沖抵後就不再列', async () => {
   const ws = await sheet(items, [], '2026-12-28', '2027-01-03', T)
-  assert.deepEqual([ws.getCell('G3').value, ws.getCell('I3').value], [753, '第1次、第2次、第3次'])
+  assert.deepEqual([ws.getCell('F3').value, ws.getCell('H3').value], [753, '第1次、第2次、第3次'])
   const rec = items.map((i) => ({ id: i.id, item_id: i.id, receipt_date: '2027-03-05', amount: i.invoice_amount, pay_method: '匯款' }))
   const w2 = await sheet(items, rec, '2027-03-01', '2027-03-07', '2027-03-06')
-  assert.deepEqual([w2.getCell('G3').value, w2.getCell('L3').value, w2.getCell('B4').value], [0, 753, null])
+  assert.deepEqual([w2.getCell('F3').value, w2.getCell('K3').value, w2.getCell('B4').value], [0, 753, null])
 })
 test('週表預估當月收款：業主延後付款，追減跟著同次請款移到新的月份；單獨追減不標黃底', async () => {
   const moved = items.map((i) => (i.invoice_amount > 0 ? { ...i, latest_receipt_date: '2027-04-10' } : i))
@@ -59,6 +59,6 @@ test('週表預估當月收款：業主延後付款，追減跟著同次請款�
   assert.equal(est(await sheet(moved, [], '2027-03-01', '2027-03-07', '2027-03-02')), 0)
   assert.equal(est(await sheet(moved, [], '2027-04-05', '2027-04-11', '2027-04-06')), 753)
   const ws = await sheet([items[2]], [], '2027-04-05', '2027-04-11', '2027-04-06')
-  assert.equal(ws.getCell('G3').value, -400)
-  assert.notEqual(ws.getCell('J3').fill?.fgColor?.argb, 'FFFFFF00')
+  assert.equal(ws.getCell('F3').value, -400)
+  assert.notEqual(ws.getCell('I3').fill?.fgColor?.argb, 'FFFFFF00')
 })

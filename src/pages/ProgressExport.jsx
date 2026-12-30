@@ -26,22 +26,22 @@ async function loadDetail() {
 }
 const GROUPS = [['進行中', (c) => !c.closed && c.category === '一般'], ['自建、修繕', (c) => !c.closed && c.category !== '一般'], ['已結案', (c) => c.closed]]
 
-export function ProgressExportButton({ isAdmin }) {
+export function ProgressExportButton() {
   const [open, setOpen] = useState(false)
   return (
     <>
       <button type="button" className="cz-btn" onClick={() => setOpen(true)}>匯出各案進度明細</button>
-      {open && <ProgressExport isAdmin={isAdmin} onClose={() => setOpen(false)} />}
+      {open && <ProgressExport onClose={() => setOpen(false)} />}
     </>
   )
 }
 
-function ProgressExport({ isAdmin, onClose }) {
+function ProgressExport({ onClose }) {
   const [st, reload] = useLoad(loadCases, [])
   const [picked, setPicked] = useState(null) // null＝還沒改過，用預設（進行中的一般案件）
   const [notes, setNotes] = useState(false)
   const [week, setWeek] = useState(true)
-  const [yearOn, setYearOn] = useState(true) // 月報只有管理者看得到，年度月表也一樣
+  const [yearOn, setYearOn] = useState(true) // 登打人員也能附年度月表；報表頁的月報仍只有管理者看得到
   const [year, setYear] = useState(() => defaultYear(todayISO()))
   const thisYear = Number(todayISO().slice(0, 4))
   const mon = mondayOf(todayISO()); const sun = addDays(mon, 6)
@@ -53,7 +53,7 @@ function ProgressExport({ isAdmin, onClose }) {
   const go = async () => {
     setBusy(true); setErr('')
     try {
-      const [detail, weekly, monthly] = await Promise.all([loadDetail(), week ? loadWeekly() : null, isAdmin && yearOn ? loadMonthly() : null])
+      const [detail, weekly, monthly] = await Promise.all([loadDetail(), week ? loadWeekly() : null, yearOn ? loadMonthly() : null])
       const list = progressCases({ cases: cases.filter((c) => sel.has(c.id)), ...detail, notes })
       await downloadProgress({ list, notes, today: todayISO(), weekly: weekly && { ...weekly, mon, sun },
         yearly: monthly && UNITS.map((u) => yearReport(monthly, year, u, todayISO().slice(0, 7))) })
@@ -70,15 +70,15 @@ function ProgressExport({ isAdmin, onClose }) {
       <div className="px-opts">
         <label className="check"><input type="checkbox" checked={notes} onChange={(e) => setNotes(e.target.checked)} /> 含備註</label>
         <label className="check"><input type="checkbox" checked={week} onChange={(e) => setWeek(e.target.checked)} /> 含當週週表（{fmtMD(mon)}～{fmtMD(sun)}）</label>
-        {isAdmin && <span className="px-year">
+        <span className="px-year">
           <label className="check"><input type="checkbox" checked={yearOn} onChange={(e) => setYearOn(e.target.checked)} /> 含年度月表</label>
           <select aria-label="月表年度" value={year} disabled={!yearOn} onChange={(e) => setYear(Number(e.target.value))}>
             {[thisYear, thisYear - 1].map((y) => <option key={y} value={y}>{rocY(y)} 年</option>)}
           </select>
-        </span>}
+        </span>
       </div>
       {notes && <p className="cz-hint cz-hint-warn">備註可能有內部紀錄（例如發票被退、作廢），給其他部門前請先看過。</p>}
-      {isAdmin && yearOn && <p className="muted">年度月表列出全公司每月的請款、收款和達成率。不想給對方看，請取消勾選。</p>}
+      {yearOn && <p className="muted">年度月表列出全公司每月的請款、收款和達成率。不想給對方看，請取消勾選。</p>}
       {week && <p className="muted">週表列出「週表案件與順序」勾選的案件，和下面選的案件無關；逾期原因、平轉金額和年度目標也會一起給對方。</p>}
       {st.loading && !st.data ? <Loading what="案件" /> : st.error ? <LoadError error={st.error} onRetry={reload} /> : GROUPS.map(([t, f]) => {
         const xs = cases.filter(f)

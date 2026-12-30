@@ -87,7 +87,7 @@ export const SHOTS = {
 
   progress: { who: 'staff', url: '/cases', async run(p) {
     await btn(p, '匯出各案進度明細').click(); const d = dlg(p); await d.locator('.px-grp').first().waitFor()
-    return { clip: [d], marks: [d.locator('.px-opts label').first(), d.locator('.px-opts label').nth(1), d.locator('.px-grp').first(), d.locator('.cz-btn--primary')] }
+    return { clip: [d], marks: [d.locator('.px-opts label').first(), d.locator('.px-opts label').nth(1), d.locator('.px-year'), d.locator('.px-grp').first(), d.locator('.cz-btn--primary')] }
   } },
   // ---------- 管理者篇 ----------
   'm-week': { who: 'admin', url: '/', async run(p) {
