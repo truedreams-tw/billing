@@ -8,8 +8,6 @@ const VOID = { 作廢: '（已作廢）', 併入主約: '（已併入主約）' 
 // 一筆請款佔合約的金額，和案件頁的已請同一口徑
 const gross = (i) => (i.bill_date ? billedOf(i) : 0)
 const sum = (xs, f) => xs.reduce((s, x) => s + f(x), 0)
-// 項目名稱裡直接寫的金額（如「空污費$1,234+手續費$15」），不含金額的版本要拿掉
-export const hideMoney = (s) => String(s || '').replace(/(?:NT)?[$＄]\s*[\d,，.]*\d(?:\s*元)?/gi, '').replace(/\d{1,3}(?:,\d{3})+(?:\s*元)?/g, '')
 
 // 依案號由小到大（AA98 在 AA104 前面）
 export const byCaseNo = (a, b) => a.id.localeCompare(b.id, 'en', { numeric: true })
@@ -18,11 +16,10 @@ export const byCaseNo = (a, b) => a.id.localeCompare(b.id, 'en', { numeric: true
 const has = (its, k) => sum(its, (i) => n(i[k])) >= 1
 const isRefund = (i) => i.ratio == null && /保留款/.test(i.name || '')
 
-export function progressCases({ cases, blocks, items, amounts = true, notes = false }) {
-  const text = (s) => (amounts ? s || '' : hideMoney(s))
+export function progressCases({ cases, blocks, items, notes = false }) {
   const caseOf = new Map(blocks.filter((b) => b.kind !== '平轉').map((b) => [b.id, b.case_id]))
   return [...cases].sort(byCaseNo).map((c) => {
-    const mine = amounts ? items.filter((i) => caseOf.get(i.block_id) === c.id && !i.void_kind) : []
+    const mine = items.filter((i) => caseOf.get(i.block_id) === c.id && !i.void_kind)
     const retention = has(mine, 'retention_deduct'); const prepay = has(mine, 'prepay_deduct')
     // 核退保留款是還之前扣的錢，不是新的估驗：不放估驗金額，也不再算進已請比例
     const refund = (i) => retention && isRefund(i)
@@ -44,9 +41,9 @@ export function progressCases({ cases, blocks, items, amounts = true, notes = fa
         preCut: -sum(live, (i) => (i.bill_date ? n(i.prepay_deduct) : 0)) || 0,
         cut: sum(live, (i) => (i.bill_date ? (refund(i) ? n(i.invoice_amount) : -n(i.retention_deduct)) : 0)), invoiced: sum(live, (i) => (i.bill_date ? n(i.invoice_amount) : 0)),
         rows: its.map((i, k) => ({
-          code: i.code || String(k + 1), name: text(i.name) + (VOID[i.void_kind] || ''), ratio: i.ratio == null ? null : n(i.ratio), amt: refund(i) ? null : amt(i),
+          code: i.code || String(k + 1), name: (i.name || '') + (VOID[i.void_kind] || ''), ratio: i.ratio == null ? null : n(i.ratio), amt: refund(i) ? null : amt(i),
           preCut: i.bill_date && n(i.prepay_deduct) ? -n(i.prepay_deduct) : null, cut: refund(i) ? amt(i) : i.bill_date && n(i.retention_deduct) ? -n(i.retention_deduct) : null, inv: i.bill_date ? n(i.invoice_amount) : null, void: !!i.void_kind,
-          note: notes ? text(i.note) : '', bill: i.bill_date || null, due: i.bill_date ? dueDate(i) : null,
+          note: notes ? i.note || '' : '', bill: i.bill_date || null, due: i.bill_date ? dueDate(i) : null,
           paid: i.bill_date && isPaidUp(i) ? i.last_receipt_date || null : null, part: !!i.bill_date && !isPaidUp(i) && n(i.received) !== 0,
           st: !i.bill_date || i.void_kind ? '' : isPaidUp(i) ? 'paid' : 'billed',
         })),
@@ -59,7 +56,7 @@ export function progressCases({ cases, blocks, items, amounts = true, notes = fa
       if (!ts.length) return null
       const done = ts.flatMap((t) => t.live).filter((i) => i.bill_date)
       const last = done.map((i) => i.bill_date).sort().pop() || null
-      const names = [...new Set(done.filter((i) => i.bill_date === last).map((i) => text(i.name).replace(/\s*\n\s*/g, '')))]
+      const names = [...new Set(done.filter((i) => i.bill_date === last).map((i) => (i.name || '').replace(/\s*\n\s*/g, '')))]
       return { unit: u, contract, billedPct: contract ? sum(ts, (t) => t.billed) / contract : null, recvPct: contract ? sum(ts, (t) => t.recv) / contract : null,
         last, lastName: names.length > 3 ? `${names.slice(0, 3).join('、')}等 ${names.length} 項` : names.join('、') }
     }).filter(Boolean)

@@ -119,9 +119,10 @@ function contractRows(items0, receipts, unit, mon, sun, asOf) {
   return out
 }
 
-// 測試用時可傳入 ExcelJS
-export async function weeklyBuffer({ items: items0, receipts: rec0, adj = [], targets, basis, mon, sun, today }, ExcelJS) {
-  if (!ExcelJS) ExcelJS = (await import('exceljs')).default
+export const WEEKLY_SHEETS = Object.values(LAYOUT).map((l) => l.sheet)
+
+// 把土建、機電兩張週表加進活頁簿；傳回註解框的位置，存檔時交給 finish
+export function addWeekly(wb, { items: items0, receipts: rec0, adj = [], targets, basis, mon, sun, today }) {
   // 以統計週最後一天為基準：之後的請款、收款都不算（看過去的週表時數字才對）
   const receipts = rec0.filter((r) => r.receipt_date <= sun)
   const got = {}
@@ -129,7 +130,6 @@ export async function weeklyBuffer({ items: items0, receipts: rec0, adj = [], ta
   const items = withBill(items0.map((i) => (i.bill_date && i.bill_date > sun
     ? { ...i, bill_date: null, invoice_date: null, invoice_amount: null, received: 0 }
     : { ...i, received: got[i.id] || 0 })))
-  const wb = new ExcelJS.Workbook()
   const yellow = solid('FFFFFF00'); const headFill = solid('FFBFBFBF'); const grey = solid('FFD9D9D9')
   const asOf = today < sun ? today : sun // 逾期以統計週最後一天判斷，本週則看今天
   const ym = mon.slice(0, 7)
@@ -254,6 +254,14 @@ export async function weeklyBuffer({ items: items0, receipts: rec0, adj = [], ta
     put('F', 8, '累計目標營業額\n(至當月底)', { red: true }); put('G', 8, tgtYtd || '未設定', { ...num, red: true })
     ws.pageSetup.printArea = `A1:Q${top + 8}`
   }
+  return notes
+}
+
+// 測試用時可傳入 ExcelJS
+export async function weeklyBuffer(args, ExcelJS) {
+  if (!ExcelJS) ExcelJS = (await import('exceljs')).default
+  const wb = new ExcelJS.Workbook()
+  const notes = addWeekly(wb, args)
   return finish(await wb.xlsx.writeBuffer(), notes)
 }
 
@@ -267,7 +275,7 @@ ${list.map(({ row, height, wid }, k) => `<v:shape id="_x0000_s${id * 1024 + k + 
 <v:textbox style="mso-direction-alt:auto"><div style="text-align:left"></div></v:textbox>
 <x:ClientData ObjectType="Note"><x:MoveWithCells/><x:SizeWithCells/><x:Anchor>10, 10, ${row - 1}, 2, 11, ${Math.floor(wid[11] * 8) - 10}, ${row - 1}, ${Math.floor(height * 96 / 72) - 2}</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>${row - 1}</x:Row><x:Column>9</x:Column><x:Visible/></x:ClientData></v:shape>`).join('\n')}
 </xml>`
-async function finish(buf, notes) {
+export async function finish(buf, notes) {
   const JSZip = (await import('jszip')).default
   const zip = await JSZip.loadAsync(buf)
   const st = await zip.file('xl/styles.xml').async('string')

@@ -366,6 +366,9 @@ h1,h2,.cz-header{font-family:var(--font-brand)}
 /* 報表／月報 */
 .rep-tabs{margin:0 0 var(--space-4)}
 .m-unit{margin:var(--space-8) 0;break-before:auto}
+.m-tabs{margin:var(--space-4) 0 0}
+.m-tabs + .m-unit{margin-top:var(--space-4)}
+@media screen{.m-off{display:none}}
 .m-unit h2{border-bottom:2px solid var(--ink);padding-bottom:var(--space-2)}
 .m-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:var(--space-4);margin:var(--space-4) 0}
 .lc{margin:0;border:1px solid var(--line);padding:var(--space-3)}

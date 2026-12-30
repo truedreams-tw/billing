@@ -28,9 +28,11 @@ const ymText = (ym) => `${rocY(ym.slice(0, 4))}年${Number(ym.slice(5, 7))}月`
 export default function Monthly({ params }) {
   const [st, reload] = useLoad(load, [])
   const [ym, setYm0] = useState(() => (/^\d{4}-\d{2}$/.test(params?.get('m') || '') ? params.get('m') : ymAdd(nowYm(), -1)))
+  const [unit, setUnit0] = useState(() => (params?.get('u') === '機電' ? '機電' : '土建'))
   const [busy, setBusy] = useState(false)
   const [xerr, setXerr] = useState('')
-  const setYm = (v) => { setYm0(v); replaceQuery('/reports', { tab: 'monthly', m: v }) }
+  const setYm = (v) => { setYm0(v); replaceQuery('/reports', { tab: 'monthly', m: v, u: unit }) }
+  const setUnit = (v) => { setUnit0(v); replaceQuery('/reports', { tab: 'monthly', m: ym, u: v }) }
   if (st.loading && !st.data) return <Loading what="月報資料" />
   if (st.error) return <LoadError error={st.error} onRetry={reload} />
   const data = st.data
@@ -65,18 +67,22 @@ export default function Monthly({ params }) {
         <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={exportX}>{busy ? '產生中…' : '匯出 Excel'}</button>
       </div>
       {xerr && <p className="err" role="alert">{xerr}</p>}
-      <p className="muted no-print">兩種產出擇一：「列印／存成 PDF」照這個畫面印；「匯出 Excel」版面同原月表、圖表是 Excel 圖表可再編輯。已結帳月份用月表凍結數字，{ymText(nowYm())}起即時計算；請款依{data.basis}歸月，自建案與不計營業額的「其它」不列入。</p>
-      {reps.map((r) => <UnitReport key={r.unit} r={r} />)}
+      <p className="muted no-print">兩種產出擇一：「列印／存成 PDF」會印土建和機電兩份；「匯出 Excel」版面同原月表、圖表是 Excel 圖表可再編輯。已結帳月份用月表凍結數字，{ymText(nowYm())}起即時計算；請款依{data.basis}歸月，自建案與不計營業額的「其它」不列入。</p>
+      <div className="tabs m-tabs no-print" role="tablist" aria-label="土建或機電">
+        {UNITS.map((u) => <button key={u} type="button" role="tab" id={`m-tab-${u}`} aria-controls={`m-${u}`} className="cz-btn cz-btn--sm" aria-selected={unit === u} aria-pressed={unit === u} onClick={() => setUnit(u)}>{u}</button>)}
+      </div>
+      {/* 兩個都畫出來：畫面只顯示選到的，列印時土建、機電都印 */}
+      {reps.map((r) => <UnitReport key={r.unit} r={r} on={r.unit === unit} />)}
     </div>
   )
 }
 
-function UnitReport({ r }) {
+function UnitReport({ r, on }) {
   const M = Number(r.ym.slice(5, 7))
   const yr = Number(r.ym.slice(0, 4))
   const diff = r.frozen && Math.round(r.billSum - r.monthBill)
   return (
-    <section className="m-unit">
+    <section className={`m-unit${on ? '' : ' m-off'}`} id={`m-${r.unit}`} role="tabpanel" aria-labelledby={`m-tab-${r.unit}`}>
       <h2>{r.unit}每月個案請付款明細表</h2>
       <div className="m-charts">
         <LineChart title={`每月請款金額（${rocY(yr)} 年 vs ${rocY(yr - 1)} 年）`} series={[
