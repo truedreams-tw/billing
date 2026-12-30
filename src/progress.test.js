@@ -1,0 +1,60 @@
+// 各案請款進度明細（對外）：比例口徑、不外流的欄位、不含金額版真的沒有金額
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import ExcelJS from 'exceljs'
+import { progressCases, hideMoney } from './progress.js'
+import { progressBuffer, sheetNames, progressName } from './progressXlsx.js'
+
+const T = '2026-12-30'
+const cases = [{ id: 'A', name: '甲/案', mode: '土機分開' }]
+const blocks = [
+  { id: 1, case_id: 'A', seq: 1, title: '土建工程付款比例表', unit: '土建', kind: '主約', contract_amount: 1000000 },
+  { id: 2, case_id: 'A', seq: 2, title: '機電工程付款比例表', unit: '機電', kind: '主約', contract_amount: 500000 },
+  { id: 3, case_id: 'A', seq: 3, title: '平轉合約付款比例表', unit: '機電', kind: '平轉', contract_amount: 444444, pz_of: 2 },
+  { id: 4, case_id: 'A', seq: 4, title: '其它', unit: '土建', kind: '其它', contract_amount: null },
+  { id: 5, case_id: 'A', seq: 5, title: '空的追加減', unit: '土建', kind: '追加減', contract_amount: null },
+]
+const it = (id, block_id, o) => ({ id, block_id, case_id: 'A', seq: id, code: String(id), name: `第${id}期`, ratio: 0.1, calc_amount: 100000, invoice_amount: null, prepay_deduct: 0, retention_deduct: 0, received: 0, bill_date: null, ...o })
+const items = [
+  it(1, 1, { invoice_amount: 95000, retention_deduct: 5000, received: 95000, bill_date: '2026-10-01', expected_receipt_date: '2026-11-01', last_receipt_date: '2026-11-03', note: '內部備註77', invoice_no: 'XX12345678', forecast_date: '2026-09-09', receipt_reason: '內部原因' }),
+  it(2, 1, { invoice_amount: 100000, received: 40000, bill_date: '2026-12-01', expected_receipt_date: '2026-12-20', latest_receipt_date: '2027-01-20', last_receipt_date: '2026-12-22' }),
+  it(3, 1, { void_kind: '作廢', calc_amount: 99 }),
+  it(4, 2, { calc_amount: 50000, invoice_amount: 50000, bill_date: '2026-12-01' }),
+  it(5, 3, { calc_amount: 44444, invoice_amount: 44444, bill_date: '2026-12-01' }),
+  it(6, 4, { ratio: null, calc_amount: 317839, name: '申報開工空污費$317,824+手續費$15(本工程)' }),
+]
+const make = (o) => progressCases({ cases, blocks, items, ...o })
+const book = async (o) => { const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await progressBuffer({ list: make(o), today: T, ...o })); return wb }
+const all = (wb) => { const v = []; wb.eachSheet((w) => w.eachRow((r) => r.eachCell((c) => v.push(c.value?.text ?? c.value)))); return v }
+
+test('比例：已請加回保留款、已收照實收；作廢不計；平轉、空的表不列', () => {
+  const [c] = make({ amounts: true })
+  assert.deepEqual(c.tables.map((t) => t.title), ['土建工程付款比例表', '機電工程付款比例表', '其它'])
+  assert.deepEqual([c.tables[0].billedPct, c.tables[0].recvPct, c.tables[0].total, c.tables[2].billedPct], [0.2, 0.135, 200000, null])
+  assert.deepEqual(c.summary.map((s) => [s.unit, s.contract, s.lastName, s.last]), [['土建', 1000000, '第2期', '2026-12-01'], ['機電', 500000, '第4期', '2026-12-01']])
+})
+test('付款日期：收齊才填，部分付款另外標；預計付款日期用最新預計', () => {
+  const [a, b, v] = make({ amounts: true })[0].tables[0].rows
+  assert.deepEqual([a.paid, a.st, b.paid, b.part, b.due, b.st], ['2026-11-03', 'paid', null, true, '2027-01-20', 'billed'])
+  assert.match(v.name, /（已作廢）$/)
+})
+test('不含金額版：整份檔案沒有任何金額', async () => {
+  const v = all(await book({ amounts: false, notes: false }))
+  assert.deepEqual(v.filter((x) => typeof x === 'number' && x > 100), [])
+  assert.deepEqual(v.filter((x) => typeof x === 'string' && /[$＄]|金額|\d,\d{3}/.test(x)), [])
+  assert.ok(v.includes('申報開工空污費+手續費(本工程)'))
+  assert.equal(hideMoney('B1F版(R1F+R2F) 100%-1'), 'B1F版(R1F+R2F) 100%-1')
+})
+test('內部欄位不外流；備註要勾才有', async () => {
+  const s = (o) => book(o).then((wb) => all(wb).map(String).join('|'))
+  const plain = await s({ amounts: true, notes: false })
+  assert.doesNotMatch(plain, /內部|XX12345678|平轉|備註/)
+  assert.match(await s({ amounts: true, notes: true }), /內部備註77/)
+})
+test('分頁名稱合法不重複，一覽可連到各案', async () => {
+  assert.deepEqual(sheetNames(['甲/案', '甲:案', '進度一覽']), ['甲-案', '甲-案(2)', '進度一覽(2)'])
+  const wb = await book({ amounts: true, notes: false })
+  assert.deepEqual(wb.worksheets.map((w) => w.name), ['進度一覽', '甲-案'])
+  assert.equal(wb.worksheets[0].getCell('A4').value.hyperlink, "#'甲-案'!A1")
+  assert.equal(progressName(T, false), '各案請款進度明細_115.12.30（不含金額）.xlsx')
+})

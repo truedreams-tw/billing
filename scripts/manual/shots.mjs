@@ -85,6 +85,10 @@ export const SHOTS = {
     return { clip: [d], marks: [d.locator('.dlg-err'), d.locator('.cz-field').filter({ has: p.locator('[aria-invalid=true]') }).first()] }
   } },
 
+  progress: { who: 'staff', url: '/cases', async run(p) {
+    await btn(p, '匯出各案進度明細').click(); const d = dlg(p); await d.locator('.px-grp').first().waitFor()
+    return { clip: [d], marks: [d.locator('.px-opts label').first(), d.locator('.px-opts label').nth(1), d.locator('.px-grp').first(), d.locator('.cz-btn--primary')] }
+  } },
   // ---------- 管理者篇 ----------
   'm-week': { who: 'admin', url: '/', async run(p) {
     return { clip: [p.locator('h1'), sec(p, /^本週異常/)], marks: [p.locator('.kpis'), p.locator('.askp'), sec(p, /^本週異常/).locator('summary'), btn(p, '業主請款追蹤表')] }

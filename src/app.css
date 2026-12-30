@@ -587,3 +587,7 @@ fieldset.cz-field legend{padding:0;margin-bottom:4px;font-size:14px;line-height:
   .mn-table td,.mn-table th{padding:5px 10px 5px 0}
   .mn-table tr{break-inside:avoid}
 }
+/* 匯出各案進度明細 */
+.px-opts{display:flex;flex-wrap:wrap;gap:0 var(--space-4)}
+.px-grp{border:0;border-top:1px solid var(--line);margin:12px 0 0;padding:8px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0 12px;min-width:0}
+.px-grp legend{float:left;grid-column:1/-1;width:100%;font-weight:700;padding:0}
