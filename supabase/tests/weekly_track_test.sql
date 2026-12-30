@@ -102,3 +102,15 @@ select t.fails(format('select t.save(t.it(''W2'',''主約'',''第三期''), json
 select t.save(t.it('W2','主約','第三期'), '{"site_forecast_date":null}');
 select t.eq((t.it('W2','主約','第三期')).site_forecast_date, null::date, '可以清空');
 reset role;
+
+-- 追減（負數）和同一次請款一起沖抵：批次收款正負一起登，也可以在登打視窗登負數
+insert into items(id, block_id, seq, name, ratio, est_amount, amount_locked, bill_date, invoice_amount) overriding system value
+  select 900000 + k, (t.it('W2','主約','第三期')).block_id, 90 + k, '追加減' || k, null, a, true, _today_tw() - 3, a from (values (1, 500), (2, -200), (3, -50)) v(k, a);
+set role authenticated;
+select t.login('b');
+select t.eq((receive_items(gen_random_uuid(), _today_tw(), '[{"id":900001,"amount":500},{"id":900002,"amount":-200}]', '匯款', null)->>'total')::numeric, 300::numeric, '正負一起收');
+select t.eq((t.it('W2','主約','追加減2')).received, -200::numeric, '追減收負數');
+select t.eq((t.it('W2','主約','追加減2')).status, '已收齊', '追減沖抵後收齊');
+select t.save(t.it('W2','主約','追加減3'), '{}', jsonb_build_array(jsonb_build_object('receipt_date', _today_tw(), 'amount', -50, 'pay_method', '匯款')));
+select t.eq((t.it('W2','主約','追加減3')).received, -50::numeric, '登打視窗登負數收款');
+reset role;

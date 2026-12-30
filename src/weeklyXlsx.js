@@ -1,4 +1,4 @@
-import { origDue, dueDate, isOpenAR } from './rules.js'
+import { origDue, dueDate, isOpenAR, isPaidUp, isDeduct, openAmount, withBill } from './rules.js'
 
 // 週表 Excel：版面照人工維護的「個案請款進度明細表(新).xlsx」的「總表 (週)」「總表 (週) (機電)」兩張
 // （欄寬、列高、標楷體、框線、底色、A3 橫式列印、頁首都相同），數字用系統資料
@@ -59,7 +59,7 @@ function contractRows(items0, receipts, unit, mon, sun, asOf) {
   }
   const rec = new Map()
   for (const r of receipts) { if (!rec.has(r.item_id)) rec.set(r.item_id, []); rec.get(r.item_id).push(r) }
-  const isPending = (i) => !i.excluded && i.bill_date && Number(i.received || 0) < Number(i.invoice_amount || 0) - 1
+  const isPending = (i) => !i.excluded && i.bill_date && !isPaidUp(i) // 含還沒沖抵的追減（負數）
   const inWeek = (i) => (rec.get(i.id) || []).filter((r) => r.receipt_date >= mon && r.receipt_date <= sun)
   const list = [...blocks.values()].filter((b) => (b.repair ? b.items.some((i) => isPending(i) || inWeek(i).length) : b.contract || b.items.some((i) => i.bill_date)))
   // 同案同類區塊數，用來決定名稱是否要加區塊名
@@ -105,11 +105,11 @@ function contractRows(items0, receipts, unit, mon, sun, asOf) {
     for (const [d, is] of [...byBill].sort()) {
       const last = (f) => is.map(f).filter(Boolean).sort().pop() || ''
       const orig = last(origDue); const exp = last(dueDate) // 黃底看原預定；日期欄寫最新預計
-      const late = !!orig && orig < asOf
+      const late = !!orig && orig < asOf && !is.every(isDeduct) // 只有追減的不算逾期
       const why = [...new Set(is.map((i) => i.receipt_reason).filter(Boolean))].join('、')
       const note = late && (exp > orig || why) ? `原定 ${roc(orig)}，${exp > orig ? `延至 ${roc(exp)}` : '新日期未定'}${why ? `\n${why}` : ''}` : ''
       sub.push({
-        pending: is.reduce((s, i) => s + Number(i.invoice_amount || 0) - Number(i.received || 0), 0),
+        pending: is.reduce((s, i) => s + openAmount(i), 0),
         billDate: d, billItems: is.map((i) => i.name).join('、'), expDate: exp, late, note, newBill: d >= mon && d <= sun,
       })
     }
@@ -126,9 +126,9 @@ export async function weeklyBuffer({ items: items0, receipts: rec0, adj = [], ta
   const receipts = rec0.filter((r) => r.receipt_date <= sun)
   const got = {}
   for (const r of receipts) got[r.item_id] = (got[r.item_id] || 0) + Number(r.amount)
-  const items = items0.map((i) => (i.bill_date && i.bill_date > sun
+  const items = withBill(items0.map((i) => (i.bill_date && i.bill_date > sun
     ? { ...i, bill_date: null, invoice_date: null, invoice_amount: null, received: 0 }
-    : { ...i, received: got[i.id] || 0 }))
+    : { ...i, received: got[i.id] || 0 })))
   const wb = new ExcelJS.Workbook()
   const yellow = solid('FFFFFF00'); const headFill = solid('FFBFBFBF'); const grey = solid('FFD9D9D9')
   const asOf = today < sun ? today : sun // 逾期以統計週最後一天判斷，本週則看今天
@@ -209,7 +209,7 @@ export async function weeklyBuffer({ items: items0, receipts: rec0, adj = [], ta
       const monthRec = sumR((r) => r.receipt_date.startsWith(ym) && r.receipt_date <= sun)
       // 當月還會收的：最新預計收款日在當月、還沒過期。已過期又沒有新日期的不算進預估
       const owe = (f) => its.filter((i) => isOpenAR(i) && f(i))
-        .reduce((s, i) => s + Number(i.invoice_amount || 0) - Number(i.received || 0), 0)
+        .reduce((s, i) => s + openAmount(i), 0)
       const expMonth = owe((i) => dueDate(i)?.startsWith(ym) && dueDate(i) >= asOf)
       return {
         lastWeek, monthRec, estMonth: monthRec + expMonth, yearRec: sumR((r) => r.receipt_date.startsWith(yr) && r.receipt_date <= sun),

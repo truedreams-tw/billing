@@ -67,7 +67,7 @@ export default function Overview({ params }) {
   const invItems = entryItems(items)
   const open = invItems.filter(isOpenAR)
     .map((i) => ({ ...i, owe: openAmount(i), age: billedDays(i, today) }))
-    .filter((i) => i.owe > 1)
+    .filter((i) => Math.abs(i.owe) > 1) // 還沒沖抵的追減是負數，從未收扣掉
   const owe = open.reduce((s, i) => s + i.owe, 0)
   const agingRows = AGING.map(([t], k) => { const xs = open.filter((i) => agingBucket(i, today) === k).sort((a, b) => b.age - a.age); return { t, xs, v: xs.reduce((s, i) => s + i.owe, 0) } })
   const aging = agingRows.map((r) => [r.t, r.xs.length, r.v])

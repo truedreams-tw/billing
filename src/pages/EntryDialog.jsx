@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { sb, money, pct, fmtDate, todayISO, newOpId, runOp, checkOp, pgText } from '../lib.js'
 import { DateField, MoneyField, TextField, Dialog, useAsk, useErrs } from '../ui.jsx'
 import { isOther, deductOf } from './caseCalc.js'
+import { isPaidUp, openAmount, overReceived } from '../rules.js'
 import { PzNote } from './caseParts.jsx'
 
 // 單筆登打：請款、發票、收款；項目欄位與多筆收款一次存
@@ -61,7 +62,7 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
       if (r.amount == null) p.push([`ra${r.idx}`, '請填收款金額'])
       if (r.pay_method === '支票' && !r.due_date) p.push([`due${r.idx}`, r.due_date === undefined ? '票據到期日格式不正確' : '支票請填到期日'])
     })
-    if (live.length && f.invoice_amount != null && rsum > Number(f.invoice_amount) + 1) p.push([`ra${live[live.length - 1].idx}`, `收款合計 ${money(rsum)} 超過發票金額 ${money(f.invoice_amount)}`])
+    if (live.length && f.invoice_amount != null && overReceived(f.invoice_amount, rsum)) p.push([`ra${live[live.length - 1].idx}`, Number(f.invoice_amount) < 0 && rsum > 0 ? '這是追減，收款請填負數' : `收款合計 ${money(rsum)} 超過發票金額 ${money(f.invoice_amount)}`])
     return p
   }
 
@@ -160,9 +161,9 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
           <div className="rcpt-act"><button type="button" className="cz-btn cz-btn--sm" onClick={() => delR(idx)}>刪除這筆收款</button></div>
         </div>
       ))}
-      <p className="muted" role="status">收款合計 {money(rsum)}{f.invoice_amount != null ? `／發票金額 ${money(f.invoice_amount)}${rsum >= Number(f.invoice_amount) - 1 && rsum > 0 ? '（已收齊）' : ''}` : ''}</p>
+      <p className="muted" role="status">收款合計 {money(rsum)}{f.invoice_amount != null ? `／發票金額 ${money(f.invoice_amount)}${rsum && isPaidUp({ ...f, received: rsum }) ? '（已收齊）' : ''}` : ''}</p>
       <p className="mob-full"><button type="button" className="cz-btn cz-btn--sm" disabled={!f.bill_date}
-        onClick={() => setRs((xs) => [...xs, { receipt_date: null, pay_method: '匯款', due_date: null, amount: f.invoice_amount != null ? Math.max(0, Number(f.invoice_amount) - rsum) : null }])}>
+        onClick={() => setRs((xs) => [...xs, { receipt_date: null, pay_method: '匯款', due_date: null, amount: f.invoice_amount != null ? openAmount({ ...f, received: rsum }) : null }])}>
         ＋新增一筆收款</button>{!f.bill_date && <span className="muted"> 先填請款日才能登收款</span>}</p>
       <TextField label="備註" multiline value={f.note} onChange={set('note')} />
       {item.bill_date && !receipts.length && onVoidInv && (

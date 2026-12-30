@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { sb, money, pct, newOpId, runOp, checkOp, pgText, todayISO, fmtDate } from '../lib.js'
 import { Dialog, DateField, MoneyField, TextField, useAsk, useErrs } from '../ui.jsx'
-import { settled, isPaidUp } from '../rules.js'
+import { settled, isPaidUp, openAmount } from '../rules.js'
 import { invoiceView, isMirror, entryMepBlock, mirrorOf } from '../pz.js'
 
 // 有比例表的區塊：可用比例或金額新增；追加減、其它：只填金額
@@ -348,7 +348,7 @@ export function UnitSummary({ title, blocks, items }) {
   // 「其它」不算進合約進度，另外提醒還有未收
   const otherIds = new Set(blocks.filter((b) => b.kind === '其它').map((b) => b.id))
   const otherOpen = items.filter((i) => otherIds.has(i.block_id) && i.bill_date && !i.excluded)
-    .reduce((t, i) => t + Math.max(0, Number(i.invoice_amount || 0) - Number(i.received || 0)), 0)
+    .reduce((t, i) => t + openAmount(i), 0)
   return (
     <div className="unit-sum">
       <h2>{title}</h2>

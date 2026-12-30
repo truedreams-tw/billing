@@ -1,5 +1,5 @@
 // 每週追蹤：分類、本週異常、給老闆的「業主請款追蹤表」都從這裡算，畫面與 Excel 共用
-import { tracked, isUnbilled, isOpenAR, isLateUnpaid, unpaidLateDays, billedDays, openAmount, planDate, origDue, dueDate, SOON_DAYS } from './rules.js'
+import { withBill, isDeduct, tracked, isUnbilled, isOpenAR, isLateUnpaid, unpaidLateDays, billedDays, openAmount, planDate, origDue, dueDate, SOON_DAYS } from './rules.js'
 import { deductOf } from './pages/caseCalc.js'
 import { addDays } from './dates.js'
 
@@ -25,7 +25,8 @@ export const isSide = (i) => /自建|修繕/.test(i.category || '') || i.block_k
 
 // items 要先經過 entryItems()。每筆加上：
 // k：A 兩週內要請款／B 過期未收／C 待工地更新日期／F 剛改過日期、兩週後才到期／R 其他已請款待收／N 日期還早／Z 沒有預估日
-export function trackRows(items, cases, today) {
+export function trackRows(items0, cases, today) {
+  const items = withBill(items0)
   const { last } = meetings(today)
   const c = new Map(cases.map((x) => [x.id, x]))
   const block = new Map()
@@ -52,7 +53,7 @@ export function trackRows(items, cases, today) {
       const orig = origDue(i); const due = dueDate(i)
       const delay = late && orig && due > orig ? `原定 ${roc(orig)}，延至 ${roc(due)}` : ''
       out.push({ ...base, k: late ? 'B' : 'R', st: late ? '過期未收' : '已請款待收', orig, due, lateDays: unpaidLateDays(i, today), billed: billedDays(i, today), amt: openAmount(i),
-        note: uniq([i.invoice_date && i.invoice_date !== i.bill_date && `發票日 ${roc(i.invoice_date)}`, delay, i.receipt_reason]).join('；'),
+        note: uniq([isDeduct(i) && (i.with_bill ? '追減，和同次請款一起沖抵' : '追減，待沖抵'), i.invoice_date && i.invoice_date !== i.bill_date && `發票日 ${roc(i.invoice_date)}`, delay, i.receipt_reason]).join('；'),
         changed: i.bill_date >= last || (!!i.receipt_updated_at && tsDay(i.receipt_updated_at) >= last) })
     }
   }
@@ -147,7 +148,8 @@ export function alertRows(rows, saved, today) {
       const apart = by.get(alertKey({ kind: '進度落差過大', case_id: xs[0].case_id }))?.split
       return apart ? xs.map((r) => mk('進度落差過大', [r], late(r), true)).sort(big) : [mk('進度落差過大', xs, Math.max(...xs.map(late)), false)]
     }),
-    ...main.filter((r) => r.k === 'B').map((r) => mk('過期未收', [r], r.lateDays ?? r.billed, true)).sort(big),
+    // 追減跟著同次請款沖抵，不用另外填原因
+    ...main.filter((r) => r.k === 'B' && r.amt >= 0).map((r) => mk('過期未收', [r], r.lateDays ?? r.billed, true)).sort(big),
   ]
 }
 

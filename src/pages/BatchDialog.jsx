@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { money, fmtDate, todayISO, newOpId, runOp, checkOp } from '../lib.js'
 import { DateField, MoneyField, TextField, Dialog, useErrs } from '../ui.jsx'
-import { openAmount } from '../rules.js'
+import { openAmount, isDeduct, overReceived } from '../rules.js'
 import { PzNote } from './caseParts.jsx'
 import { isOther, deductOf } from './caseCalc.js'
 
@@ -42,9 +42,9 @@ export default function BatchDialog({ mode, c, items, all, onClose, onSaved }) {
     items.forEach((i) => {
       if (amt[i.id] == null) p.push([`amt${i.id}`, `「${i.name}」沒有金額`])
       else if (bill && !isOther(i) && Math.abs(Number(amt[i.id]) - net(i)) > 100 && !(why[i.id] || '').trim()) p.push([`why${i.id}`, `「${i.name}」發票金額與應請金額差超過 100 元，請填差額原因`])
-      else if (!bill && Number(amt[i.id]) > openAmount(i) + 1) p.push([`amt${i.id}`, `「${i.name}」收款 ${money(amt[i.id])} 超過未收 ${money(openAmount(i))}`])
+      else if (!bill && overReceived(openAmount(i), amt[i.id])) p.push([`amt${i.id}`, isDeduct(i) && Number(amt[i.id]) > 0 ? `「${i.name}」是追減，收款請填負數` : `「${i.name}」收款 ${money(amt[i.id])} 超過${isDeduct(i) ? '待沖抵' : '未收'} ${money(openAmount(i))}`])
     })
-    if (!bill && !p.length && !total) p.push([`amt${items[0].id}`, '收款金額合計為 0'])
+    if (!bill && !p.length && items.every((i) => !Number(amt[i.id]))) p.push([`amt${items[0].id}`, '還沒有填收款金額'])
     if (p.length) { fail(p); return false }
     setErr('')
     return true
@@ -106,7 +106,7 @@ export default function BatchDialog({ mode, c, items, all, onClose, onSaved }) {
             <div key={i.id} className="batch-row">
               <MoneyField label={`${i.unit}｜${i.block_title}｜${i.name}`} value={amt[i.id]} onChange={(v) => setAmt((x) => ({ ...x, [i.id]: v }))}
                 error={at[`amt${i.id}`]}
-                hint={bill ? (isOther(i) ? '其它款項，依實際金額填寫' : diff ? `應請 ${money(net(i))}${dtxt}，差 ${money(diff)}` : `應請 ${money(net(i))}${dtxt}`) : `尚未收 ${money(openAmount(i))}`} />
+                hint={bill ? (isOther(i) ? '其它款項，依實際金額填寫' : diff ? `應請 ${money(net(i))}${dtxt}，差 ${money(diff)}` : `應請 ${money(net(i))}${dtxt}`) : isDeduct(i) ? `追減，待沖抵 ${money(openAmount(i))}，填負數` : `尚未收 ${money(openAmount(i))}`} />
               {bill && !isOther(i) && Math.abs(diff) > 100 && <TextField label="差額原因（必填）" value={why[i.id]} onChange={(v) => setWhy((x) => ({ ...x, [i.id]: v }))} error={at[`why${i.id}`]} hint={ded[i.id].pre || ded[i.id].ret ? '已扣的預付款、保留款不算差額' : '例如：尾數調整、業主扣款'} />}
             </div>
           )

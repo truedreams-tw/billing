@@ -182,7 +182,7 @@ function List({ rows, k, today, canEdit, refOf, onReply, onAlert }) {
                   : r.st === '兩週內要請款' ? <span className="cz-tag cz-tag--info">{n === 0 ? '今天' : `${n} 天後`}</span>
                     : <span className={`cz-tag cz-tag--${r.st === '可請未請' ? 'danger' : r.st === '業主審核中' ? 'warning' : 'done'}`}>{r.st}{r.ready > 0 ? ` ${r.ready} 天` : ''}</span>}</td>
                 <td className="nt" data-l="追蹤備註">{r.note}{ref && <small>現場參考 {ref}</small>}</td>
-                <td className="act">{canEdit && <button type="button" className="cz-btn cz-btn--sm" onClick={() => (isA ? onReply(r) : onAlert(r))}>{isA ? '回覆進度' : '更新收款日'}</button>}
+                <td className="act">{canEdit && (isA || r.amt >= 0) && <button type="button" className="cz-btn cz-btn--sm" onClick={() => (isA ? onReply(r) : onAlert(r))}>{isA ? '回覆進度' : '更新收款日'}</button>}
                   <a className="cz-btn cz-btn--sm" href={hrefOf(r)}>{canEdit ? (isA ? '登打請款' : '登打收款') : '查看'}</a></td>
               </tr>)
           })}
