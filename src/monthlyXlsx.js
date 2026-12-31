@@ -12,7 +12,8 @@ const fill = (argb) => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } }
 const GREY = fill('FFD9D9D9'); const YELLOW = fill('FFFFFF00')
 const GREEN = fill('FFD8E4BC'); const LATE = fill('FFFFC000'); const LATE5 = fill('FFFFE89F') // 逾期 5 天以內用淺橘，和原表相同
 const COLS = 'ABCDEFGHIJKLM'.split('') // 原表 B～E 是隱藏欄，手機預覽會變成空白欄，所以不放
-const WID = [20, 24.22, 10.66, 31.22, 10.66, 10.55, 19.22, 10.66, 10.66, 10.66, 24.44, 29.89, 10.66]
+const WID = [20, 24.22, 10.66, 31.22, 10.66, 13.55, // F 欄比原表寬 3：達成率到 100.0% 時才放得下
+  19.22, 10.66, 10.66, 10.66, 24.44, 29.89, 10.66]
 const HEADS = ['工地別', '請款金額', '請款日期', '請款項目', '預定收款日期', '備註', '工地別', '請款日期', '預定收款日期', '實際收款日期', '收款金額', '收款項目', '票期']
 const CENTER = new Set('CEHIJ'); const RIGHT = new Set('BK')
 const DATA = { col: 15, head: 5 } // 圖表資料放在列印範圍外的 O～S 欄
@@ -33,7 +34,9 @@ function sheetFor(wb, r) {
   const put = (a, v, { size = 12, bold, h, wrap, fmt, bg } = {}) => {
     const x = ws.getCell(a)
     x.value = v === '' || v === undefined ? null : v
-    x.font = { name: F, size, bold: !!bold }; x.alignment = { vertical: 'middle', horizontal: h, wrapText: !!wrap }
+    x.font = { name: F, size, bold: !!bold }
+    const num = !!fmt && typeof v !== 'string' // 數字、日期放不下會變成 ####，改成自動縮小字型
+    x.alignment = { vertical: 'middle', horizontal: h, wrapText: !!wrap && !num, shrinkToFit: num }
     if (fmt) x.numFmt = fmt
     if (bg) x.fill = bg
     return x

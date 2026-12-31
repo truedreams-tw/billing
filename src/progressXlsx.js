@@ -36,7 +36,8 @@ export async function progressBuffer({ list, notes, today, weekly, yearly }, Exc
     const x = ws.getCell(r, c)
     x.value = v === '' || v === undefined || v === null ? null : link ? { text: v, hyperlink: link } : v
     x.font = { name: F, size, bold: !!bold, ...(color ? { color: { argb: color } } : {}), ...(link ? { underline: true } : {}) }
-    x.alignment = { vertical: 'middle', horizontal: h, wrapText: !!wrap }
+    const num = !!fmt && typeof v !== 'string' // 數字、日期放不下會變成 ####，改成自動縮小字型
+    x.alignment = { vertical: 'middle', horizontal: h, wrapText: !!wrap && !num, shrinkToFit: num }
     if (fmt) x.numFmt = fmt
     if (fill) x.fill = solid(fill)
     if (box) x.border = BOX
