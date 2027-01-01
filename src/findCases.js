@@ -1,9 +1,11 @@
-// 頂部「找案件」：比對案名、案號、改過的舊案號；進行中的排前面，最多列 8 案
+import { byCaseNo } from './progress.js'
+
+// 頂部「找案件」：比對案名、案號、改過的舊案號；進行中的排前面，再照案號排，最多列 8 案
 export function findCases(cases, q) {
   const s = q.trim().toLowerCase()
   if (!s) return []
   return cases.filter((c) => [c.name, c.id, ...(c.old_ids || [])].some((x) => String(x).toLowerCase().includes(s)))
-    .sort((a, b) => Number(a.closed) - Number(b.closed)).slice(0, 8)
+    .sort((a, b) => Number(a.closed) - Number(b.closed) || byCaseNo(a, b)).slice(0, 8)
 }
 
 // 頂部搜尋的項目：可以用空白分開打，例如「案名 屋頂」，每個詞都要對到案名或項目名稱。
