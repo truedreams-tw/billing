@@ -58,6 +58,8 @@ export const rocY = (y) => Number(y) - 1911
 export const fmtDate = (d) => (d ? `${rocY(d.slice(0, 4))}/${d.slice(5, 7)}/${d.slice(8, 10)}` : '')
 // 只顯示月/日：12/20
 export const fmtMD = (d) => (d ? `${d.slice(5, 7)}/${d.slice(8, 10)}` : '')
+// 日期範圍：同一年只寫月/日；跨年兩邊都寫年份，才不會看成同一年。full＝同一年時開頭也寫年份
+export const fmtRange = (a, b, full) => (a.slice(0, 4) !== b.slice(0, 4) ? `${fmtDate(a)}～${fmtDate(b)}` : `${full ? fmtDate(a) : fmtMD(a)}～${fmtMD(b)}`)
 // 年月：115/12
 export const fmtYM = (ym) => (ym ? `${rocY(ym.slice(0, 4))}/${ym.slice(5, 7)}` : '')
 

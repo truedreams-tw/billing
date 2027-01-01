@@ -564,7 +564,7 @@ fieldset.cz-field legend{padding:0;margin-bottom:4px;font-size:14px;line-height:
 @media (max-width:899px){
   .h1-row{margin-bottom:var(--space-4)}
   /* 週表標題有日期範圍：手機縮小一點，維持一行 */
-  .h1-row .wk-h{font-size:clamp(20px,6.6vw,28px);white-space:nowrap}.h1-row:has(.wk-h){flex-wrap:nowrap;gap:12px}
+  .h1-row .wk-h{font-size:clamp(20px,6.6vw,28px);white-space:nowrap}.h1-row .wk-h.long{font-size:clamp(18px,5.9vw,26px)}.h1-row:has(.wk-h){flex-wrap:nowrap;gap:12px}
   .mn{display:block}
   .mn-side{position:static;max-height:none;overflow:visible;margin-bottom:var(--space-6)}
   .mn-toc{display:none}

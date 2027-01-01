@@ -100,7 +100,7 @@ export default function Track({ profile, params }) {
   return (
     <>
       <H1 help={isAdmin ? 'm-week' : 'week'} doc="每週追蹤">每週追蹤</H1>
-      <p className="muted">下次工務會議 {fmtDate(mt.next)}（四）。承辦請在 {fmtMD(mt.ask)}（三）中午前問完工地。{!isAdmin && names.includes(profile.name) && '先列您承辦的案件；同事請假時，承辦選他的名字就能代填。'}</p>
+      <p className="muted">下次工務會議 {fmtDate(mt.next)}（四）。承辦請在 {mt.ask.slice(0, 4) === mt.next.slice(0, 4) ? fmtMD(mt.ask) : fmtDate(mt.ask)}（三）中午前問完工地。{!isAdmin && names.includes(profile.name) && '先列您承辦的案件；同事請假時，承辦選他的名字就能代填。'}</p>
       <div className="kpis three" role="group" aria-label="追蹤分類">
         {[['A', 'info', '兩週內要請款', A.length, total(A)], ['B', 'danger', '過期未收', B.length, total(B)], ['C', 'warning', '待工地更新日期', left.length, `${groups(left).length} 個案件要問`]].map(([k, c, t, n, s]) => (
           <button key={k} type="button" className={`kpi kpi--${c}`} aria-pressed={f.g === k} onClick={() => setF({ g: f.g === k ? '' : k })}><span>{t}</span><b>{n} 筆</b><small>{s}</small></button>))}

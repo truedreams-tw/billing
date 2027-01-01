@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { sb, fetchAll, todayISO, mondayOf, addDays, fmtMD, rocY } from '../lib.js'
+import { sb, fetchAll, todayISO, mondayOf, addDays, fmtRange, rocY } from '../lib.js'
 import { Dialog, Loading, LoadError, useLoad } from '../ui.jsx'
 import { progressCases, byCaseNo } from '../progress.js'
 import { downloadProgress } from '../progressXlsx.js'
@@ -59,7 +59,7 @@ export default function ProgressExport({ onClose }) {
       <p className="muted">給沒有帳號的部門看的 Excel：第一頁是各案進度一覽，之後一案一頁。</p>
       <div className="px-opts">
         <label className="check"><input type="checkbox" checked={notes} onChange={(e) => setNotes(e.target.checked)} /> 含備註</label>
-        <label className="check"><input type="checkbox" checked={week} onChange={(e) => setWeek(e.target.checked)} /> 含當週週表（{fmtMD(mon)}～{fmtMD(sun)}）</label>
+        <label className="check"><input type="checkbox" checked={week} onChange={(e) => setWeek(e.target.checked)} /> 含當週週表（{fmtRange(mon, sun)}）</label>
         <span className="px-year">
           <label className="check"><input type="checkbox" checked={yearOn} onChange={(e) => setYearOn(e.target.checked)} /> 含年度月表</label>
           <select aria-label="月表年度" value={year} disabled={!yearOn} onChange={(e) => setYear(Number(e.target.value))}>
