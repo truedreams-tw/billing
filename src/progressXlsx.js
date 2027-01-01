@@ -124,11 +124,11 @@ export async function progressBuffer({ list, notes, today, weekly, yearly }, Exc
   return charts ? (await import('./xlsxCharts.js')).addCharts(buf, charts) : buf
 }
 
-export async function downloadProgress(args) {
-  const buf = await progressBuffer(args)
+// 瀏覽器存檔
+export function saveProgress(buf, today) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
-  a.download = progressName(args.today)
+  a.download = progressName(today)
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 5000)
 }

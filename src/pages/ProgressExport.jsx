@@ -1,30 +1,14 @@
 import { useState } from 'react'
 import { sb, fetchAll, todayISO, mondayOf, addDays, fmtRange, rocY } from '../lib.js'
 import { Dialog, Loading, LoadError, useLoad } from '../ui.jsx'
-import { progressCases, byCaseNo } from '../progress.js'
-import { downloadProgress } from '../progressXlsx.js'
-import { loadWeekly } from '../weeklyData.js'
-import { loadMonthly } from '../monthlyData.js'
-import { yearReport, defaultYear, UNITS } from '../monthly.js'
+import { readCases, buildProgress, isDefaultCase } from '../exportData.js'
+import { saveProgress } from '../progressXlsx.js'
+import { defaultYear } from '../monthly.js'
 
-// 匯出各案進度明細：放在案件頁，登打人員、管理者都能用
-async function loadCases() {
-  const { data, error } = await sb.from('cases').select('id,name,mode,category,closed,has_prepay').order('id')
-  if (error) throw error
-  return data.sort(byCaseNo)
-}
-// 按下匯出才讀明細，拿到的一定是當下最新資料
-async function loadDetail() {
-  const [{ data: blocks, error }, items] = await Promise.all([
-    sb.from('blocks').select('id,case_id,seq,title,unit,kind,contract_amount').order('id'),
-    fetchAll(() => sb.from('v_items')
-      .select('id,case_id,block_id,seq,code,name,ratio,calc_amount,invoice_amount,prepay_deduct,retention_deduct,bill_date,expected_receipt_date,latest_receipt_date,received,last_receipt_date,note,void_kind')
-      .order('id')),
-  ])
-  if (error) throw error
-  return { blocks, items }
-}
-const GROUPS = [['進行中', (c) => !c.closed && c.category === '一般'], ['自建、修繕', (c) => !c.closed && c.category !== '一般'], ['已結案', (c) => c.closed]]
+// 匯出各案進度明細：放在案件頁，登打人員、管理者都能用。讀資料和組檔在 exportData.js，和每週自動寄送共用
+const db = { sb, fetchAll }
+const loadCases = () => readCases(db)
+const GROUPS = [['進行中', isDefaultCase], ['自建、修繕', (c) => !c.closed && c.category !== '一般'], ['已結案', (c) => c.closed]]
 
 export default function ProgressExport({ onClose }) {
   const [st, reload] = useLoad(loadCases, [])
@@ -43,10 +27,8 @@ export default function ProgressExport({ onClose }) {
   const go = async () => {
     setBusy(true); setErr('')
     try {
-      const [detail, weekly, monthly] = await Promise.all([loadDetail(), week ? loadWeekly() : null, yearOn ? loadMonthly() : null])
-      const list = progressCases({ cases: cases.filter((c) => sel.has(c.id)), ...detail, notes })
-      await downloadProgress({ list, notes, today: todayISO(), weekly: weekly && { ...weekly, mon, sun },
-        yearly: monthly && UNITS.map((u) => yearReport(monthly, year, u, todayISO().slice(0, 7))) })
+      const today = todayISO()
+      saveProgress(await buildProgress(db, { cases: cases.filter((c) => sel.has(c.id)), notes, week, year: yearOn ? year : null, today }), today)
       onClose()
     } catch (e) { setErr(`匯出失敗：${e.message || e}`); setBusy(false) }
   }
