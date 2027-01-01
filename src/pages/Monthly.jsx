@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { money, pct, fmtDate, rocY, todayISO, replaceQuery } from '../lib.js'
-import { Loading, LoadError, useLoad, H1 } from '../ui.jsx'
+import { Loading, LoadError, useLoad, H1, More, Step } from '../ui.jsx'
 import { monthReport, lastBilledYm, ymAdd, UNITS } from '../monthly.js'
 import { loadMonthly } from '../monthlyData.js'
 
@@ -34,7 +34,7 @@ export default function Monthly({ params }) {
   return (
     <div className="monthly">
       <H1 help="m-monthly" doc="月報">月報 {ymText(ym)}</H1>
-      <div className="toolbar no-print">
+      <div className="toolbar steps two no-print">
         <div className="cz-field"><label htmlFor="m-yr">年</label>
           <select id="m-yr" value={ym.slice(0, 4)} onChange={(e) => setYm(`${e.target.value}-${ym.slice(5, 7)}`)}>
             {years.map((y) => <option key={y} value={y}>{rocY(y)} 年</option>)}
@@ -45,14 +45,14 @@ export default function Monthly({ params }) {
             {Array.from({ length: 12 }, (_, k) => String(k + 1).padStart(2, '0')).map((m) => <option key={m} value={m}>{Number(m)} 月</option>)}
           </select>
         </div>
-        <button type="button" className="cz-btn" onClick={() => setYm(ymAdd(ym, -1))}>上個月</button>
-        <button type="button" className="cz-btn" disabled={ym >= lastYm} onClick={() => setYm(ymAdd(ym, 1))}>下個月</button>
-        <button type="button" className="cz-btn tb-wide" onClick={() => window.print()}>列印／存成 PDF</button>
-        <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={exportX}>{busy ? '產生中…' : '匯出 Excel'}</button>
+        <Step dir="prev" label="上個月" onClick={() => setYm(ymAdd(ym, -1))} />
+        <Step dir="next" label="下個月" disabled={ym >= lastYm} onClick={() => setYm(ymAdd(ym, 1))} />
+        <More><button type="button" className="cz-btn" onClick={() => window.print()}>列印／存成 PDF</button>
+        <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={exportX}>{busy ? '產生中…' : '匯出 Excel'}</button></More>
       </div>
       {xerr && <p className="err" role="alert">{xerr}</p>}
       <p className="muted no-print">兩種產出擇一：「列印／存成 PDF」會印土建和機電兩份；「匯出 Excel」版面同原月表、圖表是 Excel 圖表可再編輯。已結帳月份用月表凍結數字，{ymText(nowYm())}起即時計算；請款依{data.basis}歸月，自建案與不計營業額的「其它」不列入。</p>
-      <div className="tabs m-tabs no-print" role="tablist" aria-label="土建或機電">
+      <div className="seg m-tabs no-print" role="tablist" aria-label="土建或機電">
         {UNITS.map((u) => <button key={u} type="button" role="tab" id={`m-tab-${u}`} aria-controls={`m-${u}`} className="cz-btn cz-btn--sm" aria-selected={unit === u} aria-pressed={unit === u} onClick={() => setUnit(u)}>{u}</button>)}
       </div>
       {/* 兩個都畫出來：畫面只顯示選到的，列印時土建、機電都印 */}

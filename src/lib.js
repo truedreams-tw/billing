@@ -1,3 +1,4 @@
+import { replaceHash } from './nav.js'
 import { createClient } from '@supabase/supabase-js'
 import { iso, addDays } from './dates.js'
 
@@ -109,7 +110,7 @@ export function downloadXlsx(XLSX, sheets, filename) {
 export function replaceQuery(path, obj) {
   const q = new URLSearchParams(Object.entries(obj).filter(([, v]) => v !== '' && v != null && v !== false))
   const qs = q.toString()
-  history.replaceState(null, '', `#${path}${qs ? `?${qs}` : ''}`)
+  replaceHash(`${path}${qs ? `?${qs}` : ''}`)
 }
 
 // ---------- 登打作業：資料庫一次存完，帶作業編號防重複 ----------

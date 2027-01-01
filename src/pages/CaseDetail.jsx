@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { sb, fetchAll, money, pct, fmtDate, fmtMD, todayISO, replaceQuery, pgText } from '../lib.js'
-import { Loading, LoadError, useLoad, ItemStatus, useAsk, H1, Toast } from '../ui.jsx'
+import { Loading, LoadError, useLoad, ItemStatus, useAsk, H1, Toast, BackLink } from '../ui.jsx'
 import { settled, isPaidUp, openAmount, planDate, siteSlip, modeLabel, unitsOf, canMergeMode } from '../rules.js'
-import { rememberCase } from './Cases.jsx'
+import { rememberCase } from './recent.js'
 import { AddItemDialog, SupplementDialog, InvoiceVoidDialog, VoidLog, SplitDialog, ExcludeDialog, MergedView, UnitSummary, samePeriodCandidates } from './caseParts.jsx'
 import { isOther } from './caseCalc.js'
 import { isMirror } from '../pz.js'
@@ -101,14 +101,14 @@ export default function CaseDetail({ id, profile, focus, params }) {
   return (
     <>
       <Toast msg={msg} onClose={() => setMsg('')} />
-      <p><a href="#/cases">← 全部案件</a></p>
+      <BackLink />
       <H1 doc={c.name}>{c.name} <span className="muted">{c.id}・{c.company}・{c.category !== '一般' ? `${c.category}・` : ''}{modeLabel(c.mode)}{c.closed ? '・已結案' : ''}</span></H1>
       {c.payment_terms && <p className="muted">付款條件：{c.payment_terms}</p>}
       {isAdmin && <CaseSettings c={c} onSaved={reload} canDelete={!voids.length && !receipts.length && items.every((i) => !i.bill_date)} itemCount={items.length} />}
       {st.error && <p className="err" role="alert">重新讀取失敗：{st.error} <button type="button" className="linkbtn" onClick={reload}>重試</button></p>}
       <div className="case-bar">
         {units.length > 1 && (
-          <div className="unit-sw" role="group" aria-label="切換土建／機電">
+          <div className="seg" role="group" aria-label="切換土建／機電">
             {[...units, ...(canMerge ? ['合併'] : [])].map((u) => (
               <button key={u} type="button" className="cz-btn" aria-pressed={u === unit} onClick={() => setUnit(u)}>{u === '合併' ? '土建＋機電合併' : u}</button>
             ))}

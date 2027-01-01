@@ -1,6 +1,7 @@
 import { statusOf } from './rules.js'
 import { useEffect, useRef, useState } from 'react'
 import { parseDateInput, fmtDate } from './lib.js'
+import { backLink, keep, navKey } from './nav.js'
 
 export function Loading({ what }) {
   return <p className="cz-load--wait" role="status">正在載入{what}…</p>
@@ -235,6 +236,57 @@ export function Toast({ msg, bad, onClose }) {
   )
 }
 
+// 換頁再按上一頁回來時，還原展開、搜尋等狀態
+export function useKept(name, init) {
+  const k = useRef(navKey()).current
+  const [v, set] = useState(() => (keep.has(name) ? keep.get(name) : init))
+  useEffect(() => { keep.set(k, name, v) }, [k, name, v])
+  return [v, set]
+}
+
+// 返回連結：回到來的那一頁，位置和篩選都保留
+export function BackLink() {
+  const b = useState(backLink)[0]
+  const go = (e) => { if (b.back && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) { e.preventDefault(); history.back() } }
+  return <p className="back no-print"><a href={b.href} onClick={go}>← {b.text}</a></p>
+}
+
+// 表格放得下時取消左右捲動框，標題列才能固定在畫面上方；放不下的維持左右捲動
+export function useFitTables() {
+  const off = useRef(null)
+  return useRef((el) => {
+    off.current?.(); off.current = null
+    if (!el || !window.ResizeObserver) return
+    const fit = (x) => x.classList.toggle('fit', x.scrollWidth <= x.clientWidth + 1)
+    const ro = new ResizeObserver((es) => es.forEach((e) => fit(e.target.closest('.cz-tablewrap,.paper'))))
+    const seen = new WeakSet()
+    const scan = () => el.querySelectorAll('.cz-tablewrap,.paper').forEach((x) => {
+      if (seen.has(x)) return
+      seen.add(x); ro.observe(x); if (x.firstElementChild) ro.observe(x.firstElementChild)
+    })
+    const mo = new MutationObserver(scan)
+    mo.observe(el, { childList: true, subtree: true })
+    scan()
+    off.current = () => { ro.disconnect(); mo.disconnect() }
+  }).current
+}
+
+// 「更多」：電腦直接把按鈕排開，手機收進選單
+export function More({ children }) {
+  const [open, setOpen, wrap, btn] = usePopover()
+  return (
+    <div className="more" ref={wrap}>
+      <button type="button" ref={btn} className="cz-btn more-btn" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>更多</button>
+      <div className={`more-in${open ? ' open' : ''}`} onClick={() => setOpen(false)}>{children}</div>
+    </div>
+  )
+}
+
+// 上一週／下一週、上個月／下個月：手機只顯示箭頭
+export const Step = ({ dir, label, ...p }) => (
+  <button type="button" className={`cz-btn step ${dir}`} aria-label={label} {...p}><span className="mob-hide">{label}</span><span className="mob-only" aria-hidden="true">{dir === 'prev' ? '‹' : '›'}</span></button>
+)
+
 // 複製按鈕：按下後顯示「已複製」2 秒
 export function CopyButton({ text, label = '複製', className = 'cz-btn' }) {
   const [done, setDone] = useState(false)
@@ -249,7 +301,17 @@ export function CopyButton({ text, label = '複製', className = 'cz-btn' }) {
 }
 
 // 頁首：Logo、主選單（手機在底部）、帳號選單、顯示模式
-export function AppHeader({ nav = [], cur, user, onLogout, name = '請收款系統' }) {
+const NAV_ICON = {
+  '/': <><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5" /><path d="M9 15l2 2 4-4" /></>,
+  '/cases': <path d="M3 6h7l2 3h9v10H3z" />,
+  '/reports': <path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h4" />,
+  '/overview': <path d="M4 20h16M7 20v-7M12 20V5M17 20v-10" />,
+  '/admin': <><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>,
+  '/manual': <path d="M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14" />,
+}
+export function AppHeader({ nav = [], cur, user, onLogout, find, name = '請收款系統' }) {
+  // 手機底部最多 5 格，多的（手冊）放進「帳號」選單
+  const moved = nav.length > 5 ? nav.slice(5) : []
   return (
     <header className="cz-header">
       <a className="hd-brand" href="#/">
@@ -257,12 +319,13 @@ export function AppHeader({ nav = [], cur, user, onLogout, name = '請收款系�
         <span className="hd-name">{name}</span>
       </a>
       {nav.length > 0 && (
-        <nav className="hd-nav" aria-label="主選單" style={{ '--nav-n': nav.length }}>
-          {nav.map(([h, t]) => <a key={h} href={`#${h}`} aria-current={cur === h ? 'page' : undefined}>{t}</a>)}
+        <nav className="hd-nav" aria-label="主選單" style={{ '--nav-n': nav.length - moved.length }}>
+          {nav.map(([h, t], i) => <a key={h} className={i >= 5 ? 'mob-hide' : undefined} href={`#${h}`} aria-current={cur === h ? 'page' : undefined}><span className="nav-ic"><Icon>{NAV_ICON[h]}</Icon></span>{t}</a>)}
         </nav>
       )}
       <div className="hdr-right">
-        {user && <AccountMenu user={user} onLogout={onLogout} />}
+        {user && find}
+        {user && <AccountMenu user={user} onLogout={onLogout} links={moved} />}
         <ThemeSwitch />
       </div>
     </header>
@@ -270,7 +333,7 @@ export function AppHeader({ nav = [], cur, user, onLogout, name = '請收款系�
 }
 
 const ROLE_NAME = { admin: '管理者', staff: '登打人員', viewer: '只能查看' }
-function AccountMenu({ user, onLogout }) {
+function AccountMenu({ user, onLogout, links }) {
   const [open, setOpen, wrap, btn] = usePopover()
   return (
     <div className="rel" ref={wrap}>
@@ -278,6 +341,7 @@ function AccountMenu({ user, onLogout }) {
       {open && (
         <div className="pop acct-menu">
           <p>{user.name}<br /><span className="muted">{user.username}・{ROLE_NAME[user.role] || user.role}</span></p>
+          {links.map(([h, t]) => <a key={h} className="mob-only" href={`#${h}`} onClick={() => setOpen(false)}>{t}</a>)}
           <button type="button" className="linkbtn" onClick={onLogout}>登出</button>
         </div>
       )}
@@ -315,7 +379,7 @@ const MODES = [
   ['light', '淺色', <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>],
   ['dark', '深色', <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" />],
 ]
-const Icon = ({ children }) => <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
+export const Icon = ({ children }) => <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
 function applyTheme(m) {
   const dark = m === 'dark' || (m === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
   document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')

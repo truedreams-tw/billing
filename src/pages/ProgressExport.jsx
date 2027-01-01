@@ -26,17 +26,7 @@ async function loadDetail() {
 }
 const GROUPS = [['進行中', (c) => !c.closed && c.category === '一般'], ['自建、修繕', (c) => !c.closed && c.category !== '一般'], ['已結案', (c) => c.closed]]
 
-export function ProgressExportButton() {
-  const [open, setOpen] = useState(false)
-  return (
-    <>
-      <button type="button" className="cz-btn" onClick={() => setOpen(true)}>匯出各案進度明細</button>
-      {open && <ProgressExport onClose={() => setOpen(false)} />}
-    </>
-  )
-}
-
-function ProgressExport({ onClose }) {
+export default function ProgressExport({ onClose }) {
   const [st, reload] = useLoad(loadCases, [])
   const [picked, setPicked] = useState(null) // null＝還沒改過，用預設（進行中的一般案件）
   const [notes, setNotes] = useState(false)

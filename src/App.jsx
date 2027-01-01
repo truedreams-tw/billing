@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { sb, USER_DOMAIN, errText } from './lib.js'
-import { AppHeader, Loading, TextField, H1 } from './ui.jsx'
+import { AppHeader, Loading, TextField, H1, useFitTables } from './ui.jsx'
+import { startNav } from './nav.js'
+import CaseFinder from './pages/CaseFinder.jsx'
 import Track from './pages/Track.jsx'
 import Cases from './pages/Cases.jsx'
 import NewCase from './pages/NewCase.jsx'
@@ -15,28 +17,25 @@ import SetPassword from './pages/SetPassword.jsx'
 const Manual = lazy(() => import('./pages/Manual.jsx'))
 
 function useHash() {
-  const [h, setH] = useState(location.hash.slice(1) || '/')
-  useEffect(() => {
-    const f = () => { window.__czNavigated = true; setH(location.hash.slice(1) || '/'); window.scrollTo(0, 0) }
-    window.addEventListener('hashchange', f)
-    return () => window.removeEventListener('hashchange', f)
-  }, [])
-  return h
+  const [st, setSt] = useState(() => ({ h: location.hash.slice(1) || '/', k: '' }))
+  useEffect(() => startNav((h, k) => setSt({ h, k })), [])
+  return st
 }
 
 export default function App() {
-  const hash = useHash()
+  const { h: hash, k } = useHash()
   const [path, query] = hash.split('?')
   const params = new URLSearchParams(query || '')
   if (path.startsWith('/site/')) return <SitePage token={decodeURIComponent(path.slice(6))} />
   if (path === '/set-password') return <SetPassword params={params} />
-  return <Authed path={path} params={params} />
+  return <Authed path={path} params={params} k={k} />
 }
 
-function Authed({ path, params }) {
+function Authed({ path, params, k }) {
   const [session, setSession] = useState(undefined)
   const [profile, setProfile] = useState(null)
   const [perr, setPerr] = useState('')
+  const fit = useFitTables()
   useEffect(() => {
     sb.auth.getSession().then(({ data }) => setSession(data.session))
     const { data } = sb.auth.onAuthStateChange((_e, s) => setSession(s))
@@ -52,6 +51,7 @@ function Authed({ path, params }) {
   if (perr) return <div className="wrap"><p className="err">{perr}</p><button className="cz-btn" onClick={() => sb.auth.signOut()}>登出</button></div>
   if (!profile) return <div className="wrap"><Loading what="帳號資料" /></div>
   const isAdmin = profile.role === 'admin'
+  // 管理者有 6 項，手機底部放不下，手冊改放「帳號」選單
   const nav = [['/', '每週追蹤'], ['/cases', '案件'], ['/reports', '報表'], ...(isAdmin ? [['/overview', '總覽'], ['/admin', '管理']] : []), ['/manual', isAdmin ? '手冊' : '使用手冊']]
   const cur = path.startsWith('/case/') || path === '/new-case' || path === '/add-table' ? '/cases' : path === '/weekly' ? '/reports' : path
   let page
@@ -67,8 +67,9 @@ function Authed({ path, params }) {
   else page = <p>找不到這個頁面。<a href="#/">回到每週追蹤</a></p>
   return (
     <>
-      <AppHeader nav={nav} cur={cur} user={profile} onLogout={() => sb.auth.signOut()} />
-      <main className="wrap">{page}</main>
+      <AppHeader nav={nav} cur={cur} user={profile} onLogout={() => sb.auth.signOut()} find={<CaseFinder />} />
+      {/* 每次換頁都重新開始，同一頁換案件時不會留下前一案的勾選；手冊換章不重來，目錄才不會跳動 */}
+      <main className="wrap" ref={fit} key={path === '/manual' ? 'manual' : k}>{page}</main>
     </>
   )
 }

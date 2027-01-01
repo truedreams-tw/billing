@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import WeeklyCasesDialog from './WeeklyCases.jsx'
 import { money, fmtDate, fmtMD, fmtYM, todayISO, addDays, mondayOf, replaceQuery } from '../lib.js'
-import { Loading, LoadError, useLoad, DateField, H1 as PageTitle } from '../ui.jsx'
+import { Loading, LoadError, useLoad, DateField, H1 as PageTitle, More, Step } from '../ui.jsx'
 import { buildWeeklyXlsx } from '../weeklyXlsx.js'
 import { loadWeekly } from '../weeklyData.js'
 import { isUnbilled, planDate, revDate as revDateOf } from '../rules.js'
@@ -74,16 +74,16 @@ export default function Weekly({ params, profile }) {
     setBusyX(true)
     try { await buildWeeklyXlsx({ items, receipts, adj, cases, targets, basis, mon, sun, today: todayISO() }) } finally { setBusyX(false) }
   }
+  const exp = <button type="button" className="cz-btn cz-btn--primary" disabled={busyX} onClick={exportX}>{busyX ? '產生中…' : '匯出 Excel'}</button>
   return (
     <>
       <PageTitle help={isAdmin ? 'm-weekly' : undefined} doc="週表">週表 {fmtDate(mon)}～{fmtDate(sun)}</PageTitle>
-      <div className="toolbar">
+      <div className="toolbar steps">
         <DateField label="選擇週內任一天" value={day} onChange={(v) => v && setDay(v)} />
-        <button type="button" className="cz-btn" onClick={() => setDay(addDays(mon, -7))}>上一週</button>
-        <button type="button" className="cz-btn" onClick={() => setDay(addDays(mon, 7))}>下一週</button>
-        {!isNow && <button type="button" className="cz-btn tb-wide" onClick={() => setDay(todayISO())}>回到本週</button>}
-        {isAdmin && <button type="button" className="cz-btn tb-wide" onClick={() => setPicking(true)}>週表案件與順序</button>}
-        <button type="button" className="cz-btn cz-btn--primary" disabled={busyX} onClick={exportX}>{busyX ? '產生中…' : '匯出 Excel'}</button>
+        <Step dir="prev" label="上一週" onClick={() => setDay(addDays(mon, -7))} />
+        <Step dir="next" label="下一週" onClick={() => setDay(addDays(mon, 7))} />
+        {!isNow && <button type="button" className="cz-btn now" onClick={() => setDay(todayISO())}>回到本週</button>}
+        {isAdmin ? <More><button type="button" className="cz-btn" onClick={() => setPicking(true)}>週表案件與順序</button>{exp}</More> : exp}
       </div>
       <div className="cz-focus wk-focus">
         <div className="cz-focus__main"><p><a href="#w-bill" onClick={jump('w-bill')}>所選週請款</a></p><b>{money(sum(R1, 4))}</b></div>
