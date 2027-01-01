@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { sb, fetchAll, money, pct, pct0, fmtDate, todayISO, replaceQuery } from '../lib.js'
 import { Loading, LoadError, useLoad, H1, Icon, More } from '../ui.jsx'
 import { isUnbilled, planDate, isLateUnpaid, modeLabel, MODES, BILL_FILTERS } from '../rules.js'
+import { byCaseNo } from '../progress.js'
 import { summarize } from './caseParts.jsx'
 import ProgressExport from './ProgressExport.jsx'
 import { recentCases } from './recent.js'
@@ -23,7 +24,7 @@ async function load() {
 const TABS = [['', '進行中'], ...BILL_FILTERS.map((x) => [x.k, x.t]), ['unpaid', '有過期未收'], ['closed', '已結案']]
 // 類型：合約分法加上自建、修繕；系統裡沒有的類型不列
 const KINDS = [...MODES.map(([k, t]) => [k, t, (c) => modeLabel(c.mode) === t]), ['自建', '自建案', (c) => c.category === '自建'], ['修繕', '修繕', (c) => c.category === '修繕']]
-const SORTS = { next: '下次預估請款日', open: '已請未收', billed: '已請比例' }
+const SORTS = { next: '下次預估請款日', open: '已請未收', billed: '已請比例', no: '案號' }
 
 // 電腦寫到小數兩位；手機一行要放兩個比例和日期，只寫整數
 const Pc = ({ v }) => <><span className="mob-hide">{pct(v)}</span><span className="mob-only">{pct0(v)}</span></>
@@ -67,6 +68,7 @@ export default function Cases({ params, isAdmin, canExport }) {
     next: (a, b) => (a.next || '9999').localeCompare(b.next || '9999') || b.open - a.open,
     open: (a, b) => b.open - a.open,
     billed: (a, b) => (a.contract ? a.billed / a.contract : 2) - (b.contract ? b.billed / b.contract : 2),
+    no: byCaseNo,
   }[sort] || (() => 0)
   list.sort(cmp)
   const rc = recentCases().map((id) => rows.find((c) => c.id === id)).filter(Boolean)
