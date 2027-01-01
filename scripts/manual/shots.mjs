@@ -120,7 +120,7 @@ export const SHOTS = {
   } },
   'm-newcase-b': { who: 'admin', url: '/new-case', height: 1900, async run(p) {
     await newCase(p)
-    return { clip: [p.locator('.nc-card')], marks: [field(p.locator('main'), '這張表是'), p.locator('.nc-tax'), p.locator('.nc-rows'), p.locator('.nc-card .ok-line')] }
+    return { clip: [p.locator('.nc-card')], marks: [field(p.locator('main'), '這張表是'), p.locator('.nc-tax'), p.locator('.nc-rows'), p.locator('.nc-card .ok-line:not(.nc-new)')] }
   } },
   'm-tables-a': { who: 'admin', url: '/add-table?case=DEMO5', async run(p) {
     return { clip: [p.locator('h1'), p.locator('.nc-add')], marks: [p.locator('.nc-add').getByRole('button').first(), btn(p, '平轉：沿用機電主約的期別和比例')] }

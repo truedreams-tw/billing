@@ -1,5 +1,6 @@
 // 讀付款比例表檔案。全部在使用者的瀏覽器裡處理，檔案不會上傳到任何地方。
 import { parseGrid, linesToGrid, piecesToLines } from './ratioSheet.js'
+import { joinPages } from './ratioTables.js'
 
 const MAX = 20 * 1024 * 1024
 export async function readRatioFile(file) {
@@ -73,7 +74,7 @@ export async function readPdf(buf, base) {
   const pages = doc.numPages
   doc.destroy()
   if (chars < 20 * Math.min(pages, 3)) throw new Error('這是掃描或拍照的 PDF，裡面沒有文字可以讀。請改用 Excel 檔，或用貼上、手動加列')
-  const tables = parseGrid(linesToGrid(lines), '')
+  const tables = joinPages(parseGrid(linesToGrid(lines), ''))
   if (!tables.length) throw new Error('這個 PDF 讀得到文字，但找不到有「項目」和「比例」欄位的表。可以改用貼上，或手動加列')
   tables.forEach((t) => t.warns.unshift('從 PDF 讀出，請逐列和原檔核對'))
   return { base, tables }

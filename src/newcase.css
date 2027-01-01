@@ -11,6 +11,9 @@
 .nc-paste textarea{min-height:140px;width:100%;font-family:inherit}
 .nc-pre{white-space:pre-line}
 .nc-card{margin-top:var(--space-6);padding:var(--space-5,20px);border:1px solid var(--line);border-top:3px solid var(--ink);background:var(--surface)}
+.nc-card{scroll-margin-top:calc(var(--hd-h,0px) + 12px)}
+.nc-card:focus{outline:none}
+.nc-card>.nc-new{margin-top:0}
 .nc-card .blk-hd .danger-link{margin-left:auto}
 .danger-link{color:var(--danger);min-height:44px}
 .nc-tax{margin:var(--space-4) 0}
