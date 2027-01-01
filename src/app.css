@@ -475,7 +475,7 @@ fieldset.cz-field legend{padding:0;margin-bottom:4px;font-size:14px;line-height:
 .cgrp .ar{transition:transform .15s}.cgrp>button[aria-expanded=true] .ar{transform:rotate(90deg)}
 .cgrp .r{text-align:right;font-variant-numeric:tabular-nums}
 .cbody{padding:4px 12px 20px 48px}
-.cbody .it .nt{display:block;overflow-wrap:anywhere}
+.nlog{display:block;overflow-wrap:anywhere}.nlog>span{display:block}.nlog .linkbtn{font-size:13px}
 .cbody .it{display:grid;grid-template-columns:28px minmax(0,1fr) 120px 120px minmax(0,1.2fr);gap:4px 12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:22px;align-items:center;font-weight:400;cursor:pointer}
 .ans{display:grid;gap:12px;justify-items:start;margin-top:14px;padding:14px;background:var(--brand-blue-tint)}.ans p{margin:0}.ans .cz-field{margin:0;width:min(420px,100%)}
 .ans-d{display:grid;gap:16px}.grp{display:flex;flex-wrap:wrap;gap:8px}
@@ -493,7 +493,7 @@ fieldset.cz-field legend{padding:0;margin-bottom:4px;font-size:14px;line-height:
 .rp-k{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 24px;padding:10px 0;font-size:15px;font-variant-numeric:tabular-nums}
 .rp{width:100%;min-width:1200px;border-collapse:collapse;font-size:13px;line-height:19px}.rp th{background:#0b5394;color:#fff;text-align:center;white-space:pre-line}
 .rp th,.rp td{border:1px solid var(--line);padding:5px 7px}.rp td.c{text-align:center;white-space:nowrap}.rp td.r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.rp tr.b td{font-weight:700}.rp tr.w td{background:var(--surface-muted)}.paper .red{color:var(--danger)}.rp td:nth-child(2){min-width:190px}.rp td.note{min-width:180px}
+.rp tr.b td{font-weight:700}.rp tr.w td{background:var(--surface-muted)}.paper .red{color:var(--danger)}.rp td:nth-child(2){min-width:190px}.rp td.note{min-width:180px;white-space:pre-line}
 @media (max-width:899px){
   .kpis.three{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.kpis.three .kpi{padding:8px;align-content:space-between}.kpis.three .kpi b{font-size:20px}.kpis.three .kpi small,.kpis.three .kpi span{font-size:13px}
   .stack .trk .case-h{display:block;padding:10px 12px;background:var(--surface-muted)}.stack .trk td.nt{max-width:none}

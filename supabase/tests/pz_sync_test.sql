@@ -52,7 +52,7 @@ select t.eq((t.it('P1','平轉','第二期')).bill_date, null::date, '其他期�
 -- 部分收款按比例，收齊＝平轉滿額
 select t.recv(t.it('P1','主約','第一期'), '2026-11-01', 1000000);
 select t.eq((t.it('P1','平轉','第一期')).received, 1234568::numeric, '部分收款按比例');
-select t.recv(t.it('P1','主約','第一期'), '2026-12-01', 4000000);
+select t.recv(t.it('P1','主約','第一期'), current_date - 5, 4000000); -- 收齊超過 30 天會鎖定，日期要跟著今天走
 select t.eq((t.it('P1','平轉','第一期')).received, 6172839::numeric, '收齊＝平轉滿額');
 select t.eq((t.it('P1','平轉','第一期')).status, '已收齊', '平轉狀態');
 select t.eq((select count(*) from receipts where item_id=(t.it('P1','平轉','第一期')).id and pay_method='支票' and due_date=receipt_date+5), 2::bigint, '收款方式與到期日');
@@ -62,10 +62,10 @@ select t.save(t.it('P1','主約','第一期'), '{}', (select jsonb_agg(jsonb_bui
 select t.eq((t.it('P1','平轉','第一期')).received, 1234568::numeric, '刪除收款');
 -- 請款日改晚、收款日一起改晚：中途不可被平轉的舊收款日擋下
 select t.save(t.it('P1','主約','第一期'), '{"bill_date":"2026-11-10","invoice_amount":4900000,"diff_reason":"業主扣款"}',
-  (select jsonb_agg(jsonb_build_object('id',id,'receipt_date','2026-12-05','amount',4900000)) from receipts where item_id=(t.it('P1','主約','第一期')).id));
+  (select jsonb_agg(jsonb_build_object('id',id,'receipt_date',current_date - 1,'amount',4900000)) from receipts where item_id=(t.it('P1','主約','第一期')).id));
 select t.eq((t.it('P1','平轉','第一期')).invoice_amount, 6172839 - 123457::numeric, '差額按比例');
 select t.eq((t.it('P1','平轉','第一期')).received, 6049382::numeric, '改金額後仍收齊');
-select t.eq((t.it('P1','平轉','第一期')).last_receipt_date, '2026-12-05'::date, '收款日跟著改');
+select t.eq((t.it('P1','平轉','第一期')).last_receipt_date, current_date - 1, '收款日跟著改');
 select t.eq((t.it('P1','平轉','第一期')).diff_reason, '業主扣款', '差額原因');
 -- 清掉請款
 select t.save(t.it('P1','主約','第一期'), '{"bill_date":null,"invoice_date":null,"invoice_amount":null,"diff_reason":null}', (select jsonb_agg(jsonb_build_object('id',id,'del',true)) from receipts where item_id=(t.it('P1','主約','第一期')).id));

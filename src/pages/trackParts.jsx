@@ -2,15 +2,18 @@ import { useEffect, useState } from 'react'
 import { sb, money, fmtDate, todayISO } from '../lib.js'
 import { DateField, TextField, Dialog } from '../ui.jsx'
 import { useOp, SaveButtons } from './caseParts.jsx'
-import { ownerUnit } from '../track.js'
+import { ownerUnit, ownNote } from '../track.js'
 
 // 承辦問完工地的結果：還沒好有新日期／已可請款／已送件審核中／還沒好日期未定（要寫原因）。畫面分兩種「還沒好」，只看工地給不給得出日期
 const KINDS = [['改日期', '還沒好，有新日期'], ['可請款', '已可請款'], ['已送件', '已送件審核中'], ['暫時無法', '還沒好，日期未定']]
-const EMPTY = { kind: '', date: null, note: '' }
-function useReply(rows, onSaved) {
+const EMPTY = { kind: '', date: null, note: null } // note 是 null＝還沒動過
+function useReply(rows, me, onSaved) {
   const o = useOp()
   const [f, setF0] = useState(EMPTY)
   const setF = (x) => { setF0((y) => ({ ...y, ...x })); o.clear() }
+  // 今天自己寫過的先帶出來：再存只更新自己這一筆，清空才是刪掉
+  const own = ownNote(rows, me, todayISO())
+  const note = f.note ?? own
   // 存好後清空，接著回覆同一案的下一個項目時，不會帶到上一筆的日期和說明
   const done = () => {
     const t = f.kind === '改日期' ? `新日期 ${fmtDate(f.date)}` : KINDS.find(([k]) => k === f.kind)[1]
@@ -23,19 +26,19 @@ function useReply(rows, onSaved) {
     if (!f.kind) p.push(['kind', '請選問到的結果'])
     if (f.kind === '改日期' && !f.date) p.push(['date', f.date === undefined ? '日期格式不正確' : '請填新的預估請款日'])
     else if (f.kind === '改日期' && f.date < todayISO()) p.push(['date', '新日期不能早於今天'])
-    if (f.kind === '暫時無法' && !f.note.trim()) p.push(['note', '請填原因'])
+    if (f.kind === '暫時無法' && !note.trim()) p.push(['note', '請填原因'])
     if (p.length) return o.fail(p)
-    return o.run('track_reply', { p_ids: rows.flatMap((r) => r.ids), p_kind: f.kind, p_date: f.kind === '改日期' ? f.date : null, p_note: f.note || null }, done)
+    return o.run('track_reply', { p_ids: rows.flatMap((r) => r.ids), p_kind: f.kind, p_date: f.kind === '改日期' ? f.date : null, p_note: note.trim() || (own ? '' : null) }, done)
   }
   const body = <>
     <div className="grp" role="group" aria-label="問到的結果">{KINDS.map(([k, t]) => <button key={k} type="button" className="cz-btn cz-btn--sm" aria-pressed={f.kind === k} onClick={() => setF({ kind: k })}>{t}</button>)}</div>
     {f.kind === '改日期' && <DateField label="新的預估請款日" value={f.date} onChange={(date) => setF({ date })} error={o.at.date} />}
-    {f.kind && <TextField label={f.kind === '暫時無法' ? '原因（必填）' : '備註'} value={f.note} onChange={(note) => setF({ note })} error={o.at.note} hint={f.kind === '暫時無法' ? '例如：等業主使照核發。會寫在給老闆的追蹤表備註' : '會寫在給老闆的追蹤表備註，可空白'} />}
+    {f.kind && <TextField label={f.kind === '暫時無法' ? '原因（必填）' : '備註'} value={note} onChange={(x) => setF({ note: x })} error={o.at.note} hint={own ? '您今天寫過，再存只會更新這一筆' : f.kind === '暫時無法' ? '例如：等業主使照核發。會寫在給老闆的追蹤表備註' : '會寫在給老闆的追蹤表備註，可空白'} />}
   </>
   return { o, f, save, done, body }
 }
-export function ReplyForm({ rows, onSaved }) {
-  const { o, f, save, done, body } = useReply(rows, onSaved)
+export function ReplyForm({ rows, me, onSaved }) {
+  const { o, f, save, done, body } = useReply(rows, me, onSaved)
   return (
     <div className="ans">
       <p className="lbl">問完工地後，勾選的 {rows.length} 筆是：</p>{body}
@@ -44,8 +47,8 @@ export function ReplyForm({ rows, onSaved }) {
     </div>
   )
 }
-export function ReplyDialog({ rows, onClose, onSaved }) {
-  const { o, f, save, done, body } = useReply(rows, onSaved)
+export function ReplyDialog({ rows, me, onClose, onSaved }) {
+  const { o, f, save, done, body } = useReply(rows, me, onSaved)
   return (
     <Dialog help="reply" title={`回覆進度：${rows[0].case_name}`} onClose={onClose} dirty={!!f.kind} err={o.err} actions={(close) => <SaveButtons o={o} closeIt={close} label="儲存" onSave={save} onOk={done} />}>
       <p>{rows.map((r) => r.name).join('、')}　{money(rows.reduce((s, r) => s + r.amt, 0))}</p><div className="ans-d">{body}</div>

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { meetings, trackRows, alertRows, reportRows, reportTotals } from './track.js'
+import { meetings, trackRows, alertRows, reportRows, reportTotals, entryLine, splitLog, ownNote } from './track.js'
 import { statusOf } from './rules.js'
 
 const T = '2026-12-29'
@@ -58,10 +58,40 @@ test('本週異常：可請未請的不再算進落差；落差每案一列；�
   assert.deepEqual(al.map((a) => [a.kind, a.n, a.amt, a.days, a.on]), [['可請未請', 1, 100, 68, false], ['進度落差過大', 2, 200, 362, true], ['過期未收', 1, 50, 9, false]])
   assert.equal(al[1].reason, '缺工')
 })
-test('比對週報寫的備註不算承辦填的原因，追蹤表備註照樣有', () => {
-  const go = (note) => { const rs = trackRows([it(1, { forecast_date: '2026-01-01', tracking_note: note })], cases, T); const a = alertRows(rs, [], T)[0]; return [a.reason, a.full, reportRows(rs, T)[0].note] }
-  assert.deepEqual(go('12/31週報：使照排隊中；待工地給日期'), ['', false, '12/31週報：使照排隊中；待工地給日期'])
-  assert.equal(go('等使照')[0], '等使照')
+const nt = (source, d, note, o) => ({ item_id: 1, source, note_date: d, note, created_at: `${d}T02:00:00Z`, updated_at: `${d}T02:00:00Z`, ...o })
+const withNotes = (notes, voids) => trackRows([it(1, { forecast_date: '2026-01-01' })], cases, T, notes, voids)
+test('追蹤表備註：三種來源各列最新一筆，標明來源和日期，新的在上面', () => {
+  const r = withNotes([nt('週報', '2026-12-17', '更早的'), nt('承辦', '2026-12-20', '等使照'), nt('工地', '2026-12-28', '缺料', { author: '王主任' }), nt('週報', '2026-12-24', '外牆八成')])
+  assert.equal(reportRows(r, T)[0].note, '12/28 工地：缺料\n12/24 週報：外牆八成\n12/20 承辦：等使照')
+  assert.equal(r[0].log.length, 4)
+})
+test('只回日期沒寫說明，之前的說明還在', () => {
+  const r = withNotes([nt('承辦', '2026-12-20', '等使照'), nt('承辦', '2026-12-28', null, { status: '改日期', new_date: '2027-01-20' })])
+  assert.equal(r[0].note, '12/20 承辦：等使照')
+})
+test('異常的原因只自動帶承辦寫的，週報、工地寫的不算', () => {
+  const go = (notes) => { const a = alertRows(withNotes(notes), [], T)[0]; return [a.reason, a.full] }
+  assert.deepEqual(go([nt('週報', '2026-12-24', '使照排隊中'), nt('工地', '2026-12-28', '缺料')]), ['', false])
+  assert.equal(go([nt('承辦', '2026-12-20', '等使照'), nt('週報', '2026-12-24', '使照排隊中')])[0], '等使照')
+})
+test('發票作廢前的說明不再帶進追蹤表，紀錄照樣查得到', () => {
+  const r = withNotes([nt('承辦', '2026-10-01', '送件中')], [{ item_id: 1, created_at: '2026-11-01T00:00:00Z' }])
+  assert.deepEqual([r[0].note, r[0].log.length], ['', 1])
+})
+test('每週追蹤逐筆說明：來源、填寫人、回覆的結果都看得到', () => {
+  assert.equal(entryLine(nt('工地', '2026-12-28', '缺料', { author: '王主任', status: '改日期', new_date: '2027-01-20' })), '12/28 工地（王主任）：預估 116/1/20，缺料')
+  assert.equal(entryLine(nt('承辦', '2026-12-28', null, { status: '已送件' })), '12/28 承辦：已送件')
+  assert.equal(entryLine(nt('週報', '2026-12-24', '外牆八成')), '12/24 週報：外牆八成')
+})
+test('畫面先列每種來源最新一筆，更早的收合', () => {
+  const r = withNotes([nt('承辦', '2026-12-20', '一'), nt('承辦', '2026-12-28', '二'), nt('週報', '2026-12-24', '三')])
+  const { top, more } = splitLog(r[0].log)
+  assert.deepEqual([top.map((n) => n.note), more.map((n) => n.note)], [['二', '三'], ['一']])
+})
+test('土機合併：兩邊相同的說明只列一次', () => {
+  const m = { case_mode: '土機合併', forecast_date: T, name: '一樓版款' }
+  const r = trackRows([it(1, m), it(2, { ...m, unit: '機電' })], cases, T, [nt('承辦', '2026-12-28', '等使照'), nt('承辦', '2026-12-28', '等使照', { item_id: 2 }), nt('週報', '2026-12-24', '只有機電', { item_id: 2 })])
+  assert.deepEqual([r.length, r[0].log.length, r[0].note], [1, 2, '12/28 承辦：等使照\n12/24 週報：只有機電'])
 })
 test('進度落差過大：分開填就每筆一列，各有原因、日期與列入', () => {
   const k = { kind: '進度落差過大', case_id: 'A' }
@@ -114,4 +144,14 @@ test('土機合併：每週追蹤合成一列，日期或狀態不同才分開�
 test('六個總數', () => {
   const k = reportTotals(rows, many, [{ item_id: 5, receipt_date: '2026-12-25', amount: 7 }, { item_id: 5, receipt_date: '2026-12-01', amount: 9 }], T)
   assert.deepEqual(k.map((x) => [x.n, x.amt]), [[1, 100], [1, 30], [1, 7], [2, 80], [1, 50], [3, 300]])
+})
+test('回覆時先帶出自己今天寫的；別人的、前一天的、各筆不同的都不帶', () => {
+  const r = (...ns) => ({ log: ns })
+  const a = nt('承辦', T, '等使照', { created_by: 'u1' })
+  assert.equal(ownNote([r(a)], 'u1', T), '等使照')
+  assert.equal(ownNote([r(a)], 'u2', T), '')
+  assert.equal(ownNote([r({ ...a, note_date: '2026-12-28' })], 'u1', T), '')
+  assert.equal(ownNote([r(a), r({ ...a, note: '缺料' })], 'u1', T), '')
+  assert.equal(ownNote([r(a), r()], 'u1', T), '')
+  assert.equal(ownNote([], 'u1', T), '')
 })

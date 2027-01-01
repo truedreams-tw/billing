@@ -11,8 +11,31 @@ const uniq = (xs) => [...new Set(xs.filter(Boolean))]
 const roc = (d) => (d ? `${Number(d.slice(0, 4)) - 1911}/${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : '')
 export const tsDay = (ts) => (ts ? new Date(ts).toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }) : '')
 
-// 比對工地週報時寫進追蹤備註的說明，例如「12/31週報：…」，不是承辦填的
-export const fromWeekly = (note) => /^\d{1,2}\/\d{1,2}週報：/.test(note || '')
+// 追蹤說明（track_notes）：承辦、工地、週報各存各的，新的排前面
+const md = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`
+const newer = (a, b) => b.note_date.localeCompare(a.note_date) || String(b.updated_at || '').localeCompare(String(a.updated_at || ''))
+// 土機合併的同名項目兩邊各有一筆相同的，只留一筆
+export const sortLog = (xs) => {
+  const seen = new Set()
+  return [...xs].sort(newer).filter((n) => { const k = [n.source, n.author, n.note_date, n.status, n.new_date, n.note].join('|'); return !seen.has(k) && seen.add(k) })
+}
+// 每種來源最新一筆先列，更早的收合
+export function splitLog(log) {
+  const top = log.filter((n, k) => log.findIndex((x) => x.source === n.source) === k)
+  return { top, more: log.filter((n) => !top.includes(n)) }
+}
+const SAID = { 改日期: '預估', 照預估: '照原預估', 可請款: '已可請款', 已送件: '已送件', 暫時無法: '日期未定' }
+export const entryLine = (n) => `${md(n.note_date)} ${n.source}${n.author && n.source === '工地' ? `（${n.author}）` : ''}：${
+  [[SAID[n.status] || (n.new_date && '預估'), roc(n.new_date)].filter(Boolean).join(' '), n.note].filter(Boolean).join('，')}`
+// 勾選的每一筆都有自己今天寫的、而且內容相同，才帶回輸入框
+export const ownNote = (rows, me, today) => {
+  const ns = rows.map((r) => r.log?.find((n) => n.source === '承辦' && n.created_by === me && n.note_date === today)?.note || '')
+  return ns.length && ns.every((x) => x === ns[0]) ? ns[0] : ''
+}
+// 給老闆的備註：每種來源最新一筆有寫說明的；發票作廢前的不帶
+const lastNotes = (log) => splitLog(log.filter((n) => n.note && !n.past)).top
+const noteText = (ns) => uniq(ns.map((n) => `${md(n.note_date)} ${n.source}：${n.note}`)).join('\n')
+const noteOf = (log) => noteText(lastNotes(log))
 
 // 工務會議每週四。開會當天算「這次」，隔天起算下一次
 export function meetings(today) {
@@ -28,12 +51,16 @@ export const isSide = (i) => /自建|修繕/.test(i.category || '') || i.block_k
 
 // items 要先經過 entryItems()。每筆加上：
 // k：A 兩週內要請款／B 過期未收／C 待工地更新日期／F 剛改過日期、兩週後才到期／R 其他已請款待收／N 日期還早／Z 沒有預估日
-export function trackRows(items0, cases, today) {
+export function trackRows(items0, cases, today, notes = [], voids = []) {
   const items = withBill(items0)
   const { last } = meetings(today)
   const c = new Map(cases.map((x) => [x.id, x]))
   const block = new Map()
   for (const i of items) { if (!block.has(i.block_id)) block.set(i.block_id, []); block.get(i.block_id).push(i) }
+  const voided = new Map()
+  for (const v of voids) if (!(voided.get(v.item_id) >= v.created_at)) voided.set(v.item_id, v.created_at)
+  const logs = new Map()
+  for (const n of notes) { if (!logs.has(n.item_id)) logs.set(n.item_id, []); logs.get(n.item_id).push({ ...n, past: n.created_at <= voided.get(n.item_id) }) }
   const out = []
   for (const i of items) {
     if (!tracked(i) || i.closed) continue
@@ -47,7 +74,8 @@ export function trackRows(items0, cases, today) {
       const ready = i.track_state === '可請款' ? dayDiff(today, i.ready_date || today) : null
       const st = k === 'C' ? '待工地更新日期' : k === 'F' || k === 'N' ? '兩週後才請款' : i.track_state === '已送件' ? '業主審核中'
         : ready > READY_DAYS ? '可請未請' : ready != null ? '已可請款' : '兩週內要請款'
-      out.push({ ...base, k, st, plan, ready, amt: Number(i.calc_amount || 0) - d.pre - d.ret, note: i.tracking_note || '',
+      const log = sortLog(logs.get(i.id) || [])
+      out.push({ ...base, k, st, plan, ready, amt: Number(i.calc_amount || 0) - d.pre - d.ret, log, note: noteOf(log),
         // 本週已回：上次會議之後承辦回過「暫時無法」
         done: k === 'C' && i.track_state === '暫時無法' && tsDay(i.track_at) > last,
         changed: (moved && !!i.site_forecast_date) || (!!i.track_at && tsDay(i.track_at) >= last) })
@@ -80,7 +108,8 @@ function joinUnits(rows) {
     const x = xs.find((r) => r.unit === '土建') || xs[0]
     const base = { ...x, ids: [x, ...xs.filter((r) => r !== x)].map((r) => r.id), both: units.length > 1, tag: units.length === 1 && merged(x) ? units[0] : '' }
     if (xs.length === 1) return base
-    return { ...base, amt: sum(xs), note: uniq(xs.flatMap((r) => r.note.split('；'))).join('；'), receipt_reason: uniq(xs.map((r) => r.receipt_reason)).join('；') || null,
+    const log = x.log && sortLog(xs.flatMap((r) => r.log))
+    return { ...base, amt: sum(xs), log, note: log ? noteOf(log) : uniq(xs.flatMap((r) => r.note.split('；'))).join('；'), receipt_reason: uniq(xs.map((r) => r.receipt_reason)).join('；') || null,
       plan: x.plan || first(xs, 'plan'), forecast_date: first(xs, 'forecast_date'), site_forecast_date: first(xs, 'site_forecast_date'),
       ready: x.ready == null ? null : Math.max(...xs.map((r) => r.ready)), changed: xs.some((r) => r.changed) }
   })
@@ -113,7 +142,7 @@ export function alertRows(rows, saved, today) {
     const ds = xs.map((r) => (recv ? r.latest_receipt_date : r.plan)).map((d) => (d >= today ? d : null))
     const known = uniq(ds).sort()
     const multi = !item && xs.length > 1
-    const reason = (recv ? x.receipt_reason : saidWhy || uniq(xs.map((r) => (fromWeekly(r.note) ? '' : r.note))).join('；')) || '' // 週報的說明不算承辦填的原因
+    const reason = (recv ? x.receipt_reason : saidWhy || uniq(xs.map((r) => lastNotes(r.log || []).find((n) => n.source === '承辦')?.note)).join('；')) || '' // 週報、工地的說明不算承辦填的原因
     // 一起填的只要有原因就算填完；日期由各筆自動帶入
     return { ...a, multi, split: item && kind === '進度落差過大', reason,
       date: multi ? null : ds[0], when: dateText(known, ds.filter((d) => !d).length), full: !!reason && (multi || !!ds[0]), on: ss.some((r) => r.included_for === next) }
@@ -156,7 +185,7 @@ export function reportRows(rows, today, side = false) {
     return { case_id: x.case_id, case_name: x.case_name, sort: x.case_sort ?? 999, st: x.st, amt: sum(xs), n: xs.length, forecast: f,
       name: (x.k === 'C' && xs.length > 1 ? `${listNames(xs, '項待更新日期')}` : x.name) + mep, site: x.k === 'C' ? null : x.site_forecast_date || null,
       gap: !x.bill_date && f && f < today ? dayDiff(today, f) : null, bill: x.bill_date || null, due: x.due || null, late: x.k === 'B',
-      note: uniq(xs.map((r) => r.note)).join('；'), bold: x.k !== 'C' && xs.some((r) => r.changed), grey: x.k === 'C' }
+      note: x.log ? noteText(sortLog(xs.flatMap((r) => lastNotes(r.log)))) : uniq(xs.map((r) => r.note)).join('；'), bold: x.k !== 'C' && xs.some((r) => r.changed), grey: x.k === 'C' }
   })
   const d = (r) => r.bill || r.site || r.forecast || '9'
   return out.sort((a, b) => a.sort - b.sort || a.case_id.localeCompare(b.case_id) || ORDER.indexOf(a.st) - ORDER.indexOf(b.st) || d(a).localeCompare(d(b)))

@@ -20,7 +20,7 @@ select track_reply(gen_random_uuid(), array[t.id('W1','第一期')], '可請款'
 select t.eq((t.it('W1','主約','第一期')).ready_date, _today_tw(), '可請款起算日');
 select track_reply(gen_random_uuid(), array[t.id('W1','第一期')], '暫時無法', null, '等使照');
 select t.eq((t.it('W1','主約','第一期')).ready_date, null::date, '改成暫時無法就不算可請款');
-select t.eq((t.it('W1','主約','第一期')).tracking_note, '等使照', '原因');
+select t.eq((t.it('W1','主約','第一期')).tracking_note, to_char(_today_tw(), 'FMMM/FMDD') || '承辦：等使照', '原因');
 
 -- 請款後清掉請款前的追蹤狀態；預計收款日＝原預定
 select t.bill(t.it('W1','主約','第一期'), _today_tw() - 40, 5000000);
