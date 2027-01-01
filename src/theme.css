@@ -1,0 +1,129 @@
+/* 圓潤卡片風格（116/1/1 Elvis 選定）：淺底、白卡片、淡框線。疊在設計系統與 app.css 之上，所以一定要最後載入 */
+/* ---------- 變數 ---------- */
+:root{
+  --radius-control:10px;--radius-card:14px;--radius-tag:7px;
+  --page:#f6f6f4;--track:#e9e9e6;
+  --line:#e6e6e3;--control:#c3c4c2;--surface-muted:#e6e6e2;
+  --bar-recv:#00717d;--bar-open:#e0912f;--bar-none:#dbdbd6;
+  --now:#e6f0f8;--now-line:#c9deee;--now-sub:#55595f
+}
+[data-theme=dark]{
+  --page:#1f1e1b;--track:#33322e;
+  --line:#45443f;--control:#68665e;--surface-muted:#3a3934;
+  --bar-recv:#5aa5ad;--bar-open:#d9a155;--bar-none:#4b4a44;
+  --now:#2a3640;--now-line:#3d4e5c;--now-sub:#bcc3c8
+}
+
+/* ---------- 頁面與頁首 ---------- */
+@media screen{html,body,body.cz{background:var(--page)}}
+main h1{font-size:32px}
+main a:not(.cz-btn),.linkbtn{text-decoration:none}
+main :is(p,li,td) a:not(.cz-btn):hover,.linkbtn:hover{text-decoration:underline}
+[data-theme=dark] .cz-header img{border-radius:8px}
+.hdr-right .iconbtn{min-width:44px;min-height:44px;margin-left:6px;border:1px solid var(--line);background:var(--surface)}
+.find-pop{border-color:var(--line);border-radius:var(--radius-card);padding:6px}
+.find-pop li{border:0;border-radius:var(--radius-control)}
+
+/* ---------- 按鈕、欄位、標籤 ---------- */
+[data-theme=dark] .cz-btn--primary{background:#2f6fa8;border-color:#2f6fa8}
+[data-theme=dark] .cz-btn--primary:hover{background:#285f91;border-color:#285f91}
+.cz-btn:disabled,[data-theme=dark] .cz-btn:disabled{background:var(--surface-muted);color:var(--brand-grey);border-color:transparent}
+.cz-tag{border-radius:var(--radius-tag)}
+input[type=checkbox]{border-radius:5px}
+
+/* ---------- 卡片 ---------- */
+.kpi,.askp,.al,.lc,.m-sum div,.drill,.nc-card,dialog.ask{border:1px solid var(--line);border-radius:var(--radius-card);background:var(--surface)}
+.askp,.drill{padding:16px 20px}
+.al.on{border-color:var(--link)}
+dialog.ask{border-color:var(--danger)}
+.batch-bar{border-radius:var(--radius-card) var(--radius-card) 0 0}
+.warn-line,.mn-note,.nc-probs{border-left:0;border-radius:var(--radius-control)}
+.mn-toc a{border-radius:var(--radius-control)}.mn-toc a[aria-current]{box-shadow:none}
+.mn-fig img{border-radius:var(--radius-control)}
+.kpi{padding:16px 20px}
+.kpi[aria-pressed=true]{outline:0;border-color:var(--link);background:var(--brand-blue-tint)}
+.kpi>span::before{content:'';display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--kc,var(--grey-400))}
+.kpi--danger{--kc:var(--danger)}.kpi--warning{--kc:var(--bar-open)}.kpi--info{--kc:var(--link)}
+
+/* ---------- 切換與篩選 ---------- */
+.seg{border:0;padding:4px;gap:2px;border-radius:var(--radius-card);background:var(--track)}
+.seg .cz-btn.cz-btn,.seg .cz-btn.cz-btn--sm{min-height:36px;border:0;border-radius:var(--radius-control);background:transparent;font-weight:600}
+.seg .cz-btn[aria-pressed=true]{background:var(--surface);color:var(--brand-blue-dark);box-shadow:0 0 0 1px var(--line)}
+.seg.strip{padding:0;gap:6px;border-radius:0;background:none}
+.seg.strip .cz-btn.cz-btn{min-height:44px;min-width:0;padding:0 16px;border-radius:99px;background:var(--track)}
+.seg.strip .cz-btn.cz-btn[aria-pressed=true]{background:var(--brand-blue-tint);box-shadow:none}
+.seg .cz-btn:not([aria-pressed=true]):hover{color:var(--link)}
+
+/* 回覆進度：區塊與選項 */
+.ans{border:1px solid var(--now-line);border-radius:var(--radius-card);background:var(--now)}
+.grp .cz-btn[aria-pressed=true]{background:var(--brand-blue);border-color:var(--brand-blue);color:#fff}
+[data-theme=dark] .grp .cz-btn[aria-pressed=true]{background:#2f6fa8;border-color:#2f6fa8}
+
+/* ---------- 表格 ---------- */
+@media screen{
+  .cz-tablewrap{border:1px solid var(--line);border-radius:var(--radius-card);background:var(--surface)}
+  .cz-table thead th{background:var(--surface);color:var(--brand-grey);font-weight:500}
+  .cz-table thead tr:first-child th:first-child{border-top-left-radius:13px}
+  .cz-table thead tr:first-child th:last-child{border-top-right-radius:13px}
+  .cz-table>:last-child>tr:last-child>*{border-bottom:0}
+  .cz-table>:last-child>tr:last-child>:first-child{border-bottom-left-radius:13px}
+  .cz-table>:last-child>tr:last-child>:last-child{border-bottom-right-radius:13px}
+  .cz-table :is(td,th):first-child{padding-left:20px}
+  .cg{border:1px solid var(--line);border-radius:var(--radius-card);background:var(--surface);overflow:hidden}
+  .cgrp:last-child{border-bottom:0}
+}
+
+/* ---------- 請收款進度：三段都用實色，段與段留 2px；圖例同色同形 ---------- */
+.stack-bar{gap:2px;height:14px;border-radius:7px;background:none;overflow:hidden}
+.stack-bar.sm{height:10px;border-radius:5px}
+.stack-bar::after{content:'';flex:1;background:var(--bar-none)}
+.stack-bar span{flex:none}
+.stack-bar .sb-open{background:var(--bar-open)}
+.stack-bar span[style*="width: 0%"]{display:none}
+.dot{border-radius:3px;margin-right:5px}
+.dot.sb-none{background:var(--bar-none);box-shadow:none}
+.pg-k .sb-open{margin-left:12px}
+
+/* ---------- 視窗與登打 ---------- */
+.dlg-body{padding-top:12px;background:var(--page)}
+.dlg-back:not(.side) .dlg{border-radius:var(--radius-card);overflow:hidden}
+.fc-ref{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 12px;font-size:15px;color:var(--brand-grey)}
+.fc-ref p{margin:0}.fc-k{margin-right:10px}.fc-gap{margin-left:10px;color:var(--warning)}
+.fc-ref .linkbtn{min-height:44px;font-size:15px}
+.fc-edit{margin:4px 0 12px;padding:12px 16px;border:1px dashed var(--control);border-radius:var(--radius-card)}
+.fc-edit .cz-field{margin:0}.fc-edit>.cz-hint{margin:10px 0 0;font-size:14px;line-height:22px;color:var(--brand-grey)}
+.fc-ref+.muted,.fc-edit+.muted{margin:0 0 12px;font-size:15px}
+.en-sec{margin-bottom:12px;padding:16px;border:1px solid var(--line);border-radius:var(--radius-card);background:var(--surface)}
+.en-sec>:last-child{margin-bottom:0}
+.en-sec .sec-h{margin:0 0 12px;padding:0;border:0;font-size:18px}
+.en-sec .cz-field{margin:0}
+.en-sec>:is(.grid2,p,.cz-field)+:is(.grid2,.cz-field){margin-top:16px}
+.rcpt{margin:14px 0 0;padding:14px 0 0;border:0;border-top:1px solid var(--line)}
+/* 現在該填的區塊：還沒請款＝請款，已請款未收齊＝收款 */
+.en-sec.now{background:var(--now);border-color:var(--now-line)}
+.en-sec.now .rcpt{border-color:var(--now-line)}
+.en-sec.now :is(.cz-hint:not(.cz-hint-warn),.muted){color:var(--now-sub)}
+[data-theme=dark] .en-sec.now :is(input,select,.cz-btn:not(:disabled)){background-color:#1f262c;border-color:#62727f}
+
+.site-bar{background:var(--page)}
+
+/* ---------- 手機 ---------- */
+@media (max-width:899px){
+  main h1{font-size:28px}
+  .dlg-back .dlg.dlg{border-radius:0}
+  .kpi{padding:10px}
+  .hdr-right .iconbtn{margin-left:4px}
+  .cz-header .hd-nav a,.cz-header .hd-nav a[aria-current]{border:0}
+  .cz-header .hd-nav a .nav-ic{display:grid;place-items:center;width:52px;height:28px;border-radius:var(--radius-control)}
+  .cz-header .hd-nav a[aria-current] .nav-ic{background:var(--brand-blue-tint)}
+  .seg.strip{padding:0 var(--space-4)}
+  .seg.strip .cz-btn.cz-btn{border:0}
+  .more-in.open{border-color:var(--line);border-radius:var(--radius-card)}
+}
+@media screen and (max-width:899px){
+  .cz-tablewrap.stack,.cz-tablewrap.stack :is(.cz-table,tbody,tbody tr:first-child){border-top-width:0}
+  .cz-tablewrap.stack{border-top:1px solid var(--line);overflow:hidden}
+  .cz-tablewrap.stack tbody tr{padding-left:12px;padding-right:12px}
+  .cz-tablewrap.stack tbody td:first-child{padding-left:0}
+  .cg{padding:0 12px}
+}

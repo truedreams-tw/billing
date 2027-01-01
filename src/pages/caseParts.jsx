@@ -363,8 +363,8 @@ export function UnitSummary({ title, blocks, items }) {
       <dl className="sum4">
         <div><dt>合約（含追加減）</dt><dd>{money(s.contract)}</dd></div>
         <div><dt><i className="dot sb-recv" />已收</dt><dd>{money(s.recv)} <small>{pct(s.recv / s.contract)}</small></dd></div>
-        <div><dt><i className="dot sb-open" />已請未收</dt><dd>{money(s.open)}</dd></div>
-        <div><dt><i className="dot sb-none" />未請款</dt><dd>{money(s.unbilled)}</dd></div>
+        <div><dt><i className="dot sb-open" />已請未收</dt><dd>{money(s.open)} <small>{pct(s.open / s.contract)}</small></dd></div>
+        <div><dt><i className="dot sb-none" />未請款</dt><dd>{money(s.unbilled)} <small>{pct(s.unbilled / s.contract)}</small></dd></div>
       </dl>
       {otherOpen > 0 && <p className="cz-hint cz-hint-warn">「其它」款項另有 {money(otherOpen)} 元已請未收，不在上面的進度內。</p>}
     </div>

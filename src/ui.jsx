@@ -183,7 +183,7 @@ export function Dialog({ title, onClose, children, actions, dirty, small, side, 
   useEffect(() => {
     const opener = document.activeElement
     document.body.classList.add('dlg-open')
-    const first = box.current?.querySelector('.dlg-body input:not([tabindex="-1"]), .dlg-body select, .dlg-body textarea, .dlg-body button')
+    const first = box.current?.querySelector('.dlg-body [data-first] input') || box.current?.querySelector('.dlg-body input:not([tabindex="-1"]), .dlg-body select, .dlg-body textarea, .dlg-body button')
     if (first && window.matchMedia('(min-width: 900px)').matches) first.focus()
     else box.current?.focus()
     const k = (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { e.preventDefault(); reqRef.current() } }
