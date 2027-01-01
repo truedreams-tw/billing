@@ -1,0 +1,8 @@
+{
+  "imports": {
+    "billing/": "../../../src/",
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2",
+    "exceljs": "npm:exceljs@4.4.0",
+    "jszip": "npm:jszip@3.10.2"
+  }
+}
