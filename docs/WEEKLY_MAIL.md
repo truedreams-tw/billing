@@ -11,6 +11,11 @@
 
 ## 改了匯出程式之後要重新部署
 
-Edge Function 用的是固定版本的 `src/`。改到 `src/exportData.js` 或它引用的檔案並合併後，把 `deno.json` 的 `billing/` 換成 `https://raw.githubusercontent.com/truedreams-tw/billing/<main 的 commit>/src/`，和 `index.ts`、`workday.js` 一起部署（`verify_jwt` 關閉，函式自己驗證密語）。忘了部署時，寄送當天會寄信提醒管理者。
+線上的 Edge Function 固定用某一個 commit 的程式，不會自己更新。改到 `supabase/functions/weekly-progress/`、`src/exportData.js` 或它引用的檔案並合併後，用 main 的 commit 重新部署這兩個檔案（`verify_jwt` 關閉，函式自己驗證密語）：
+
+- `index.ts`：`import 'weekly/index.ts'`
+- `deno.json`：repo 裡那份的 `billing/` 換成 `https://raw.githubusercontent.com/truedreams-tw/billing/<commit>/src/`，再加一行 `"weekly/": "https://raw.githubusercontent.com/truedreams-tw/billing/<commit>/supabase/functions/weekly-progress/"`
+
+忘了部署時，寄送當天會寄信提醒管理者。
 
 本機檢查：`deno check --config supabase/functions/weekly-progress/deno.json supabase/functions/weekly-progress/index.ts`
