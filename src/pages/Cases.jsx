@@ -24,7 +24,7 @@ const TABS = [['', '進行中'], ...BILL_FILTERS.map((x) => [x.k, x.t]), ['unpai
 const SORTS = { next: '下次預估請款日', open: '已請未收', billed: '已請比例' }
 
 export default function Cases({ params, isAdmin, canExport }) {
-  const [st, reload] = useLoad(load, [])
+  const [st, reload] = useLoad(load, [], 'cases')
   const [q, setQ0] = useState(params?.get('q') || '')
   const [tab, setTab0] = useState(params?.get('t') || '')
   const [co, setCo0] = useState(params?.get('co') || '')
@@ -107,7 +107,7 @@ export default function Cases({ params, isAdmin, canExport }) {
                   <td className="num mob-hide">{money(c.contract)}</td>
                   <td className="pg">{c.contract ? <>
                     <div className="stack-bar sm" aria-hidden="true"><span className="sb-recv" style={{ width: w(Math.min(c.recv, c.contract)) }} /><span className="sb-open" style={{ width: w(Math.min(c.open, Math.max(0, c.contract - c.recv))) }} /></div>
-                    <small className="muted">已請 {pct(c.billed / c.contract)}・已收 {pct(c.recv / c.contract)}</small></> : <span className="muted">—</span>}</td>
+                    <small className="muted pg-k"><i className="dot sb-recv" />已收 {pct(c.recv / c.contract)}{c.open > 0 && <><i className="dot sb-open" />已請未收 {pct(c.open / c.contract)}</>}</small></> : <span className="muted">—</span>}</td>
                   <td className="num mob-hide">{c.open ? money(c.open) : ''}</td>
                   <td className="dt nx">{c.next && <span className="mob-only">下次請款&nbsp;</span>}{fmtDate(c.next)}{c.lateBill && <span className="mob-hide"> <span className="cz-tag cz-tag--danger">有逾期</span></span>}</td>
                   <td className="tg">{c.lateBill && tab !== 'late' && <span className="mob-only cz-tag cz-tag--danger">逾期 {c.hit.late} 筆</span>}{c.hit[tab] > 0 && <><span className="cz-tag">{c.hit[tab]} 筆{TABS.find((t) => t[0] === tab)[1]}</span> </>}{c.lateUnpaid > 0 ? <span className="cz-tag cz-tag--warning">{c.lateUnpaid} 筆過期未收</span> : c.closed ? <span className="cz-tag cz-tag--muted">已結案</span> : ''}</td>
@@ -117,7 +117,7 @@ export default function Cases({ params, isAdmin, canExport }) {
           </table>
         </div>
       )}
-      <p className="muted">共 {list.length} 案。進度只算主約＋追加減＋平轉，平轉案的機電以發票金額（機電合約）計；青綠＝已收，橘色斜紋＝已請未收，灰＝未請款。</p>
+      <p className="muted">共 {list.length} 案。進度只算主約＋追加減＋平轉，平轉案的機電以發票金額（機電合約）計；青綠＝已收，橘＝已請未收，灰＝未請款。</p>
     </>
   )
 }

@@ -22,7 +22,7 @@ const T = ({ head, rows, total }) => (
 export default function Weekly({ params, profile }) {
   const isAdmin = profile?.role === 'admin'
   const [picking, setPicking] = useState(false)
-  const [st, reload] = useLoad(loadWeekly, [])
+  const [st, reload] = useLoad(loadWeekly, [], 'weekly')
   const [day, setDay0] = useState(() => (/^\d{4}-\d{2}-\d{2}$/.test(params?.get('d') || '') ? params.get('d') : todayISO()))
   const [busyX, setBusyX] = useState(false)
   const setDay = (v) => { setDay0(v); replaceQuery('/reports', { tab: 'weekly', d: mondayOf(v) }) }
@@ -74,7 +74,7 @@ export default function Weekly({ params, profile }) {
     setBusyX(true)
     try { await buildWeeklyXlsx({ items, receipts, adj, cases, targets, basis, mon, sun, today: todayISO() }) } finally { setBusyX(false) }
   }
-  const exp = <button type="button" className="cz-btn cz-btn--primary" disabled={busyX} onClick={exportX}>{busyX ? '產生中…' : '匯出 Excel'}</button>
+  const exp = <button type="button" className="cz-btn cz-btn--primary" disabled={busyX || st.loading} onClick={exportX}>{busyX ? '產生中…' : '匯出 Excel'}</button>
   return (
     <>
       <PageTitle help={isAdmin ? 'm-weekly' : undefined} doc="週表">週表 {fmtDate(mon)}～{fmtDate(sun)}</PageTitle>

@@ -51,6 +51,7 @@ export default function CaseFinder() {
         <Icon><circle cx="11" cy="11" r="7" /><path d="M16.5 16.5L21 21" /></Icon>
       </button>
       <div className="find-box">
+        <span className="find-ic"><Icon><circle cx="11" cy="11" r="7" /><path d="M16.5 16.5L21 21" /></Icon></span>
         <input ref={input} type="search" role="combobox" aria-label="找案件" aria-expanded={open} aria-controls="find-list" aria-activedescendant={open && list[at] ? `find-${at}` : undefined}
           placeholder={window.matchMedia('(min-width: 1200px)').matches ? '找案件（按 / ）' : '輸入案名或案號'} autoComplete="off" spellCheck={false} value={q} onFocus={show} onKeyDown={onKey} onChange={(e) => { setQ(e.target.value); setAt(0) }} />
         {open && (

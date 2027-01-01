@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { sb, money, pct, fmtDate, todayISO, newOpId, runOp, checkOp, pgText } from '../lib.js'
 import { DateField, MoneyField, TextField, Dialog, useAsk, useErrs } from '../ui.jsx'
 import { isOther, deductOf, preLabel } from './caseCalc.js'
@@ -23,6 +23,8 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
   const [rs, setRs] = useState(receipts.map((r) => ({ ...r })))
   const { err, at, setErr, fail } = useErrs()
   const [busy, setBusy] = useState(false)
+  const [fcOpen, setFcOpen] = useState(false)
+  useEffect(() => { if (fcOpen) document.querySelector('.fc-edit input')?.focus() }, [fcOpen])
   const [askEl, ask] = useAsk()
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }))
   const calc = Number(item.calc_amount || 0)
@@ -101,6 +103,9 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
   const delR = async (idx) => {
     if (await ask({ title: '刪除這筆收款？', body: '按「儲存」後才會真正刪除。', ok: '刪除' })) setRs((xs) => xs.map((x, j) => (j === idx ? { ...x, _del: true } : x)))
   }
+  const showFc = fcOpen || !!at.forecast_date || !!at.site_forecast_date
+  const gapDays = f.site_forecast_date && f.forecast_date ? Math.round((new Date(f.site_forecast_date) - new Date(f.forecast_date)) / 86400000) : 0
+  const gap = gapDays ? `工地比內控${gapDays > 0 ? '晚' : '早'} ${Math.abs(gapDays)} 天` : ''
   return (
     <Dialog err={err} onEdit={() => { if (!unknown) setErr('') }} side help="bill" title={`${item.case_name}｜${item.unit}｜${item.name}`} onClose={onClose} dirty={dirty}
       actions={(close) => <>
@@ -108,24 +113,28 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
         {unknown ? <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={recheck}>{busy ? '查詢中…' : '查詢儲存結果'}</button>
           : <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={save}>{busy ? '儲存中…' : '儲存'}</button>}
       </>}>
-      <div className="fc-top">
+      <div className="fc-ref">
+        <p><span className="fc-k">預估請款日</span>內控 {fmtDate(f.forecast_date) || '未填'}<span className="sep">｜</span>工地 {fmtDate(f.site_forecast_date) || '未填'}{gap ? <span className="fc-gap">{gap}</span> : null}</p>
+        {!showFc && <button type="button" className="linkbtn" onClick={() => setFcOpen(true)}>更改預估日</button>}
+      </div>
+      {showFc && <div className="fc-edit">
         <div className="grid2">
           {isAdmin ? <DateField label="內控預估請款日" value={f.forecast_date} onChange={set('forecast_date')} error={at.forecast_date} hint="依內控進度表，當作基準" /> :
             <div className="cz-field"><span className="lbl">內控預估請款日</span><p className="fc-v">{fmtDate(f.forecast_date) || '未填'}</p><p className="cz-hint">依內控進度表，由管理者設定</p></div>}
           <DateField label="工地預估請款日" value={f.site_forecast_date} onChange={set('site_forecast_date')} error={at.site_forecast_date}
             hint={item.site_forecast_at ? `${item.site_forecast_by || ''} ${fmtDate(item.site_forecast_at.slice(0, 10))} 更新・每週追蹤與週表以此為準` : '工地回報會自動更新；每週追蹤與週表以此為準'} />
         </div>
-        {f.site_forecast_date && f.forecast_date && f.site_forecast_date !== f.forecast_date ? <p className="cz-hint cz-hint-warn">工地預估比內控{f.site_forecast_date > f.forecast_date ? '晚' : '早'} {Math.abs(Math.round((new Date(f.site_forecast_date) - new Date(f.forecast_date)) / 86400000))} 天</p> : null}
-      </div>
+        <p className="cz-hint">這裡只改預估日。已經請款的，請填下面的「請款日」。</p>
+      </div>}
       <p className="muted">{other ? `${item.block_title}・其它款項，不依比例計算${calc ? `・登錄金額 ${money(calc)} 元` : ''}` : `${item.block_title}・比例 ${item.ratio != null ? pct(item.ratio) : '-'}・計算金額 ${money(calc)} 元${item.amount_locked ? '（固定金額）' : ''}`}</p>
       {other && (isAdmin
         ? <label className="chk-line"><input type="checkbox" checked={!!f.revenue_included} onChange={(e) => set('revenue_included')(e.target.checked)} />
           <span>列入營業額<span className="muted">（「其它」款項原則上不計，金額大或有特殊性才勾）</span></span></label>
         : <p className="muted">{f.revenue_included ? '這筆「其它」款項列入營業額（管理者設定）' : '「其它」款項不計營業額'}</p>)}
       <PzNote its={[item]} items={all} />
-      <h3 className="sec-h">請款</h3>
+      <section className={`en-sec${item.bill_date ? '' : ' now'}`} data-first={item.bill_date ? undefined : ''}><h3 className="sec-h">請款</h3>
       <div className="grid2">
-        <DateField label="請款日" value={f.bill_date} onChange={(v) => setF((x) => ({ ...x, bill_date: v, invoice_date: x.invoice_date && x.invoice_date !== x.bill_date ? x.invoice_date : v }))} error={at.bill_date} hint="可打 12/20、12.20 或 1220" />
+        <DateField label="請款日" value={f.bill_date} onChange={(v) => setF((x) => ({ ...x, bill_date: v, invoice_date: x.invoice_date && x.invoice_date !== x.bill_date ? x.invoice_date : v }))} error={at.bill_date} hint="實際請款的日期，可打 12/20 或 1220" />
         <MoneyField label="發票金額（含稅）" value={f.invoice_amount} onChange={set('invoice_amount')}
           error={at.invoice_amount}
           hint={other ? '依實際開立金額填寫' : inv == null ? `應請 ${money(net)}` : diff ? `與應請金額 ${money(net)} 差 ${money(diff)} 元` : '與應請金額相同'} />
@@ -139,10 +148,13 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
       {(showPre || showRet) && <p className="muted">應請金額＝計算金額 {money(calc)}{showPre ? ` − ${preLabel(c)} ${money(f.prepay_deduct || 0)}` : ''}{showRet ? ` − 扣保留款 ${money(f.retention_deduct || 0)}` : ''} ＝ {money(net)}</p>}
       {inv == null && net > 0 && <p><button type="button" className="cz-btn cz-btn--sm" onClick={() => set('invoice_amount')(Math.round(net))}>帶入應請金額 {money(net)}</button></p>}
       {needReason && <TextField label="差額原因（必填）" value={f.diff_reason} onChange={set('diff_reason')} hint="例如：尾數調整、業主扣款" error={at.diff_reason} />}
-      <h3 className="sec-h">發票</h3>
       <div className="grid2 mt4">
         <DateField label="發票日期" value={f.invoice_date} onChange={set('invoice_date')} error={at.invoice_date} hint="預設同請款日，跨年開發票時再改" />
         <TextField label="發票號碼" value={f.invoice_no} onChange={set('invoice_no')} plain />
+      </div>
+      </section>
+      <section className={`en-sec${item.bill_date && !isPaidUp(item) ? ' now' : ''}`}><h3 className="sec-h">收款</h3>
+      <div className="grid2">
         {lockDue ? <div className="cz-field"><span className="lbl">原預定收款日</span><p className="fc-v">{fmtDate(item.expected_receipt_date)}</p><p className="cz-hint">用來算過期天數；打錯請洽管理者改</p></div>
           : <DateField label={hasDue ? '原預定收款日' : f.bill_date ? '預計收款日（必填）' : '預計收款日'} value={f.expected_receipt_date} onChange={set('expected_receipt_date')}
           error={at.expected_receipt_date}
@@ -150,7 +162,6 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
         {hasDue && <DateField label="最新預計收款日" value={f.latest_receipt_date} onChange={set('latest_receipt_date')} error={at.latest_receipt_date} hint="業主延後付款時填；週表、當月預估以此為準" />}
       </div>
       {hasDue && (f.latest_receipt_date || f.receipt_reason) && <TextField label="未收原因" value={f.receipt_reason} onChange={set('receipt_reason')} />}
-      <h3 className="sec-h">收款</h3>
       {rs.map((r, idx) => !r._del && (
         <div className="rcpt" key={r.id || `n${idx}`}>
           <div className="rcpt-grid">
@@ -165,7 +176,8 @@ export default function EntryDialog({ item, all, c, profile, receipts, isAdmin, 
       <p className="mob-full"><button type="button" className="cz-btn cz-btn--sm" disabled={!f.bill_date}
         onClick={() => setRs((xs) => [...xs, { receipt_date: null, pay_method: '匯款', due_date: null, amount: f.invoice_amount != null ? openAmount({ ...f, received: rsum }) : null }])}>
         ＋新增一筆收款</button>{!f.bill_date && <span className="muted"> 先填請款日才能登收款</span>}</p>
-      <TextField label="備註" multiline value={f.note} onChange={set('note')} />
+      </section>
+      <section className="en-sec"><TextField label="備註" multiline value={f.note} onChange={set('note')} /></section>
       {item.bill_date && !receipts.length && onVoidInv && (
         <div className="struct-acts">
           <button type="button" className="cz-btn cz-btn--sm" onClick={onVoidInv}>發票作廢</button>

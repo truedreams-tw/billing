@@ -132,8 +132,8 @@ export const SHOTS = {
     return { clip: [s], marks: [s.locator('fieldset'), s.locator('table')] }
   } },
   'm-dates': { who: 'admin', url: '/case/DEMO3', height: 2200, async run(p) {
-    await openItem(p, '外牆拆架款'); const d = dlg(p)
-    return { clip: [d.locator('.dlg-hd h2'), d.locator('.fc-top')], full: d, bottom: d.locator('.fc-top'), marks: [field(d, '內控預估請款日')] }
+    await openItem(p, '外牆拆架款'); const d = dlg(p); await btn(d, '更改預估日').click()
+    return { clip: [d.locator('.dlg-hd h2'), d.locator('.fc-edit')], full: d, bottom: d.locator('.fc-edit'), marks: [field(d, '內控預估請款日')] }
   } },
   'm-exclude': { who: 'admin', url: '/case/DEMO3', async run(p) {
     await p.getByLabel('勾選 景觀工程款').check(); await p.locator('.batch-bar').getByRole('button', { name: '排除追蹤' }).click(); const d = dlg(p)

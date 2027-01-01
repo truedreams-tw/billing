@@ -1,4 +1,5 @@
 import { replaceHash } from './nav.js'
+import { clearCache, isWrite, kindOf, readAll } from './cache.js'
 import { createClient } from '@supabase/supabase-js'
 import { iso, addDays } from './dates.js'
 
@@ -9,8 +10,15 @@ export const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://urzdvq
 export const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_KEY || 'sb_publishable_1k8JWk2Wk9Lp36ZnEiWqUg_JxsdwpBX'
 export const USER_DOMAIN = 'billing.truedreams.tw'
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
-  global: { fetch: (url, opt = {}) => fetchWithTimeout(url, opt, 15000) },
+  global: { fetch: apiFetch },
 })
+
+// 存檔前後各清一次：存檔途中讀到的也可能是舊的
+async function apiFetch(url, opt = {}) {
+  const w = isWrite(String(url), opt.method)
+  if (w) clearCache()
+  try { return await fetchWithTimeout(url, opt, 15000) } finally { if (w) clearCache() }
+}
 
 export function fetchWithTimeout(url, opt, ms) {
   const ctl = new AbortController()
@@ -32,14 +40,12 @@ export function errText(e) {
 // 分頁取回全部資料（PostgREST 每次最多 1000 筆）
 // 呼叫端的排序最後一定要加上唯一的 id，否則同日、同序的資料跨頁時可能漏列或重複
 export async function fetchAll(build) {
-  const out = []
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await build().range(from, from + 999)
+  const u = build().url
+  return readAll(async (from, to) => {
+    const { data, error } = await build().range(from, to)
     if (error) throw error
-    out.push(...data)
-    if (data.length < 1000) break
-  }
-  return out
+    return data
+  }, u && kindOf(u))
 }
 
 const nf = new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 0 })

@@ -2,6 +2,7 @@ import { statusOf } from './rules.js'
 import { useEffect, useRef, useState } from 'react'
 import { parseDateInput, fmtDate } from './lib.js'
 import { backLink, keep, navKey } from './nav.js'
+import { cached, remember, stamp } from './cache.js'
 
 export function Loading({ what }) {
   return <p className="cz-load--wait" role="status">正在載入{what}…</p>
@@ -16,17 +17,25 @@ export function LoadError({ error, onRetry }) {
   )
 }
 
-export function useLoad(fn, deps) {
-  const [st, setSt] = useState({ loading: true, error: '', data: null })
+// key：有給的話，再次打開時先顯示上次的資料，背後重新讀取
+export function useLoad(fn, deps, key) {
+  const [st, setSt] = useState(() => ({ loading: true, error: '', data: cached(key) }))
   const [n, setN] = useState(0)
   useEffect(() => {
     let alive = true
     setSt((s) => ({ ...s, loading: true, error: '' }))
-    fn().then((data) => alive && setSt({ loading: false, error: '', data }))
+    const g = stamp()
+    fn().then((data) => { remember(key, data, g); if (alive) setSt({ loading: false, error: '', data }) })
       .catch((e) => alive && setSt({ loading: false, error: e.message === 'abort' ? '連線逾時' : (e.message || String(e)), data: null }))
     return () => { alive = false }
     // eslint-disable-next-line
   }, [...deps, n])
+  // 先顯示舊資料的期間，畫面下方註明更新中（列印不出現）
+  useEffect(() => {
+    if (!st.loading || !st.data) return undefined
+    const t = setTimeout(() => document.body.classList.add('refreshing'), 300)
+    return () => { clearTimeout(t); document.body.classList.remove('refreshing') }
+  }, [st.loading, st.data])
   return [st, () => setN((x) => x + 1)]
 }
 
@@ -174,7 +183,7 @@ export function Dialog({ title, onClose, children, actions, dirty, small, side, 
   useEffect(() => {
     const opener = document.activeElement
     document.body.classList.add('dlg-open')
-    const first = box.current?.querySelector('.dlg-body input:not([tabindex="-1"]), .dlg-body select, .dlg-body textarea, .dlg-body button')
+    const first = box.current?.querySelector('.dlg-body [data-first] input') || box.current?.querySelector('.dlg-body input:not([tabindex="-1"]), .dlg-body select, .dlg-body textarea, .dlg-body button')
     if (first && window.matchMedia('(min-width: 900px)').matches) first.focus()
     else box.current?.focus()
     const k = (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { e.preventDefault(); reqRef.current() } }
@@ -258,9 +267,9 @@ export function useFitTables() {
     off.current?.(); off.current = null
     if (!el || !window.ResizeObserver) return
     const fit = (x) => x.classList.toggle('fit', x.scrollWidth <= x.clientWidth + 1)
-    const ro = new ResizeObserver((es) => es.forEach((e) => fit(e.target.closest('.cz-tablewrap,.paper'))))
+    const ro = new ResizeObserver((es) => es.forEach((e) => fit(e.target.closest('.cz-tablewrap,.rp-wrap'))))
     const seen = new WeakSet()
-    const scan = () => el.querySelectorAll('.cz-tablewrap,.paper').forEach((x) => {
+    const scan = () => el.querySelectorAll('.cz-tablewrap,.rp-wrap').forEach((x) => {
       if (seen.has(x)) return
       seen.add(x); ro.observe(x); if (x.firstElementChild) ro.observe(x.firstElementChild)
     })

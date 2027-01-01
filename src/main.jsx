@@ -4,6 +4,7 @@ import './tokens.css'
 import './cz.css'
 import './app.css'
 import './newcase.css'
+import './theme.css'
 import App from './App.jsx'
 const root = document.getElementById('root')
 root.dataset.ok = '1'
