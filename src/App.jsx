@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { sb, USER_DOMAIN, errText } from './lib.js'
 import { AppHeader, Loading, TextField, H1, useFitTables } from './ui.jsx'
 import { startNav } from './nav.js'
+import { clearCache } from './cache.js'
 import CaseFinder from './pages/CaseFinder.jsx'
 import Track from './pages/Track.jsx'
 import Cases from './pages/Cases.jsx'
@@ -36,9 +37,10 @@ function Authed({ path, params, k }) {
   const [profile, setProfile] = useState(null)
   const [perr, setPerr] = useState('')
   const fit = useFitTables()
+  const uid = useRef()
   useEffect(() => {
     sb.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data } = sb.auth.onAuthStateChange((_e, s) => setSession(s))
+    const { data } = sb.auth.onAuthStateChange((_e, s) => { if (s?.user?.id !== uid.current) { uid.current = s?.user?.id; clearCache() } setSession(s) })
     return () => data.subscription.unsubscribe()
   }, [])
   useEffect(() => {

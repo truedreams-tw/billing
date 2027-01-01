@@ -25,7 +25,7 @@ async function load() {
 }
 
 export default function Track({ profile, params }) {
-  const [st, reload] = useLoad(load, [])
+  const [st, reload] = useLoad(load, [], 'track')
   const [f, setF0] = useState(() => ({ g: params?.get('g') || '', u: params?.get('u') || '', o: params?.get('o') || '', v: params?.get('v') || '' }))
   const [q, setQ] = useKept('q', '')
   const [dlg, setDlg] = useState(null)
@@ -40,7 +40,7 @@ export default function Track({ profile, params }) {
   const mt = meetings(today)
   const rows = trackRows(items, cases, today)
   const als = alertRows(rows, alerts, today).map((a) => ({ ...a, on: inc[alertKey(a)] ?? a.on }))
-  if (f.v === 'report' && profile.role === 'admin') return <TrackReport rows={rows} items={items} alerts={als} receipts={receipts} today={today} onBack={() => setF({ v: '' })} />
+  if (f.v === 'report' && profile.role === 'admin') return <TrackReport loading={st.loading} rows={rows} items={items} alerts={als} receipts={receipts} today={today} onBack={() => setF({ v: '' })} />
 
   const isAdmin = profile.role === 'admin'
   const canEdit = isAdmin || profile.role === 'staff'

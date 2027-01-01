@@ -5,7 +5,7 @@ import { meetings, reportRows, reportTotals } from '../track.js'
 import { HEAD, DATE_HEAD, DAYS_NOTE, downloadTrack } from '../trackXlsx.js'
 
 // 給老闆看的業主請款追蹤表：畫面與 Excel 同一份資料
-export default function TrackReport({ rows, items, alerts, receipts, today, onBack }) {
+export default function TrackReport({ loading, rows, items, alerts, receipts, today, onBack }) {
   const [side, setSide] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -23,7 +23,7 @@ export default function TrackReport({ rows, items, alerts, receipts, today, onBa
       <H1 help="m-report" doc="業主請款追蹤表">業主請款追蹤表</H1>
       <div className="filters">
         <label className="check"><input type="checkbox" checked={side} onChange={(e) => setSide(e.target.checked)} /> 顯示自建案、修繕、其它區塊</label>
-        <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={exportX}>{busy ? '產生中…' : '匯出 Excel'}</button>
+        <button type="button" className="cz-btn cz-btn--primary" disabled={busy || loading} onClick={exportX}>{busy ? '產生中…' : '匯出 Excel'}</button>
       </div>
       {err && <p className="err" role="alert">{err}</p>}
       {on.length < alerts.length && <p className="cz-hint cz-hint-warn">本週異常有 {alerts.length} 列，已列入 {on.length} 列。要列入的請管理者回每週追蹤勾選。</p>}

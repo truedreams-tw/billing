@@ -24,7 +24,7 @@ const TABS = [['', '進行中'], ...BILL_FILTERS.map((x) => [x.k, x.t]), ['unpai
 const SORTS = { next: '下次預估請款日', open: '已請未收', billed: '已請比例' }
 
 export default function Cases({ params, isAdmin, canExport }) {
-  const [st, reload] = useLoad(load, [])
+  const [st, reload] = useLoad(load, [], 'cases')
   const [q, setQ0] = useState(params?.get('q') || '')
   const [tab, setTab0] = useState(params?.get('t') || '')
   const [co, setCo0] = useState(params?.get('co') || '')

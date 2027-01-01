@@ -29,7 +29,7 @@ function Bar({ v, max, label }) {
 }
 
 export default function Overview({ params }) {
-  const [st, reload] = useLoad(load, [])
+  const [st, reload] = useLoad(load, [], 'overview')
   const thisYear = Number(todayISO().slice(0, 4))
   const [year, setYear0] = useState(() => Number(params?.get('y')) || thisYear)
   const setYear = (y) => { setYear0(y); setDrill(null); replaceQuery('/overview', { y: y === thisYear ? '' : y }) }
@@ -101,7 +101,7 @@ export default function Overview({ params }) {
             {years.map((y) => <option key={y} value={y}>{rocY(y)} 年</option>)}
           </select>
         </div>
-        <button type="button" className="cz-btn cz-btn--primary" onClick={exportX}>匯出 Excel</button>
+        <button type="button" className="cz-btn cz-btn--primary" disabled={st.loading} onClick={exportX}>匯出 Excel</button>
       </div>
       <div className="cz-focus">
         <div className="cz-focus__main"><p>{rocY(Y)} 年請款合計（依{basis}）</p><b>{money(yb)}</b></div>

@@ -10,7 +10,7 @@ const nowYm = () => todayISO().slice(0, 7)
 const ymText = (ym) => `${rocY(ym.slice(0, 4))}年${Number(ym.slice(5, 7))}月`
 
 export default function Monthly({ params }) {
-  const [st, reload] = useLoad(loadMonthly, [])
+  const [st, reload] = useLoad(loadMonthly, [], 'monthly')
   const [ym, setYm0] = useState(() => (/^\d{4}-\d{2}$/.test(params?.get('m') || '') ? params.get('m') : ymAdd(nowYm(), -1)))
   const [unit, setUnit0] = useState(() => (params?.get('u') === '機電' ? '機電' : '土建'))
   const [busy, setBusy] = useState(false)
@@ -47,8 +47,8 @@ export default function Monthly({ params }) {
         </div>
         <Step dir="prev" label="上個月" onClick={() => setYm(ymAdd(ym, -1))} />
         <Step dir="next" label="下個月" disabled={ym >= lastYm} onClick={() => setYm(ymAdd(ym, 1))} />
-        <More><button type="button" className="cz-btn" onClick={() => window.print()}>列印／存成 PDF</button>
-        <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={exportX}>{busy ? '產生中…' : '匯出 Excel'}</button></More>
+        <More><button type="button" className="cz-btn" disabled={st.loading} onClick={() => window.print()}>列印／存成 PDF</button>
+        <button type="button" className="cz-btn cz-btn--primary" disabled={busy || st.loading} onClick={exportX}>{busy ? '產生中…' : '匯出 Excel'}</button></More>
       </div>
       {xerr && <p className="err" role="alert">{xerr}</p>}
       <p className="muted no-print">已結帳月份用月表凍結數字，{ymText(nowYm())}起即時計算；請款依{data.basis}歸月，自建案與不計營業額的「其它」不列入。</p>

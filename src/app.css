@@ -747,3 +747,8 @@ main a{color:var(--link)}
 select,.cz-field select,.filters select,.owners select{padding-right:32px;background-image:linear-gradient(45deg,transparent 50%,var(--ink) 50%),linear-gradient(135deg,var(--ink) 50%,transparent 50%);background-size:6px 6px;background-position:right 18px center,right 12px center;background-repeat:no-repeat}
 /* iPhone 點到小於 16px 的欄位會自動放大畫面 */
 @media (max-width:899px){select,.filters select,.nc-rows input{font-size:16px}}
+
+/* 先顯示上次資料、背後更新時的小字提示 */
+body.refreshing::after{content:'資料更新中…';position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:55;padding:6px 14px;border-radius:var(--radius-control);background:var(--toast);color:var(--on-toast);font-size:14px;pointer-events:none}
+@media (max-width:899px){body.refreshing::after{bottom:calc(77px + env(safe-area-inset-bottom))}}
+@media print{body.refreshing::after{display:none}}

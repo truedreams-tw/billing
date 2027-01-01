@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { sb, fetchAll, money, pct, fmtDate, fmtMD, todayISO, replaceQuery, pgText } from '../lib.js'
 import { Loading, LoadError, useLoad, ItemStatus, useAsk, H1, Toast, BackLink } from '../ui.jsx'
 import { settled, isPaidUp, openAmount, planDate, siteSlip, modeLabel, unitsOf, canMergeMode } from '../rules.js'
@@ -30,8 +30,9 @@ async function load(id) {
 
 export default function CaseDetail({ id, profile, focus, params }) {
   const [msg, setMsg] = useState('')
-  const [st, reload] = useLoad(() => load(id), [id])
+  const [st, reload] = useLoad(() => load(id), [id], `case:${id}`)
   const [edit, setEdit] = useState(null)
+  const opened = useRef(false)
   const [unit0, setUnit0] = useState(() => params?.get('u') || '')
   const [hide, setHide0] = useState(() => params?.get('hide') !== '0')
   const [sel, setSel] = useState(() => new Set((params?.get('sel') || '').split(',').filter(Boolean).map(Number))) // 從每週追蹤來的先勾好
@@ -46,12 +47,14 @@ export default function CaseDetail({ id, profile, focus, params }) {
   const isAdmin = profile.role === 'admin'
   const canEdit = isAdmin || profile.role === 'staff'
   useEffect(() => {
-    if (focus && st.data) {
+    // 等最新資料讀回來才開登打視窗，而且只開一次（存好後不會再跳出來）
+    if (focus && st.data && !st.loading && !opened.current) {
+      opened.current = true
       const it = st.data.items.find((i) => String(i.id) === focus)
       // 平轉由系統帶入，連到平轉的網址改開對應的機電項目
       if (it) setEdit(isMirror(it) ? st.data.items.find((i) => i.id === it.pz_of) : it)
     }
-  }, [focus, st.data])
+  }, [focus, st.data, st.loading])
   useEffect(() => { rememberCase(id) }, [id])
   // 剛存好的項目短暫標色，方便接續登打
   useEffect(() => { if (!hl.size) return undefined; const t = setTimeout(() => setHl(new Set()), 4000); return () => clearTimeout(t) }, [hl])
