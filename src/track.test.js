@@ -141,6 +141,26 @@ test('土機合併：每週追蹤合成一列，日期或狀態不同才分開�
   const k = reportTotals(rs, [it(1, { ...m, ...b, bill_date: T }), it(2, { ...e, ...b, bill_date: T })], [{ id: 1, item_id: 1, receipt_date: T, amount: 5 }, { id: 2, item_id: 2, receipt_date: T, amount: 6 }], T)
   assert.deepEqual(k.slice(1, 5).map((x) => [x.n, x.amt]), [[1, 120], [1, 11], [1, 120], [1, 120]])
 })
+test('同名項目一起請款：土建、機電、空調同名的合成一列，獨立項目與追加減照原本', () => {
+  const m = { bill_together: true, name: '11F版款', block_title: '土建工程付款比例表' }
+  const e = { ...m, unit: '機電', block_id: 2, block_title: '機電工程付款比例表' }; const h = { ...e, block_id: 3, block_title: '空調工程付款比例表' }
+  const go = (xs) => trackRows(xs, cases, T)
+  const d = { forecast_date: T }
+  const r = go([it(1, { ...m, ...d, calc_amount: 70 }), it(2, { ...e, ...d, calc_amount: 20 }), it(3, { ...h, ...d, calc_amount: 10 }), it(4, { ...h, ...d, name: '風管' }), it(5, { ...e, ...d, name: '配管' }),
+    it(6, { ...m, ...d, block_kind: '追加減', name: '追加' }), it(7, { ...e, ...d, block_kind: '追加減', name: '追加' })])
+  assert.deepEqual(r.map((x) => [x.ids, x.amt, x.ou, x.owner, x.tag]), [[[1, 2, 3], 100, '土建', '王', '土建＋機電＋空調'], [[4], 100, '機電', '李', '空調'], [[5], 100, '機電', '李', ''], [[6], 100, '土建', '王', ''], [[7], 100, '機電', '李', '']])
+  assert.deepEqual(reportRows(r, T).map((x) => x.name).sort(), ['11F版款（土建＋機電＋空調）', '追加', '追加（機電）', '配管（機電）', '風管（空調）'].sort())
+  // 內控不同、工地預估相同也合；沒有工地日期、內控不同就分開
+  const s = { site_forecast_date: '2027-01-05' }
+  const x = go([it(1, { ...m, ...s, forecast_date: '2026-09-23' }), it(2, { ...e, ...s, forecast_date: '2026-12-15' }), it(3, { ...h, ...s, forecast_date: '2026-12-15' })])
+  assert.deepEqual([x.length, x[0].forecast_date], [1, '2026-09-23'])
+  assert.deepEqual(go([it(1, { ...m, forecast_date: '2026-11-23' }), it(2, { ...e, ...d }), it(3, { ...h, ...d })]).map((y) => [y.ids, y.ou, y.tag]), [[[1], '土建', ''], [[2, 3], '機電', '機電＋空調']])
+  // 沒勾的案件不受影響；已請款、已收款的筆數算一筆
+  assert.equal(go([it(1, { ...m, ...d, bill_together: false }), it(2, { ...e, ...d, bill_together: false })]).length, 2)
+  const b = [m, e, h].map((o, k) => it(k + 1, { ...o, bill_date: T, invoice_amount: 10 }))
+  const k = reportTotals(go(b), b, b.map((i) => ({ id: i.id, item_id: i.id, receipt_date: T, amount: 5 })), T)
+  assert.deepEqual(k.slice(1, 4).map((y) => [y.n, y.amt]), [[1, 30], [1, 15], [1, 30]])
+})
 test('六個總數', () => {
   const k = reportTotals(rows, many, [{ item_id: 5, receipt_date: '2026-12-25', amount: 7 }, { item_id: 5, receipt_date: '2026-12-01', amount: 9 }], T)
   assert.deepEqual(k.map((x) => [x.n, x.amt]), [[1, 100], [1, 30], [1, 7], [2, 80], [1, 50], [3, 300]])

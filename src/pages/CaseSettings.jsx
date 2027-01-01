@@ -39,7 +39,7 @@ function SettingsDialog({ c, onSaved, onClose, canDelete, itemCount }) {
     return o.run('update_case', { p_id: c.id, p_fields: {
       id: nid, name: f.name, company: f.company, site_manager: f.site_manager, site_email: f.site_email, payment_terms: f.payment_terms,
       has_prepay: !!f.has_prepay, prepay_rate: f.has_prepay ? pre : null, has_retention: !!f.has_retention, retention_rate: f.has_retention ? ret : null,
-      closed: f.closed, mep_revenue_basis: f.mep_revenue_basis, owner_name: f.owner_name, mode: f.mode,
+      closed: f.closed, mep_revenue_basis: f.mep_revenue_basis, owner_name: f.owner_name, mode: f.mode, bill_together: f.mode === '土機分開' && !!f.bill_together,
     } }, done)
   }
   const remove = async () => {
@@ -77,6 +77,9 @@ function SettingsDialog({ c, onSaved, onClose, canDelete, itemCount }) {
           </div>
         )}
       </div>
+      {f.mode === '土機分開' && <><label className="check">
+        <input type="checkbox" checked={!!f.bill_together} onChange={(e) => setF({ ...f, bill_together: e.target.checked })} /> 同名項目一起請款
+      </label><div className="cz-field"><p className="cz-hint">各表的同名項目同一天一起請款時才勾。每週追蹤會合成一列、回覆一次，由土建承辦處理；案件頁仍分開列。</p></div></>}
       <TextField label="付款條件" multiline value={f.payment_terms} onChange={(v) => setF({ ...f, payment_terms: v })} />
       <label className="check">
         <input type="checkbox" checked={!!f.has_prepay} onChange={(e) => setF({ ...f, has_prepay: e.target.checked })} /> 請款時扣回預付款
