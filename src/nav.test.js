@@ -22,5 +22,12 @@ test('搜尋項目：空白分開多個詞、去掉查詢符號，只對到案�
   assert.deepEqual(itemWords('款'), [])
   assert.deepEqual(itemWords('",()*'), [])
   const rows = [{ id: 1, name: '屋頂版', bill_date: '2026-01-01' }, { id: 2, name: '屋頂版', bill_date: null }, { id: 3, name: '基礎', bill_date: null }]
-  assert.deepEqual(pickItems(rows, ['甲案', '屋頂']).map((x) => x.id), [2, 1])
+  assert.deepEqual(pickItems(rows, ['甲案', '屋頂']).items.map((x) => x.id), [2, 1])
+})
+
+test('搜尋項目：同名很多時先列案件與未請款筆數，點了案件才列項目', () => {
+  const rows = ['A', 'B', 'C'].flatMap((c, k) => [1, 2].map((n) => ({ id: k * 2 + n, case_id: c, case_name: c, closed: c === 'A', name: '外牆', bill_date: c === 'B' || n === 1 ? '2026-01-01' : null })))
+  const r = pickItems(rows, ['外牆'])
+  assert.deepEqual(r.groups.map((g) => [g.group, g.n, g.unbilled]), [['C', 2, 1], ['B', 2, 0], ['A', 2, 1]])
+  assert.deepEqual(pickItems(rows, ['外牆'], 'C').items.map((x) => x.id), [6, 5])
 })

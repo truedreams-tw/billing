@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { meetings, trackRows, nextRows, alertRows, reportRows, reportTotals } from './track.js'
+import { meetings, trackRows, alertRows, reportRows, reportTotals } from './track.js'
 import { statusOf } from './rules.js'
 
 const T = '2026-12-29'
@@ -109,11 +109,4 @@ test('土機合併：每週追蹤合成一列，日期或狀態不同才分開�
 test('六個總數', () => {
   const k = reportTotals(rows, many, [{ item_id: 5, receipt_date: '2026-12-25', amount: 7 }, { item_id: 5, receipt_date: '2026-12-01', amount: 9 }], T)
   assert.deepEqual(k.map((x) => [x.n, x.amt]), [[1, 100], [1, 30], [1, 7], [2, 80], [1, 50], [3, 300]])
-})
-test('各案下一期：取最早有日期的；同名未填日期的一起；都沒日期取第一筆；0 元與已到期的不算', () => {
-  const r = nextRows(trackRows([
-    it(1, { forecast_date: '2026-11-01' }), it(2, { forecast_date: '2027-05-01' }), it(3, { forecast_date: '2027-03-01', name: '四樓版' }), it(4, { name: '四樓版', block_id: 2 }), it(5, {}),
-    it(6, { unit: '機電', calc_amount: 0 }), it(7, { unit: '機電' }), it(8, { unit: '機電' }),
-  ], cases, T))
-  assert.deepEqual(r.map((x) => [x.ou, x.items.map((i) => i.id), x.amt, x.plan, x.noDate]), [['土建', [3, 4], 200, '2027-03-01', 1], ['機電', [7], 100, null, 1]])
 })

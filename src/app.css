@@ -717,6 +717,7 @@ main a{color:var(--link)}
   .cases-hd{flex-wrap:nowrap;margin-bottom:var(--space-3)}
   .filt-btn{display:inline-flex;gap:6px;padding:0 12px}.filt-btn svg{width:20px;height:20px}
   .filters.fold:not(.open){display:none}
+  #cases-filters{grid-template-columns:1fr 1fr}#cases-filters .sort{grid-column:1/-1}
   .more{display:block;position:relative}
   .more-btn{display:inline-flex}
   .cases-hd .more-btn{min-height:44px;padding:0 12px;font-size:14px}

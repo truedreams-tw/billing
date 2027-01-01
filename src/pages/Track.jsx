@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { sb, fetchAll, money, fmtDate, fmtMD, todayISO, replaceQuery, runOp, newOpId } from '../lib.js'
 import { Loading, LoadError, useLoad, H1, useAsk, Toast, useKept } from '../ui.jsx'
 import { entryItems } from '../pz.js'
-import { meetings, trackRows, nextRows, alertRows, alertKey, tsDay, ALERTS } from '../track.js'
+import { meetings, trackRows, alertRows, alertKey, tsDay, ALERTS } from '../track.js'
 import { ReplyForm, ReplyDialog, AlertDialog, TrackersDialog } from './trackParts.jsx'
 import TrackReport from './TrackReport.jsx'
 
@@ -50,7 +50,6 @@ export default function Track({ profile, params }) {
   const shown = rows.filter(pass)
   const of = (k) => shown.filter((r) => r.k === k).sort((a, b) => (a.case_sort ?? 999) - (b.case_sort ?? 999) || a.case_id.localeCompare(b.case_id) || (a.ou < b.ou ? 1 : a.ou > b.ou ? -1 : 0))
   const A = of('A'); const B = of('B'); const C = of('C'); const F = of('F')
-  const nexts = nextRows(shown).sort((a, b) => (a.case_sort ?? 999) - (b.case_sort ?? 999) || (a.ou < b.ou ? 1 : -1))
   const noDate = shown.filter((r) => r.k === 'Z').length
   const total = (xs) => money(xs.reduce((s, r) => s + r.amt, 0))
   const byId = new Map(rows.flatMap((r) => r.ids.map((id) => [id, r])))
@@ -126,10 +125,6 @@ export default function Track({ profile, params }) {
       {sec('B') && <Section t="過期未收" n={B.length} hint="已過原預定收款日，還沒收到款。問完業主請更新最新預計收款日，週表和當月預估會一起變。">{B.length > 0 && <List rows={B} k="B" {...p} />}</Section>}
       {sec('C') && <Section t="待工地更新日期" n={C.length} hint="原定日期已過。點案件展開，勾選後一次回覆。">
         {C.length > 0 && <div className="cg">{groups(C).map((g) => <CaseGroup key={`${g[0].case_id}|${g[0].ou}`} g={g} manager={cases.find((c) => c.id === g[0].case_id)?.site_manager} today={today} canEdit={canEdit} refOf={refOf} onSaved={saved} />)}</div>}</Section>}
-      {!f.g && nexts.length > 0 && (
-        <section><details className="wk" key={owner} open={owner !== 'all'}><summary>各案下一期（{nexts.length}）</summary>
-          <p className="muted">問工地時順便確認有沒有提前。沒有提前就不用動；有提前再按「回覆進度」，選已可請款或填新日期。</p>
-          <NextList rows={nexts} canEdit={canEdit} refOf={refOf} onReply={(r) => setDlg({ t: 'reply', rows: r.items })} /></details></section>)}
       {!f.g && F.length > 0 && <section><details className="wk"><summary>日期剛更新，兩週後才到期（{F.length}）</summary>
         {F.map((r) => <p key={r.id} className="f-line"><b>{r.case_name}</b> {r.both ? '' : r.unit}｜{r.name}｜{fmtDate(r.plan)}｜{money(r.amt)}{r.note && <span className="muted">　{r.note}</span>}</p>)}</details></section>}
       {!f.g && noDate > 0 && <p className="muted">另有 {noDate} 筆還沒有預估請款日，不列在這裡，<a href="#/cases?t=nofc">到案件頁看</a>。</p>}
@@ -184,23 +179,6 @@ function List({ rows, k, today, canEdit, refOf, onReply, onAlert }) {
               </tr>)
           })}
         </tbody>))}
-    </table></div>
-  )
-}
-
-function NextList({ rows, canEdit, refOf, onReply }) {
-  return (
-    <div className="cz-tablewrap stack"><table className="cz-table trk">
-      <thead><tr><th>案件</th><th>下一期</th><th>預估請款日</th><th className="num">應請金額</th><th>備註</th><th><span className="sr-only">動作</span></th></tr></thead>
-      <tbody>{rows.map((r) => { const ref = refOf(r); return (
-        <tr key={r.id}>
-          <td className="lead">{r.case_name}<Who r={r} /></td>
-          <td data-l="下一期">{r.name}</td>
-          <td className="half" data-l="預估請款日">{fmtDate(r.plan) || <span className="none-o">未填</span>}</td>
-          <td className="num half" data-l="應請金額">{money(r.amt)}</td>
-          <td className="nt" data-l="備註">{r.note}{ref && <small>現場參考 {ref}</small>}{r.noDate > 0 && <small>另有 {r.noDate} 筆沒有日期</small>}</td>
-          <td className="act">{canEdit && <button type="button" className="cz-btn cz-btn--sm" onClick={() => onReply(r)}>回覆進度</button>}</td>
-        </tr>) })}</tbody>
     </table></div>
   )
 }
