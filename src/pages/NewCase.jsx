@@ -31,6 +31,8 @@ function fromParsed(t, base, file = true) {
 }
 
 const taxed = (v, tax) => (v == null ? null : Math.round(tax === '未稅' ? Number(v) * (1 + TAX_RATE) : Number(v)))
+// 整列空白的不建立；只寫了備註也算有填，才不會默默不見
+const usedRow = (r) => !!(r.name.trim() || r.ratioT || r.amount || (r.note || '').trim())
 const isPreRow = (n) => /預付款|^(工程)?訂金款?$/.test(n || '')
 const rateOf = (t) => { const r = parsePct(t); return r > 0 && r < 1 ? r : null }
 // 沒填名稱時的表名；變更設計、附約要和主約分得出來
@@ -45,7 +47,7 @@ export function toBlocks(f, taken = []) {
   for (const t of f.tables) {
     const mk = (unit, kind, amt, title) => {
       const contract = taxed(amt, t.tax)
-      const items = t.rows.filter((r) => r.name.trim() || r.ratioT || r.amount).map((r) => {
+      const items = t.rows.filter(usedRow).map((r) => {
         const ratio = parsePct(r.ratioT)
         return { name: r.name.trim(), ratio: ratio ?? null, amount: ratio == null ? taxed(r.amount, t.tax) : null, forecast: r.forecast || null, note: r.note || null }
       })
@@ -80,7 +82,7 @@ export function tableProblems(t, f) {
   const need = [[t.use === '共用' || t.use === '土建', t.civ, '土建合約金額', 'civ'], [t.use === '共用' || t.use === '機電', t.mep, t.kind === '平轉' ? '平轉合約金額' : '機電合約金額', 'mep'], [t.hasPz && t.use !== '土建' && t.kind === '主約', t.pz, '平轉合約金額', 'pz']]
   need.forEach(([on, v, l, k]) => { if (on && !(Number(v) > 0)) p.push([k, `請填${l}`]) })
   if (t.kind === '平轉' && t.use !== '機電') p.push(['use', '平轉合約請選「機電」'])
-  const rows = t.rows.filter((r) => r.name.trim() || r.ratioT || r.amount)
+  const rows = t.rows.filter(usedRow)
   if (!rows.length && !t.partial && !isBlankTable(t)) p.push(['rows', '還沒有請款項目'])
   const names = new Set()
   rows.forEach((r, i) => {
@@ -346,12 +348,13 @@ export function TableCard({ t, no, f, probs, tried, hint, set, onRemove, kinds =
             return (
               <tr key={r.k}>
                 <td className="nc-no">{i + 1}</td>
-                <td className="nc-name"><input aria-label={`第 ${i + 1} 列項目名稱`} aria-invalid={!!at[`name${r.k}`]} value={r.name} onChange={(e) => setRow(r.k, { name: e.target.value })} />{r.note && <small className="muted">{r.note}</small>}</td>
+                <td className="nc-name"><input aria-label={`第 ${i + 1} 列項目名稱`} aria-invalid={!!at[`name${r.k}`]} value={r.name} onChange={(e) => setRow(r.k, { name: e.target.value })} />{(r.note || r.noteOpen) && <label className="nc-note"><span>備註</span><input aria-label={`第 ${i + 1} 列備註`} value={r.note || ''} autoFocus={!!r.noteNew}
+                  onChange={(e) => setRow(r.k, { note: e.target.value, noteOpen: true })} onBlur={() => setRow(r.k, { noteOpen: false, noteNew: false })} /></label>}</td>
                 <td className="num half" data-l="比例（%）"><input className="money nc-pct" inputMode="decimal" aria-label={`第 ${i + 1} 列比例`} aria-invalid={!!at[`ratio${r.k}`] || q === undefined || q <= 0 && q != null || q > 1} value={r.ratioT} onChange={(e) => setRow(r.k, { ratioT: e.target.value })} /></td>
                 <td className="num half" data-l={t.use === '共用' ? '土建金額' : '金額'}>{q != null ? (base ? money(q * base) : '') : r.ratioT === '' ? <AmountCell row={i + 1} value={r.amount} onChange={(v) => setRow(r.k, { amount: v })} /> : ''}</td>
                 {t.use === '共用' && <td className="num half" data-l="機電金額">{q != null && mep ? money(q * mep) : ''}</td>}
                 <td className="half" data-l="預估請款日"><DateCell row={i + 1} value={r.forecast} onChange={(d, bad) => setRow(r.k, { forecast: d, dateBad: bad })} /></td>
-                <td className="nc-act"><button type="button" className="linkbtn" onClick={() => insert(i)}>下方加列</button><button type="button" className="linkbtn danger-link" onClick={() => set({ rows: t.rows.filter((x) => x.k !== r.k) })}>刪除</button></td>
+                <td className="nc-act">{!r.note && !r.noteOpen && <button type="button" className="linkbtn" onClick={() => setRow(r.k, { noteOpen: true, noteNew: true })}>加備註</button>}<button type="button" className="linkbtn" onClick={() => insert(i)}>下方加列</button><button type="button" className="linkbtn danger-link" onClick={() => set({ rows: t.rows.filter((x) => x.k !== r.k) })}>刪除</button></td>
               </tr>
             )
           })}

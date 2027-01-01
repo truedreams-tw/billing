@@ -24,6 +24,9 @@
 .nc-rows .cz-table th{padding:8px}
 .nc-rows .nc-no{width:36px;color:var(--brand-grey);position:static}
 .nc-rows .nc-name{min-width:240px;width:45%;white-space:normal}
+.nc-note{display:flex;align-items:center;gap:8px;margin-top:4px;color:var(--brand-grey);font-size:14px}
+.nc-note span{flex:none}
+.nc-rows .nc-note input{min-height:36px;font-size:14px}
 .nc-rows .nc-pct{width:88px}
 .nc-rows .nc-amt{width:140px}
 .nc-rows .nc-date{width:120px}
