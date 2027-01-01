@@ -14,7 +14,7 @@ export function addYearly(wb, reps) {
     const ws = wb.addWorksheet(name, { pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 1, horizontalCentered: true, margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } } })
     ws.columns = [10, 20, 22, 14, 20, 22, 20, 20].map((width) => ({ width }))
     const put = (row, c, v, { fmt, bold, h, fill, box = true, size = 12, wrap } = {}) => {
-      const x = ws.getCell(row, c); x.value = v ?? null; x.font = { name: F, size, bold: !!bold }; x.alignment = { vertical: 'middle', horizontal: h, wrapText: !!wrap }
+      const x = ws.getCell(row, c); x.value = v ?? null; x.font = { name: F, size, bold: !!bold }; x.alignment = { vertical: 'middle', horizontal: h, wrapText: !!wrap, shrinkToFit: !!fmt } // 數字放不下會變成 ####，改成自動縮小字型
       if (fmt) x.numFmt = fmt
       if (fill) x.fill = YELLOW
       if (box) x.border = BOX

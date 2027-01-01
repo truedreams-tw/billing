@@ -47,8 +47,6 @@ input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--link)}
 .cz-btn.cz-btn--sm{min-height:44px;padding:0 16px;font-size:14px;line-height:20px}
 .iconbtn{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border:0;background:none;color:var(--ink);cursor:pointer;border-radius:var(--radius-control)}
 .linkbtn{background:none;border:0;padding:0;color:var(--link);font:inherit;text-align:left;cursor:pointer;text-decoration:underline}
-.seg{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:var(--space-2) 0}
-.seg button[aria-pressed=true]{background:var(--brand-blue-tint);border:2px solid var(--link);color:var(--brand-blue-dark)}
 
 /* ---------- 頁首 ---------- */
 .hd-brand{display:flex;align-items:center;gap:12px;color:var(--ink);text-decoration:none;flex:none}
@@ -220,10 +218,6 @@ dialog.ask .cz-actions{margin:0}
 
 /* 案件頁：土建／機電切換、隱藏已收齊、批次列 */
 .case-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-4) var(--space-8);margin-top:var(--space-6)}
-.unit-sw{display:inline-flex;border:1px solid var(--control);border-radius:var(--radius-control);overflow:hidden}
-.unit-sw .cz-btn{border:0;border-radius:0;min-width:120px;font-weight:700}
-.unit-sw .cz-btn+.cz-btn{border-left:1px solid var(--control)}
-.unit-sw .cz-btn[aria-pressed=true]{background:var(--link);color:#fff}
 .check.sw{display:inline-flex;align-items:center;gap:8px;min-height:44px;flex:none;white-space:nowrap}
 .batch-bar{position:sticky;bottom:0;z-index:15;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4);padding:12px 16px;margin-top:var(--space-6);background:var(--surface);border-top:2px solid var(--link);box-shadow:0 -4px 12px rgba(0,0,0,.08)}
 .batch-bar>span:first-child{font-weight:700}
@@ -242,7 +236,6 @@ dialog.ask .cz-actions{margin:0}
   .stack .cz-table.items-t td.lead{padding-right:52px}
   .stack .cz-table.items-t td{text-align:left}
   .batch-bar{bottom:calc(57px + env(safe-area-inset-bottom));margin-bottom:0}
-  .unit-sw{width:100%}.unit-sw .cz-btn{flex:1;min-width:0}
 }
 
 .excl summary{display:inline-flex;list-style:none;margin:var(--space-2) 0}
@@ -264,9 +257,6 @@ dialog.ask .cz-actions{margin:0}
 .confirm-list{margin:var(--space-2) 0;padding-left:1.2em;font-size:14px;line-height:22px;max-height:240px;overflow:auto}
 .struct-acts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4);margin-top:var(--space-6);padding-top:var(--space-4);border-top:1px solid var(--line)}
 .struct-acts .muted{font-size:14px}
-.seg{display:flex;gap:0}
-.seg .cz-btn{border-radius:0}
-.seg .cz-btn[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
 .split-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:var(--space-2) var(--space-4);align-items:start;margin-bottom:var(--space-3)}
 .split-row .calc{margin:0;min-height:44px;display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums;font-weight:700}
 .split-row .lbl{font-size:14px;line-height:20px;font-weight:700}
@@ -304,8 +294,6 @@ dialog.ask .cz-actions{margin:0}
 .filters .search{min-height:44px;padding:0 12px;border:1px solid var(--control);border-radius:var(--radius-control);font:inherit;min-width:220px;flex:1 1 220px;max-width:360px;background:var(--surface);color:var(--ink)}
 .filters select{min-height:44px;padding:0 8px;border:1px solid var(--control);border-radius:var(--radius-control);font:inherit;background:var(--surface);color:var(--ink)}
 .filters .sort{display:flex;align-items:center;gap:8px;font-size:14px}
-.unit-sw .cz-btn[aria-pressed=true],.tabs .cz-btn[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
-.tabs{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-4)}
 .recent{font-size:14px;display:flex;flex-wrap:wrap;gap:4px var(--space-4)}
 .stack-bar.sm{height:8px;margin:4px 0;min-width:120px}
 .todo-t td.act{text-align:right;white-space:nowrap}
@@ -377,13 +365,13 @@ h1,h2,.cz-header{font-family:var(--font-brand)}
 .lc text{font-size:11px;fill:currentColor}
 .lc .grid{stroke:var(--line);stroke-width:1}
 .lc path{stroke-width:2.5}
-.lc .ln-a path,.lc .ln-a circle{stroke:var(--brand-blue);fill:var(--brand-blue)}
+.lc .ln-a path,.lc .ln-a circle{stroke:var(--link);fill:var(--link)}
 .lc .ln-a path{fill:none}
 .lc .ln-b path,.lc .ln-b circle{stroke:var(--grey-400);fill:var(--grey-400)}
 .lc .ln-b path{fill:none;stroke-dasharray:6 4}
 .lc-legend{display:flex;gap:var(--space-4);font-size:13px;margin-top:4px}
 .lc-legend i{display:inline-block;width:18px;height:3px;margin-right:6px;vertical-align:middle}
-.lc-legend .ln-a i{background:var(--brand-blue)}
+.lc-legend .ln-a i{background:var(--link)}
 .lc-legend .ln-b i{background:var(--grey-400)}
 tr.tm-ok td,.lg.tm-ok{background:#e3f4e8}
 tr.tm-late td,.lg.tm-late{background:#fde9d4}
@@ -415,8 +403,6 @@ tr.tm-late td,.lg.tm-late{background:#fde9d4}
   .filters .search{max-width:none;min-width:0;width:100%}
   .filters .sort{justify-content:space-between}
   .filters .sort select,.filters>select{width:100%}
-  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2)}
-  .tabs .cz-btn{width:100%;white-space:normal}
   .wkc-btns .cz-btn{padding:0 10px}
 }
 
@@ -425,9 +411,6 @@ tr.tm-late td,.lg.tm-late{background:#fde9d4}
   /* 單獨一顆的動作按鈕佔滿整列 */
   .mob-full .cz-btn,.mob-wide,.blk-add,.rcpt-act .cz-btn,.struct-acts .cz-btn{width:100%}
   .blk-hd .blk-add{order:9}
-  /* 分段切換（管理頁籤、依比例／依金額）：等寬整列 */
-  .seg{display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;width:100%}
-  .seg .cz-btn{width:100%;padding:0 6px;white-space:normal}
   /* 案件排序：標題在上、選單在下，和其他欄位一樣 */
   .filters .sort{display:grid;gap:4px;justify-content:stretch}
   /* 帳號列：權限選單與兩顆按鈕等寬 */
@@ -484,7 +467,7 @@ fieldset.cz-field legend{padding:0;margin-bottom:4px;font-size:14px;line-height:
 .cbody .it{display:grid;grid-template-columns:28px minmax(0,1fr) 120px 120px minmax(0,240px);gap:4px 12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:22px;align-items:center;font-weight:400;cursor:pointer}
 .ans{display:grid;gap:12px;justify-items:start;margin-top:14px;padding:14px;background:var(--brand-blue-tint)}.ans p{margin:0}.ans .cz-field{margin:0;width:min(420px,100%)}
 .ans-d{display:grid;gap:16px}.grp{display:flex;flex-wrap:wrap;gap:8px}
-.grp .cz-btn[aria-pressed=true]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.grp .cz-btn[aria-pressed=true]{background:var(--pressed);border-color:var(--pressed-line);color:var(--on-pressed)}
 .askp{border:2px solid var(--link);padding:12px 16px;margin:24px 0}.askp h2{margin:0;font-size:18px;line-height:28px}
 .askp .q{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-size:14px;line-height:22px}.askp .q>span{flex:1 1 320px}
 .al{border:1px solid var(--line);margin:0 0 10px;padding:12px 14px;display:flex;justify-content:space-between;gap:8px 20px;font-size:14px;line-height:22px}.al.on{border-left:4px solid var(--link)}
@@ -556,7 +539,6 @@ fieldset.cz-field legend{padding:0;margin-bottom:4px;font-size:14px;line-height:
 .mn-index li{margin:4px 0}
 @media (max-width:899px){
   .h1-row{margin-bottom:var(--space-4)}
-  .cz-header .hd-nav[style*="--nav-n: 6"] a{font-size:13px;padding:0 1px}
   .mn{display:block}
   .mn-side{position:static;max-height:none;overflow:visible;margin-bottom:var(--space-6)}
   .mn-toc{display:none}
@@ -596,3 +578,141 @@ fieldset.cz-field legend{padding:0;margin-bottom:4px;font-size:14px;line-height:
 .px-year select{min-height:40px}
 .px-grp{border:0;border-top:1px solid var(--line);margin:12px 0 0;padding:8px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0 12px;min-width:0}
 .px-grp legend{float:left;grid-column:1/-1;width:100%;font-weight:700;padding:0}
+
+/* 存檔提示：浮在畫面下方，避開手機底部選單和批次列 */
+.toast-at{position:fixed;left:0;right:0;bottom:24px;z-index:60;display:flex;justify-content:center;padding:0 16px;pointer-events:none}
+.toast{display:flex;align-items:center;gap:16px;max-width:560px;padding:4px 8px 4px 16px;border-radius:var(--radius-control);background:var(--toast);color:var(--on-toast);font-size:15px;line-height:22px;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.28);pointer-events:auto}
+.toast .linkbtn{flex:none;min-height:44px;padding:0 8px;color:inherit;font-size:14px}
+.toast.bad{background:var(--danger-tint);color:var(--danger);border:2px solid var(--danger)}
+body:has(.batch-bar) .toast-at{bottom:96px}
+@media (max-width:899px){
+  .toast-at{bottom:calc(69px + env(safe-area-inset-bottom))}
+  body:has(.batch-bar) .toast-at{bottom:calc(210px + env(safe-area-inset-bottom))}
+  body.dlg-open .toast-at{bottom:calc(88px + env(safe-area-inset-bottom))}
+}
+
+/* 選中的按鈕（分段切換、回覆選項）：淺色是深底白字，深色改成中灰底，不用整塊亮白 */
+:root{--pressed:var(--ink);--on-pressed:var(--surface);--pressed-line:var(--ink);--toast:#2b2b2e;--on-toast:#fff}
+/* 深色模式：在設計系統的深色之上調柔。底色改暖灰、文字不用純白、藍綠橘降飽和，視窗比頁面亮一階 */
+[data-theme=dark]{
+  --surface:#262624;--surface-muted:#31312e;--line:#43423e;--control:#85837a;--grey-400:#8f8d84;
+  --ink:#e6e4dc;--brand-grey:#b4b1a7;
+  --link:#8bbde6;--brand-blue-dark:#b5d2eb;--brand-blue-tint:#2c3843;
+  --brand-teal-dark:#82c3c9;--danger:#f0a398;--danger-tint:#47302c;--warning:#e2bf86;--warning-tint:#40382a;--warning-ink:#e2bf86;--success:#8cc79a;
+  --bar-recv:#5aa5ad;--bar-open:#cf9d55;
+  --pressed:#4b4a45;--on-pressed:#f4f2ea;--pressed-line:#a3a198;--toast:#e6e4dc;--on-toast:#262624
+}
+/* 標誌沒有反白版，仍墊淺底，只把純白改成柔和的米白 */
+[data-theme=dark] .cz-header img{background:#e9e7e0}
+/* 沒有另外指定顏色的連結，一律用系統的藍色 */
+main a{color:var(--link)}
+[data-theme=dark] .dlg,[data-theme=dark] dialog.ask,[data-theme=dark] .pop,[data-theme=dark] .pick-list,[data-theme=dark] .cz-pick__panel{--surface:#2f2f2c;--surface-muted:#3a3a36}
+
+/* ---------- 切換鈕：全站同一種（相連、選中深底） ---------- */
+.seg{display:flex;width:fit-content;max-width:100%;margin:var(--space-2) 0;border:1px solid var(--control);border-radius:var(--radius-control);overflow:hidden}
+.seg .cz-btn{min-height:44px;min-width:88px;padding:0 16px;border:0;border-radius:0;font-size:14px;line-height:20px;font-weight:700}
+.seg .cz-btn+.cz-btn{border-left:1px solid var(--control)}
+.seg .cz-btn[aria-pressed=true]{background:var(--pressed);color:var(--on-pressed)}
+.seg .cz-btn:focus-visible{outline-offset:-4px}
+.seg .n{margin-left:4px;font-weight:400;font-variant-numeric:tabular-nums}
+.case-bar .seg,.filters .seg{margin:0}
+.seg.strip{overflow-x:auto;scrollbar-width:none;position:relative}
+.seg.strip .cz-btn{flex:none}
+.seg.rep-tabs{margin:0 0 var(--space-4)}.seg.m-tabs{margin:var(--space-4) 0 0}
+.back{margin:0 0 var(--space-3)}
+.back a{display:inline-flex;align-items:center;min-height:44px}
+
+/* ---------- 案件頁標題列、更多 ---------- */
+.cases-hd{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);margin-bottom:var(--space-4)}
+.cases-hd h1{margin:0;margin-right:auto}
+.more,.more-in{display:contents}
+.more-btn{display:none}
+.filt-btn .cnt{margin-left:6px;min-width:20px;padding:0 5px;border-radius:10px;background:var(--brand-blue);color:#fff;font-size:12px;line-height:20px}
+
+/* ---------- 找案件 ---------- */
+.find{position:relative;display:flex;align-items:center}
+.find-box{position:relative}
+.find-box input{width:200px;min-height:44px;padding:0 12px;border:1px solid var(--control);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:400 15px/24px var(--font-sans)}
+.find-pop{position:absolute;right:0;top:calc(100% + 4px);z-index:40;width:320px;max-height:60vh;overflow:auto;border:1px solid var(--control);border-radius:var(--radius-control);background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.16)}
+.find-pop p{margin:0;padding:10px 12px}
+.find-pop ul{margin:0;padding:0;list-style:none}
+.find-pop li{display:grid;padding:8px 12px;border-top:1px solid var(--line);font-size:16px;line-height:24px;cursor:pointer}
+.find-pop ul:first-child li:first-child{border-top:0}
+.find-pop li[aria-selected=true],.find-pop li:hover{background:var(--brand-blue-tint)}
+[data-theme=dark] .find-pop{--surface:#2f2f2c}
+.nav-ic{display:none}
+@media (min-width:1200px){.find-btn{display:none}}
+@media (max-width:1199px){
+  .find-box{display:none}
+  .find.open .find-box{display:block;position:fixed;z-index:40;top:8px;left:16px;right:16px}
+  .find.open .find-box input{width:100%;min-height:48px;font-size:16px}
+  .find.open .find-pop{left:0;right:0;width:auto}
+}
+@media (min-width:900px) and (max-width:1199px){
+  .find.open .find-box{left:auto;width:400px}
+  .cz-header nav a{padding:0 12px}
+}
+@media (min-width:900px) and (max-width:999px){.cz-header nav a{padding:0 7px}.cz-header{gap:var(--space-2)}}
+
+/* ---------- 電腦：主選單與表格標題列固定在上方 ---------- */
+:root{--hd-h:65px}
+@media screen and (min-width:900px){
+  .cz-header{position:sticky;top:0;z-index:25}
+  .cz-header nav{overflow:visible}
+  .cz-tablewrap.fit,.paper.fit{overflow:visible}
+  .fit>.cz-table thead th,.paper.fit .rp thead th{position:sticky;top:var(--stick,var(--hd-h));z-index:5}
+  .fit>.cz-table thead th{box-shadow:inset 0 -1px var(--line)}
+  .fit>.cz-table thead th:first-child{z-index:6}
+  .dlg{--stick:0px}
+  h2[id]{scroll-margin-top:calc(var(--hd-h) + 8px)}
+  .mn-side{top:calc(var(--hd-h) + var(--space-4));max-height:calc(100dvh - var(--hd-h) - 32px)}
+  .mn-ch,.mn-all [id]{scroll-margin-top:calc(var(--hd-h) + 8px)}
+}
+
+/* ---------- 手機：底部選單圖示、案件清單三行一案、工具列 ---------- */
+@media (max-width:899px){
+  .cz-header{gap:0}
+  .cz-header .hd-brand img{height:26px}
+  .hdr-right{gap:0}
+  .cz-header .hd-nav a{flex-direction:column;gap:1px;font-size:13px;line-height:18px;padding:0 2px 2px}
+  .nav-ic{display:block;height:22px}.nav-ic svg{width:22px;height:22px}
+  .acct-menu a{display:flex;align-items:center;min-height:44px;color:var(--link);font-weight:700;text-decoration:none}
+
+  .seg{display:flex;width:100%}
+  .seg .cz-btn{flex:1 1 auto;width:auto;min-width:0;padding:0 8px}
+  .seg.strip{width:auto;margin:0 calc(-1 * var(--space-4));max-width:none;padding:0 var(--space-4);border:0;border-radius:0;gap:8px}
+  .seg.strip .cz-btn{flex:none;padding:0 12px;white-space:nowrap;border:1px solid var(--control);border-radius:var(--radius-control)}
+  .seg.strip .cz-btn[aria-pressed=true]{border-color:var(--pressed-line)}
+  .back{margin:0}
+
+  .cases-hd{flex-wrap:nowrap;margin-bottom:var(--space-3)}
+  .filt-btn{display:inline-flex;gap:6px;padding:0 12px}.filt-btn svg{width:20px;height:20px}
+  .filters.fold:not(.open){display:none}
+  .more{display:block;position:relative}
+  .more-btn{display:inline-flex}
+  .cases-hd .more-btn{min-height:44px;padding:0 12px;font-size:14px}
+  .more-in{display:none}
+  .more-in.open{display:grid;gap:8px;position:absolute;right:0;top:calc(100% + 4px);z-index:18;width:max-content;min-width:200px;padding:8px;border:1px solid var(--control);border-radius:var(--radius-control);background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.16)}
+  .more-in .cz-btn{width:100%}
+
+  .toolbar.steps{grid-template-columns:44px minmax(0,1fr) 44px auto}
+  .toolbar.steps.two{grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) 44px auto}
+  .toolbar.steps>.cz-field,.toolbar.steps>.cz-field:only-of-type{grid-column:auto;order:1}
+  .toolbar.steps select{width:100%;padding:0 6px}
+  .toolbar .step{padding:0;font-size:24px}.toolbar .step .mob-only{line-height:1}
+  .toolbar .step.prev{order:0}.toolbar .step.next{order:2}
+  .toolbar.steps>.more{order:3}.toolbar .more-btn{min-height:52px;padding:0 12px}
+  .toolbar.steps>.cz-btn--primary{order:5}
+  .toolbar.steps>.now{order:4;grid-column:1/-1;min-height:44px}
+
+  /* 案件清單：案名＋狀況／進度條／已請已收＋下次請款 */
+  .cz-tablewrap.stack:has(.cases-t){margin-top:var(--space-3);border-top-width:1px;border-top-color:var(--line)}
+  .stack .cases-t tr{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0}
+  .stack .cases-t td.lead{grid-area:1/1;align-self:center}
+  .cases-t td.lead .muted{display:none}
+  .stack .cases-t td.tg{grid-area:1/2;display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;align-self:center;font-size:14px;line-height:20px}
+  .stack .cases-t td.pg{display:contents}
+  .cases-t .pg .stack-bar{grid-area:2/1/3/3;margin:2px 0}
+  .cases-t .pg>.muted{grid-area:3/1;font-size:14px;line-height:22px}
+  .stack .cases-t td.nx{grid-area:3/2;color:var(--brand-grey);font-size:14px;line-height:22px;white-space:nowrap}
+}

@@ -189,6 +189,7 @@ export function addWeekly(wb, { items: items0, receipts: rec0, adj = [], targets
         if (col === 16) c.numFmt = '"$"#,##0'
         if ([7, 9, 10, 13].includes(col)) c.numFmt = ROCFMT
         if (col === 14 || col === 15) c.numFmt = '0.00%'
+        if (c.numFmt && c.value != null && typeof c.value !== 'string') c.alignment = { ...c.alignment, wrapText: false, shrinkToFit: true } // 數字、日期放不下會變成 ####，改成自動縮小字型
         if (col === 6 || col === 11) c.fill = grey
         if (r.late && (col === 2 || col === 9)) c.fill = yellow
       }
@@ -228,7 +229,7 @@ export function addWeekly(wb, { items: items0, receipts: rec0, adj = [], targets
     const put = (col, k, v, { fmt = MONEY, h = 'left', red = false, border = thin4 } = {}) => {
       const c = ws.getCell(`${col}${top + k}`)
       c.value = v; c.numFmt = fmt; c.font = { name: KAI, size: 12, bold: true, ...(red ? { color: RED } : {}) }
-      c.alignment = { horizontal: h, vertical: 'middle', wrapText: typeof v === 'string' && v.includes('\n') }
+      c.alignment = { horizontal: h, vertical: 'middle', wrapText: typeof v === 'string' && v.includes('\n'), shrinkToFit: typeof v === 'number' }
       if (border) c.border = border
       return c
     }

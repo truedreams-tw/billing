@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, fetchAll, money, fmtDate, fmtMD, todayISO, replaceQuery, runOp, newOpId } from '../lib.js'
-import { Loading, LoadError, useLoad, H1, useAsk } from '../ui.jsx'
+import { Loading, LoadError, useLoad, H1, useAsk, Toast, useKept } from '../ui.jsx'
 import { entryItems } from '../pz.js'
 import { meetings, trackRows, nextRows, alertRows, alertKey, tsDay, ALERTS } from '../track.js'
 import { ReplyForm, ReplyDialog, AlertDialog, TrackersDialog } from './trackParts.jsx'
@@ -27,7 +27,7 @@ async function load() {
 export default function Track({ profile, params }) {
   const [st, reload] = useLoad(load, [])
   const [f, setF0] = useState(() => ({ g: params?.get('g') || '', u: params?.get('u') || '', o: params?.get('o') || '', v: params?.get('v') || '' }))
-  const [q, setQ] = useState('')
+  const [q, setQ] = useKept('q', '')
   const [dlg, setDlg] = useState(null)
   const [msg, setMsg] = useState('')
   const [inc, setInc] = useState({}) // 剛勾選的「列入追蹤表」：先顯示，背後存檔，不用每勾一次就重新載入
@@ -106,7 +106,7 @@ export default function Track({ profile, params }) {
           <button key={k} type="button" className={`kpi kpi--${c}`} aria-pressed={f.g === k} onClick={() => setF({ g: f.g === k ? '' : k })}><span>{t}</span><b>{n} 筆</b><small>{s}</small></button>))}
       </div>
       <div className="filters">
-        <div className="unit-sw" role="group" aria-label="土建／機電">
+        <div className="seg" role="group" aria-label="土建／機電">
           {['', '土建', '機電'].map((u) => <button key={u} type="button" className="cz-btn cz-btn--sm" aria-pressed={f.u === u} onClick={() => setF({ u })}>{u || '全部'}</button>)}
         </div>
         <label className="sort">承辦 <select value={owner} onChange={(e) => setF({ o: e.target.value })}>
@@ -115,7 +115,6 @@ export default function Track({ profile, params }) {
         {isAdmin && <button type="button" className="cz-btn cz-btn--sm" onClick={() => setDlg({ t: 'owners' })}>各案承辦</button>}
         {isAdmin && <button type="button" className="cz-btn cz-btn--primary cz-btn--sm" onClick={() => setF({ v: 'report' })}>業主請款追蹤表</button>}
       </div>
-      <p role="status" className={msg.startsWith('沒有') ? 'err' : 'ok-line'}>{msg}</p>
 
       {!f.g && asks.length > 0 && (
         <section className="askp"><h2>請您確認：從週報看可能已可請款（{asks.length}）</h2><p className="muted">推測的，或比內控提前的項目。按「可請款」就會列進要請款清單。只有管理者看得到。</p>
@@ -138,6 +137,7 @@ export default function Track({ profile, params }) {
         {F.map((r) => <p key={r.id} className="f-line"><b>{r.case_name}</b> {r.both ? '' : r.unit}｜{r.name}｜{fmtDate(r.plan)}｜{money(r.amt)}{r.note && <span className="muted">　{r.note}</span>}</p>)}</details></section>}
       {!f.g && noDate > 0 && <p className="muted">另有 {noDate} 筆還沒有預估請款日，不列在這裡，<a href="#/cases?t=nofc">到案件頁看</a>。</p>}
 
+      <Toast msg={msg} bad={msg.startsWith('沒有')} onClose={() => setMsg('')} />
       {dlg?.t === 'reply' && <ReplyDialog rows={dlg.rows} onClose={() => setDlg(null)} onSaved={saved} />}
       {dlg?.t === 'alert' && <AlertDialog a={dlg.a} item={byId.get(dlg.a.item_id)} today={today} onClose={() => setDlg(null)} onSaved={saved} />}
       {dlg?.t === 'owners' && <TrackersDialog cases={cases} items={items} onClose={() => setDlg(null)} onSaved={saved} />}
@@ -209,7 +209,7 @@ function NextList({ rows, canEdit, refOf, onReply }) {
 }
 
 function CaseGroup({ g, manager, today, canEdit, refOf, onSaved }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useKept(`g|${g[0].case_id}|${g[0].ou}`, false)
   const [sel, setSel] = useState(() => new Set())
   const x = g[0]
   const done = g.filter((r) => r.done).length
@@ -233,7 +233,7 @@ function CaseGroup({ g, manager, today, canEdit, refOf, onSaved }) {
             <label className="it" key={r.id}>{canEdit ? <input type="checkbox" checked={sel.has(r.id)} onChange={(e) => pick(r.id, e.target.checked)} /> : <span />}
               <span>{r.name}{r.tag && <> <span className="cz-tag">{r.tag}</span></>}</span><span className="r">{money(r.amt)}</span><span>原定 {fmtDate(r.plan)}</span>
               <span>{r.track_state === '暫時無法' ? <><span className={`cz-tag cz-tag--${r.done ? 'warning' : 'muted'}`}>{r.done ? '本週已回' : `${fmtMD(tsDay(r.track_at))} 回覆`}</span> {r.note}</> : <span className="muted">過期 {Math.round((new Date(today) - new Date(r.plan)) / 864e5)} 天</span>}</span></label>))}
-          {canEdit && <ReplyForm rows={picked} onSaved={onSaved} />}
+          {canEdit && <ReplyForm rows={picked} onSaved={(t) => { setSel(new Set()); onSaved(t) }} />}
         </div>)}
     </div>
   )
@@ -241,6 +241,7 @@ function CaseGroup({ g, manager, today, canEdit, refOf, onSaved }) {
 
 const DAY = { 可請未請: '達成後', 進度落差過大: '超過內控日最久', 過期未收: '過期' }
 function Alerts({ list, isAdmin, canEdit, refOf, onInclude, onSplit, onFill, ask }) {
+  const [open, setOpen] = useKept('alerts', false)
   const on = list.filter((a) => a.on)
   const blank = list.filter((a) => !a.full).length
   if (!list.length) return <Section t="本週異常" n={0} hint="可請未請、進度落差過大、過期未收。" />
@@ -251,7 +252,7 @@ function Alerts({ list, isAdmin, canEdit, refOf, onInclude, onSplit, onFill, ask
   return (
     <section><h2>本週異常（{list.length}）</h2>
       <p className="muted">{ALERTS.map((k) => `${k} ${list.filter((a) => a.kind === k).length}`).join('、')} 列。承辦填原因/處理情形；預計請款日會自動帶入回覆進度的日期。管理者會前勾選的才會列入追蹤表。已列入 {on.length} 列{blank > 0 && `，${blank} 列還沒填完`}。</p>
-      <details className="wk"><summary>展開填寫與確認</summary>
+      <details className="wk" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}><summary>展開填寫與確認</summary>
         {isAdmin && on.length < list.length && <p><button type="button" className="cz-btn cz-btn--sm" onClick={all}>全部列入</button></p>}
         {list.map((a, k) => { const ref = refOf(a); const first = a.split && !(list[k - 1]?.split && list[k - 1].case_id === a.case_id); return (
           <div className={`al${a.on ? ' on' : ''}`} key={alertKey(a)}>

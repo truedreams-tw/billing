@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { sb, fetchAll, money, pct, fmtDate, todayISO, replaceQuery } from '../lib.js'
-import { Loading, LoadError, useLoad, H1 } from '../ui.jsx'
+import { Loading, LoadError, useLoad, H1, Icon, More } from '../ui.jsx'
 import { isUnbilled, planDate, isLateUnpaid, modeLabel, BILL_FILTERS } from '../rules.js'
 import { summarize } from './caseParts.jsx'
-import { ProgressExportButton } from './ProgressExport.jsx'
+import ProgressExport from './ProgressExport.jsx'
+import { recentCases } from './recent.js'
 
 async function load() {
   const [cs, bs] = await Promise.all([
@@ -18,19 +19,6 @@ async function load() {
   return { cases: cs.data, blocks: bs.data, items }
 }
 
-// 最近看過的案件（存在這台電腦）
-export function rememberCase(id) {
-  try {
-    const xs = JSON.parse(localStorage.getItem('recentCases') || '[]').filter((x) => x !== id)
-    localStorage.setItem('recentCases', JSON.stringify([id, ...xs].slice(0, 5)))
-  } catch { /* 無法存就算了 */ }
-}
-// 案件改案號或刪除後，從「最近看過」拿掉舊案號
-export function forgetCase(id) {
-  try { localStorage.setItem('recentCases', JSON.stringify(recent().filter((x) => x !== id))) } catch { /* 無法存就算了 */ }
-}
-const recent = () => { try { return JSON.parse(localStorage.getItem('recentCases') || '[]') } catch { return [] } }
-
 // 篩選判斷寫在（rules.js BILL_FILTERS）
 const TABS = [['', '進行中'], ...BILL_FILTERS.map((x) => [x.k, x.t]), ['unpaid', '有過期未收'], ['closed', '已結案']]
 const SORTS = { next: '下次預估請款日', open: '已請未收', billed: '已請比例' }
@@ -41,6 +29,12 @@ export default function Cases({ params, isAdmin, canExport }) {
   const [tab, setTab0] = useState(params?.get('t') || '')
   const [co, setCo0] = useState(params?.get('co') || '')
   const [sort, setSort0] = useState(params?.get('s') || 'next')
+  const [more, setMore] = useState(false) // 手機：展開搜尋、公司、排序
+  const [px, setPx] = useState(false)
+  const strip = useRef(null)
+  // 手機的狀態列可左右滑：選中的那一格要看得到
+  const ready = !!st.data
+  useEffect(() => { const b = strip.current?.querySelector('[aria-pressed=true]'); if (b) strip.current.scrollLeft = b.offsetLeft - 48 }, [ready, tab])
   const qs = (o) => replaceQuery('/cases', { q, t: tab, co, s: sort === 'next' ? '' : sort, ...o })
   const setQ = (v) => { setQ0(v); qs({ q: v }) }
   const setTab = (v) => { setTab0(v); qs({ t: v }) }
@@ -59,28 +53,38 @@ export default function Cases({ params, isAdmin, canExport }) {
     return { ...c, ...s, next, hit, lateBill: hit.late > 0, lateUnpaid: its.filter((i) => isLateUnpaid(i, today)).length }
   })
   const qq = q.trim().toLowerCase()
-  const list = rows.filter((c) => (tab === 'closed' ? c.closed : !c.closed)
-    && (!BILL_FILTERS.some((f) => f.k === tab) || c.hit[tab] > 0)
-    && (tab !== 'unpaid' || c.lateUnpaid > 0)
-    && (!co || c.company === co)
+  const inTab = (c, k) => (k === 'closed' ? c.closed : !c.closed)
+    && (!BILL_FILTERS.some((f) => f.k === k) || c.hit[k] > 0)
+    && (k !== 'unpaid' || c.lateUnpaid > 0)
+  const pool = rows.filter((c) => (!co || c.company === co)
     && (!qq || c.name.toLowerCase().includes(qq) || c.id.toLowerCase().includes(qq)))
+  const list = pool.filter((c) => inTab(c, tab))
   const cmp = {
     next: (a, b) => (a.next || '9999').localeCompare(b.next || '9999') || b.open - a.open,
     open: (a, b) => b.open - a.open,
     billed: (a, b) => (a.contract ? a.billed / a.contract : 2) - (b.contract ? b.billed / b.contract : 2),
   }[sort] || (() => 0)
   list.sort(cmp)
-  const rc = recent().map((id) => rows.find((c) => c.id === id)).filter(Boolean)
+  const rc = recentCases().map((id) => rows.find((c) => c.id === id)).filter(Boolean)
+  const used = [q.trim(), co, sort !== 'next'].filter(Boolean).length
   const companies = [...new Set(cases.map((c) => c.company))]
   return (
     <>
-      <H1 doc="案件">案件</H1>
-      {canExport && <p className="mob-full">{isAdmin && <><a className="cz-btn cz-btn--primary" href="#/new-case">＋新增案件</a> </>}<ProgressExportButton /></p>}
-      {rc.length > 0 && <p className="recent">最近看過：{rc.map((c) => <a key={c.id} href={`#/case/${encodeURIComponent(c.id)}`}>{c.name}</a>)}</p>}
-      <div className="tabs" role="group" aria-label="篩選">
-        {TABS.map(([k, t]) => <button key={k} type="button" className="cz-btn cz-btn--sm" aria-pressed={tab === k} onClick={() => setTab(k)}>{t}</button>)}
+      <div className="cases-hd">
+        <H1 doc="案件">案件</H1>
+        <button type="button" className="cz-btn cz-btn--sm mob-only filt-btn" aria-expanded={more} aria-controls="cases-filters" onClick={() => setMore(!more)}>
+          <Icon><path d="M4 7h16M7 12h10M10 17h4" /></Icon>篩選{used > 0 && <b className="cnt">{used}</b>}</button>
+        {canExport && <More>
+          {isAdmin && <a className="cz-btn cz-btn--primary" href="#/new-case">＋新增案件</a>}
+          <button type="button" className="cz-btn" onClick={() => setPx(true)}>匯出各案進度明細</button>
+        </More>}
       </div>
-      <div className="filters">
+      {px && <ProgressExport onClose={() => setPx(false)} />}
+      {rc.length > 0 && <p className="recent mob-hide">最近看過：{rc.map((c) => <a key={c.id} href={`#/case/${encodeURIComponent(c.id)}`}>{c.name}</a>)}</p>}
+      <div className="seg strip" role="group" aria-label="篩選（數字是案件數）" ref={strip}>
+        {TABS.map(([k, t]) => <button key={k} type="button" className="cz-btn cz-btn--sm" aria-pressed={tab === k} onClick={() => setTab(k)}>{t} <span className="n">{pool.filter((c) => inTab(c, k)).length}</span></button>)}
+      </div>
+      <div className={`filters fold${more ? ' open' : ''}`} id="cases-filters">
         <input type="search" className="search" placeholder="搜尋案名或案號" aria-label="搜尋案名或案號" value={q} spellCheck={false} onChange={(e) => setQ(e.target.value)} />
         <select aria-label="公司" value={co} onChange={(e) => setCo(e.target.value)}>
           <option value="">全部公司</option>{companies.map((x) => <option key={x}>{x}</option>)}
@@ -100,13 +104,13 @@ export default function Cases({ params, isAdmin, canExport }) {
                 <tr key={c.id} className="click" onClick={() => { location.hash = href }}>
                   <td className="lead wrap-txt"><a href={href} onClick={(e) => e.stopPropagation()}>{c.name}</a>
                     <div className="muted">{c.id}・{c.company}・{modeLabel(c.mode)}{c.category !== '一般' ? `・${c.category}` : ''}</div></td>
-                  <td className="num" data-l="合約">{money(c.contract)}</td>
-                  <td data-l="進度">{c.contract ? <>
+                  <td className="num mob-hide">{money(c.contract)}</td>
+                  <td className="pg">{c.contract ? <>
                     <div className="stack-bar sm" aria-hidden="true"><span className="sb-recv" style={{ width: w(Math.min(c.recv, c.contract)) }} /><span className="sb-open" style={{ width: w(Math.min(c.open, Math.max(0, c.contract - c.recv))) }} /></div>
                     <small className="muted">已請 {pct(c.billed / c.contract)}・已收 {pct(c.recv / c.contract)}</small></> : <span className="muted">—</span>}</td>
-                  <td className="num" data-l="已請未收">{c.open ? money(c.open) : ''}</td>
-                  <td className="dt" data-l="下次預估請款">{fmtDate(c.next)}{c.lateBill && <> <span className="cz-tag cz-tag--danger">有逾期</span></>}</td>
-                  <td data-l="狀況">{c.hit[tab] > 0 && <><span className="cz-tag">{c.hit[tab]} 筆{TABS.find((t) => t[0] === tab)[1]}</span> </>}{c.lateUnpaid > 0 ? <span className="cz-tag cz-tag--warning">{c.lateUnpaid} 筆過期未收</span> : c.closed ? <span className="cz-tag cz-tag--muted">已結案</span> : ''}</td>
+                  <td className="num mob-hide">{c.open ? money(c.open) : ''}</td>
+                  <td className="dt nx">{c.next && <span className="mob-only">下次請款&nbsp;</span>}{fmtDate(c.next)}{c.lateBill && <span className="mob-hide"> <span className="cz-tag cz-tag--danger">有逾期</span></span>}</td>
+                  <td className="tg">{c.lateBill && tab !== 'late' && <span className="mob-only cz-tag cz-tag--danger">逾期 {c.hit.late} 筆</span>}{c.hit[tab] > 0 && <><span className="cz-tag">{c.hit[tab]} 筆{TABS.find((t) => t[0] === tab)[1]}</span> </>}{c.lateUnpaid > 0 ? <span className="cz-tag cz-tag--warning">{c.lateUnpaid} 筆過期未收</span> : c.closed ? <span className="cz-tag cz-tag--muted">已結案</span> : ''}</td>
                 </tr>
               )
             })}</tbody>

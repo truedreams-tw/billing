@@ -40,6 +40,8 @@ test('月報 Excel：版面同原月表，折線圖在合計下方，近 6 個�
   const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf); const ws = wb.getWorksheet('土建')
   assert.deepEqual([ws.getCell('B4').value, ws.getCell('B6').value, ws.getCell('J6').fill.fgColor.argb, ws.getCell('A9').value, ws.getCell('B9').value.result], ['請款金額', 100, 'FFFFC000', '115年2月份', 100])
   assert.deepEqual([ws.pageSetup.paperSize, ws.pageSetup.orientation, ws.columns.some((c) => c.hidden)], [8, 'portrait', false])
+  const pct = ws.getCell('E12') // 應達成率：數值套文字格式，12 月 100.0% 也要放得下
+  assert.deepEqual([pct.value, pct.alignment.shrinkToFit, pct.alignment.wrapText || false], [0.5, true, false]); assert.match(pct.numFmt, /應.*達.*成.*率.*0\.0%/)
   const top = [...(await zip.file('xl/drawings/drawing1.xml').async('string')).matchAll(/<xdr:from>.*?<xdr:row>(\d+)</g)].map((m) => Number(m[1]))
   assert.ok(top[0] >= 13 && top[1] > top[0])
 })

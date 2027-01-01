@@ -3,7 +3,7 @@ import { sb, fetchAll } from '../lib.js'
 import { TextField, Dialog, useAsk } from '../ui.jsx'
 import { MODES, COMPANIES } from '../rules.js'
 import { useOp, SaveButtons, parsePct, pctText } from './caseParts.jsx'
-import { forgetCase } from './Cases.jsx'
+import { forgetCase } from './recent.js'
 
 // 案件設定（管理者）。每次打開都是新的一次作業（新的作業編號），連續改兩次才不會被當成重送
 export default function CaseSettings(props) {
