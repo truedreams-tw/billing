@@ -44,6 +44,9 @@ export function meetings(today) {
 }
 // 土機合併的案件由土建承辦一併處理
 const merged = (i) => i.case_mode === '土機合併' || i.case_mode === '合併'
+// 案件設定勾「同名項目一起請款」（各有比例表，但同名期別一起請款）：只合主約的同名項目，獨立項目照原本的土建／機電
+const together = (i) => !!i.bill_together && i.case_mode === '土機分開' && i.block_kind === '主約'
+const part = (i) => (i.unit === '機電' && /空調/.test(i.block_title || '') ? '空調' : i.unit)
 export const ownerUnit = (i) => (merged(i) ? '土建' : i.unit)
 export const ownerOf = (i) => (ownerUnit(i) === '土建' ? i.track_civil : i.track_mep) || ''
 // 自建案、修繕、「其它」區塊：預設不給老闆看，也不列異常
@@ -91,9 +94,9 @@ export function trackRows(items0, cases, today, notes = [], voids = []) {
   return joinUnits(out)
 }
 
-// 土機合併是一起請款：同名項目的土建、機電合成一列（ids 是裡面的每一筆），金額相加、一次回覆。
+// 土機合併、或案件勾了「同名項目一起請款」：同名項目的土建、機電（空調）合成一列（ids 是裡面的每一筆），金額相加、一次回覆。
 // 日期或狀態不同就合不起來，照樣分開列，並標明是哪一邊
-const joinKey = (i) => (merged(i) && i.block_kind !== '其它' ? `${i.case_id}|${i.block_kind === '追加減' ? '追加減' : ''}|${String(i.name || '').replace(/款|\s/g, '')}` : `#${i.id}`)
+const joinKey = (i) => ((merged(i) && i.block_kind !== '其它') || together(i) ? `${i.case_id}|${i.block_kind === '追加減' ? '追加減' : ''}|${String(i.name || '').replace(/款|\s/g, '')}` : `#${i.id}`)
 function joinUnits(rows) {
   const g = new Map()
   for (const r of rows) {
@@ -106,7 +109,10 @@ function joinUnits(rows) {
   return [...g.values()].map((xs) => {
     const units = uniq(xs.map((r) => r.unit))
     const x = xs.find((r) => r.unit === '土建') || xs[0]
-    const base = { ...x, ids: [x, ...xs.filter((r) => r !== x)].map((r) => r.id), both: units.length > 1, tag: units.length === 1 && merged(x) ? units[0] : '' }
+    // 一起請款的案件標出這一列包含哪幾張表；只有自己一張表時，空調才標（土建、機電看分組標題就知道）
+    const parts = ['土建', '機電', '空調'].filter((p) => xs.some((r) => part(r) === p))
+    const tag = together(x) ? (parts.length > 1 || parts[0] === '空調' ? parts.join('＋') : '') : units.length === 1 && merged(x) ? units[0] : ''
+    const base = { ...x, ids: [x, ...xs.filter((r) => r !== x)].map((r) => r.id), both: units.length > 1, tag }
     if (xs.length === 1) return base
     const log = x.log && sortLog(xs.flatMap((r) => r.log))
     return { ...base, amt: sum(xs), log, note: log ? noteOf(log) : uniq(xs.flatMap((r) => r.note.split('；'))).join('；'), receipt_reason: uniq(xs.map((r) => r.receipt_reason)).join('；') || null,
@@ -181,7 +187,7 @@ export function reportRows(rows, today, side = false) {
   const out = [...g.values()].map((xs) => {
     const x = xs[0]
     const f = xs.map((r) => r.forecast_date).filter(Boolean).sort()[0] || null
-    const mep = xs.every((r) => r.unit === '機電') && x.case_mode !== '機電' ? '（機電）' : ''
+    const mep = xs.length === 1 && together(x) && x.tag ? `（${x.tag}）` : xs.every((r) => r.unit === '機電') && x.case_mode !== '機電' ? '（機電）' : ''
     return { case_id: x.case_id, case_name: x.case_name, sort: x.case_sort ?? 999, st: x.st, amt: sum(xs), n: xs.length, forecast: f,
       name: (x.k === 'C' && xs.length > 1 ? `${listNames(xs, '項待更新日期')}` : x.name) + mep, site: x.k === 'C' ? null : x.site_forecast_date || null,
       gap: !x.bill_date && f && f < today ? dayDiff(today, f) : null, bill: x.bill_date || null, due: x.due || null, late: x.k === 'B',
@@ -199,7 +205,7 @@ export function reportTotals(rows, items, receipts, today, side = false) {
   // 已請款、已收款的筆數也把土機合併的同名項目算一筆
   const join = (t, list) => ({ t, n: new Set(list.map((x) => x.key)).size, amt: sum(list) })
   const ok = new Map(items.filter((i) => tracked(i) && (side || !isSide(i))).map((i) => [i.id, i]))
-  const rec = receipts.filter((r) => r.receipt_date >= last && ok.has(r.item_id)).map((r) => ({ amt: Number(r.amount), key: `${joinKey(ok.get(r.item_id))}|${r.receipt_date}|${merged(ok.get(r.item_id)) ? '' : r.id}` }))
+  const rec = receipts.filter((r) => r.receipt_date >= last && ok.has(r.item_id)).map((r) => ({ amt: Number(r.amount), key: `${joinKey(ok.get(r.item_id))}|${r.receipt_date}|${merged(ok.get(r.item_id)) || together(ok.get(r.item_id)) ? '' : r.id}` }))
   // 上次會議後請款的也包含已經收齊的
   const billed = [...ok.values()].filter((i) => i.bill_date >= last).map((i) => ({ amt: Number(i.invoice_amount || 0), key: `${joinKey(i)}|${i.bill_date}` }))
   return [of('兩週內預計請款', xs.filter((r) => r.k === 'A')), join('上次會議後已請款', billed), join('上次會議後已收款', rec),

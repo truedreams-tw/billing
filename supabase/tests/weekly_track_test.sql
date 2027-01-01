@@ -83,7 +83,12 @@ select t.fails(format('select answer_ref(gen_random_uuid(), %s, false)', (select
 -- 發票作廢：收款日一併清掉；改案號：異常與參考跟著走
 select void_invoices(gen_random_uuid(), jsonb_build_array(jsonb_build_object('id', x.id, 'updated_at', x.updated_at)), _today_tw(), '作廢', '退回') from t.it('W1','主約','第一期') x;
 select t.eq((t.it('W1','主約','第一期')).latest_receipt_date, null::date, '作廢後清掉最新預計收款日');
+select update_case(gen_random_uuid(), 'W1', '{"mode":"土機分開","bill_together":true}');
+select t.eq((select bill_together from cases where id = 'W1'), true, '同名項目一起請款');
 select update_case(gen_random_uuid(), 'W1', '{"id":"W2"}');
+select t.eq((select bill_together from cases where id = 'W2'), true, '沒送這一欄就不變');
+select update_case(gen_random_uuid(), 'W2', '{"mode":"土機合併","bill_together":true}');
+select t.eq((select bill_together from cases where id = 'W2'), false, '不是土機分開就不勾');
 select t.eq((select count(*) from track_alerts where case_id='W2') > 0, true, '改案號');
 select t.eq((select count(*) from site_refs where case_id='W2'), 1::bigint, '改案號：參考');
 reset role;

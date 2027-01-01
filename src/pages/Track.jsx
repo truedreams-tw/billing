@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { sb, fetchAll, money, fmtDate, fmtMD, todayISO, replaceQuery, runOp, newOpId } from '../lib.js'
 import { Loading, LoadError, useLoad, H1, useAsk, Toast, useKept } from '../ui.jsx'
 import { entryItems } from '../pz.js'
+import { canMergeMode } from '../rules.js'
 import { meetings, trackRows, alertRows, alertKey, tsDay, sortLog, splitLog, entryLine, ALERTS } from '../track.js'
 import { ReplyForm, ReplyDialog, AlertDialog, TrackersDialog } from './trackParts.jsx'
 import TrackReport from './TrackReport.jsx'
@@ -12,9 +13,9 @@ async function load() {
   const ok = (r) => { if (r.error) throw r.error; return r.data || [] }
   const [items, cases, alerts, refs, notes, voids, receipts] = await Promise.all([
     fetchAll(() => sb.from('v_items')
-      .select('id,case_id,case_name,case_mode,case_sort,track_civil,track_mep,category,unit,block_id,block_kind,name,ratio,forecast_date,site_forecast_date,site_forecast_at,bill_date,invoice_date,invoice_amount,calc_amount,prepay_deduct,retention_deduct,received,expected_receipt_date,latest_receipt_date,receipt_reason,receipt_updated_at,track_state,track_at,ready_date,pz_shadow,pz_of,excluded,closed')
+      .select('id,case_id,case_name,case_mode,case_sort,track_civil,track_mep,category,unit,block_id,block_title,block_kind,name,ratio,forecast_date,site_forecast_date,site_forecast_at,bill_date,invoice_date,invoice_amount,calc_amount,prepay_deduct,retention_deduct,received,expected_receipt_date,latest_receipt_date,receipt_reason,receipt_updated_at,track_state,track_at,ready_date,pz_shadow,pz_of,excluded,closed')
       .eq('closed', false).order('case_id').order('block_seq').order('seq').order('id')),
-    sb.from('cases').select('id,name,mode,site_manager,track_civil,track_mep,has_prepay,prepay_rate,has_retention,retention_rate,sort').eq('closed', false).order('sort').order('id').then(ok),
+    sb.from('cases').select('id,name,mode,site_manager,track_civil,track_mep,has_prepay,prepay_rate,has_retention,retention_rate,sort,bill_together').eq('closed', false).order('sort').order('id').then(ok),
     sb.from('track_alerts').select('*').order('id').then(ok),
     fetchAll(() => sb.from('site_refs').select('*').order('report_date', { ascending: false }).order('id', { ascending: false })),
     // 追蹤說明：承辦、工地、週報各存各的。只抓還沒請款的
@@ -23,7 +24,8 @@ async function load() {
     fetchAll(() => sb.from('receipts').select('id,item_id,receipt_date,amount').gte('receipt_date', last).order('id')),
   ])
   // 平轉案列機電主約（發票金額），平轉由系統帶入
-  return { items: entryItems(items), cases, alerts, refs, notes, voids, receipts }
+  const join = new Set(cases.filter((c) => c.bill_together).map((c) => c.id))
+  return { items: entryItems(items).map((i) => (join.has(i.case_id) ? { ...i, bill_together: true } : i)), cases, alerts, refs, notes, voids, receipts }
 }
 
 export default function Track({ profile, params }) {
@@ -130,7 +132,7 @@ export default function Track({ profile, params }) {
       {sec('C') && <Section t="待工地更新日期" n={C.length} hint="原定日期已過。點案件展開，勾選後一次回覆。">
         {C.length > 0 && <div className="cg">{groups(C).map((g) => <CaseGroup key={`${g[0].case_id}|${g[0].ou}`} g={g} manager={cases.find((c) => c.id === g[0].case_id)?.site_manager} today={today} canEdit={canEdit} me={profile.id} refOf={refOf} logOf={logOf} wideOf={wideOf} onSaved={saved} />)}</div>}</Section>}
       {!f.g && F.length > 0 && <section><details className="wk"><summary>日期剛更新，兩週後才到期（{F.length}）</summary>
-        {F.map((r) => <p key={r.id} className="f-line"><b>{r.case_name}</b> {r.both ? '' : r.unit}｜{r.name}｜{fmtDate(r.plan)}｜{money(r.amt)}{r.note && <span className="muted">　{r.note.split('\n').join('　')}</span>}</p>)}</details></section>}
+        {F.map((r) => <p key={r.id} className="f-line"><b>{r.case_name}</b> {r.tag || (r.both ? '' : r.unit)}｜{r.name}｜{fmtDate(r.plan)}｜{money(r.amt)}{r.note && <span className="muted">　{r.note.split('\n').join('　')}</span>}</p>)}</details></section>}
       {!f.g && noDate > 0 && <p className="muted">另有 {noDate} 筆還沒有預估請款日，不列在這裡，<a href="#/cases?t=nofc">到案件頁看</a>。</p>}
 
       <Toast msg={msg} bad={msg.startsWith('沒有')} onClose={() => setMsg('')} />
@@ -154,8 +156,8 @@ const groups = (xs) => { const m = new Map(); xs.forEach((r) => { const k = `${r
 
 const Section = ({ t, n, hint, children }) => <section><h2>{t}（{n}）</h2><p className="muted">{hint}</p>{n ? children : <p className="ok none">✓ 沒有項目</p>}</section>
 const Who = ({ r }) => <span className="who">{r.ou !== r.unit || r.case_mode === '土機合併' ? '土建＋機電' : r.ou}・承辦 {r.owner || <span className="none-o">未指定</span>}</span>
-// 合成一列的開「土建＋機電合併」頁籤並先勾好，直接按批次請款／收款就能一起登打
-const hrefOf = (r) => `#/case/${encodeURIComponent(r.case_id)}?${r.ids.length > 1 ? `u=合併&sel=${r.ids.join(',')}` : `item=${r.id}${r.unit === '機電' ? '&u=機電' : ''}`}`
+// 合成一列的先勾好，直接按批次請款／收款就能一起登打。土機合併的開「土建＋機電合併」頁籤；其他案件沒有這個頁籤，開所屬的那一頁
+const hrefOf = (r) => `#/case/${encodeURIComponent(r.case_id)}?${r.ids.length > 1 ? `u=${canMergeMode(r.case_mode) ? '合併' : r.unit}&sel=${r.ids.join(',')}` : `item=${r.id}${r.unit === '機電' ? '&u=機電' : ''}`}`
 
 // 追蹤說明：每種來源先列最新一筆，新的在上；更早的收合
 function NoteLog({ log, wide }) {
