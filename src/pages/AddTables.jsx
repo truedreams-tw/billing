@@ -4,7 +4,7 @@ import { Loading, LoadError, useLoad, useAsk, H1 } from '../ui.jsx'
 import { modeLabel, unitsOf, openAmount } from '../rules.js'
 import { pzFill } from '../pz.js'
 import { useOp, SaveButtons, pctText } from './caseParts.jsx'
-import { TableCard, TableSource, emptyTable, toBlocks, tableProblems, defTitle, useTried } from './NewCase.jsx'
+import { TableCard, TableSource, emptyTable, toBlocks, tableProblems, useTried, useAddTables, removeAsk } from './NewCase.jsx'
 
 // 既有案件新增變更設計、附約、平轉合約（限管理者）。上傳、含稅／未稅、檢核都沿用新增案件。
 // 平轉會改變機電營業額採用哪一組金額，存檔前要看得到影響。
@@ -50,7 +50,8 @@ function Form({ c, blocks, items }) {
   const f = { ...f0, prepay: c.has_prepay, preT: pctText(c.prepay_rate), retention: c.has_retention && c.retention_rate != null, retT: pctText(c.retention_rate) }
   const set = (patch) => { o.setErr(''); setF((x) => ({ ...x, ...patch })) }
   const setT = (k, patch) => { o.setErr(''); setF((x) => ({ ...x, tables: x.tables.map((t) => (t.k === k ? { ...t, ...patch } : t)) })) }
-  const add = (ts) => { o.setErr(''); setF((x) => ({ ...x, tables: [...x.tables, ...ts.map((t) => (KINDS.includes(t.kind) ? t : { ...t, kind: '' }))] })) }
+  const [addTo, hintOf] = useAddTables(f0.tables, (fn) => { o.setErr(''); setF((x) => ({ ...x, tables: fn(x.tables) })) })
+  const add = (ts, errs) => addTo(ts.map((t) => (KINDS.includes(t.kind) ? t : { ...t, kind: '' })), errs)
 
   const mains = blocks.filter((b) => b.unit === '機電' && b.kind === '主約')
   const had = blocks.some((b) => b.unit === '機電' && b.kind === '平轉')
@@ -119,8 +120,8 @@ function Form({ c, blocks, items }) {
           {mains.map((b) => <button key={b.id} type="button" className="cz-btn" onClick={() => copyMain(b)}>平轉：沿用{mains.length > 1 ? `「${b.title}」` : '機電主約'}的期別和比例</button>)}
         </TableSource>
         {f.retention && <label className="check"><input type="checkbox" checked={f.retRow} onChange={(e) => set({ retRow: e.target.checked })} /> 變更設計、平轉表最後加一列「核退保留款」（合約金額 × {pct(c.retention_rate)}）</label>}
-        {f.tables.map((t, i) => <TableCard key={t.k} t={t} no={i + 1} f={f} probs={tProbs[i]} tried={tried} kinds={KINDS}
-          set={(p) => setT(t.k, p)} onRemove={async () => { if (await ask({ title: `移除第 ${i + 1} 張表？`, body: `${t.from || defTitle(t)}，共 ${t.rows.length} 列。`, ok: '移除' })) set({ tables: f.tables.filter((x) => x.k !== t.k) }) }} />)}
+        {f.tables.map((t, i) => <TableCard key={t.k} t={t} no={i + 1} f={f} probs={tProbs[i]} tried={tried} kinds={KINDS} hint={hintOf(t.k)}
+          set={(p) => setT(t.k, p)} onRemove={async () => { if (await removeAsk(ask, t, i)) set({ tables: f.tables.filter((x) => x.k !== t.k) }) }} />)}
       </section>
 
       {pz.length > 0 && mains.length > 0 && <section className="nc-sec">

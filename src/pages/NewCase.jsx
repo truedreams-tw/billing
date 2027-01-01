@@ -5,6 +5,7 @@ import { COMPANIES } from '../rules.js'
 import { useOp, SaveButtons, parsePct, pctText } from './caseParts.jsx'
 import { parsePaste, TAX_RATE } from '../ratioSheet.js'
 import { readRatioFile } from '../readSheet.js'
+import { isBlankTable, mergeTables, importNotice } from '../ratioTables.js'
 
 // 新增案件：上傳付款比例表（Excel／文字型 PDF）→ 帶入 → 核對修改 → 整案一次建立。
 // 檔案只在瀏覽器裡讀，不上傳；送進資料庫的只有畫面上核對過的內容，金額一律換成含稅。
@@ -17,7 +18,7 @@ const blank = () => ({ id: '', name: '', company: '', category: '一般', owner:
 const KIND_L = { 主約: '主約', 附約: '附約（獨立小合約）', 變更設計: '變更設計', 平轉: '機電平轉合約' }
 const USES = [['土建', '土建'], ['機電', '機電'], ['共用', '土建＋機電共用同一張表']]
 
-function fromParsed(t, base) {
+function fromParsed(t, base, file = true) {
   const c = t.contract
   const use = t.shared ? '共用' : t.unit || ''
   const all = c.全 ?? c.土建 ?? c.機電 ?? null
@@ -25,7 +26,7 @@ function fromParsed(t, base) {
     ...emptyTable(), use, civ: use === '共用' ? c.土建 : use === '機電' ? null : all, mep: use === '共用' ? c.機電 : use === '機電' ? all : null,
     kind: t.pingzhuan ? '平轉' : '主約', ...(t.pingzhuan ? { use: '機電', civ: null, mep: all } : {}),
     rows: t.rows.map((r) => ({ k: nk(), name: r.name, ratioT: pctText(r.ratio), amount: r.amount, forecast: r.forecast, note: r.note })),
-    from: [base, t.sheet].filter(Boolean).join('／'), hint: t.tax, warns: t.warns, skipped: t.skipped,
+    from: [base, t.sheet].filter(Boolean).join('／'), hint: t.tax, warns: t.warns, skipped: t.skipped, file, sig: JSON.stringify([t.unit, t.contract, t.rows]),
   }
 }
 
@@ -72,6 +73,7 @@ export const ratioSum = (t) => t.rows.reduce((s, r) => s + (parsePct(r.ratioT) |
 // 一張表的問題（擋下建立）：[[欄位代號, 訊息], …]
 export function tableProblems(t, f) {
   const p = []
+  if (isBlankTable(t) && !t.partial) p.push(['rows', '這張表還沒填內容，用不到請按「移除這張表」'])
   if (!t.kind) p.push(['kind', '請選合約性質'])
   if (!t.use) p.push(['use', '請選這張表是土建、機電還是共用'])
   if (!t.tax) p.push(['tax', '請選合約金額是含稅還是未稅'])
@@ -79,7 +81,7 @@ export function tableProblems(t, f) {
   need.forEach(([on, v, l, k]) => { if (on && !(Number(v) > 0)) p.push([k, `請填${l}`]) })
   if (t.kind === '平轉' && t.use !== '機電') p.push(['use', '平轉合約請選「機電」'])
   const rows = t.rows.filter((r) => r.name.trim() || r.ratioT || r.amount)
-  if (!rows.length && !t.partial) p.push(['rows', '還沒有請款項目'])
+  if (!rows.length && !t.partial && !isBlankTable(t)) p.push(['rows', '還沒有請款項目'])
   const names = new Set()
   rows.forEach((r, i) => {
     const at = `第 ${t.rows.indexOf(r) + 1} 列`; const n = r.name.trim(); const q = parsePct(r.ratioT)
@@ -122,6 +124,29 @@ export function useTried() {
   return [n > 0, () => setN((x) => x + 1), () => setN(0)]
 }
 
+// 加表：匯入、沿用時移開沒填的空白表，再捲到第一張新表；手動新增只是接在後面
+// 匯入是非同步的，用 ref 拿最新的清單，讀檔時改的內容才不會被蓋掉
+export function useAddTables(tables, setTables) {
+  const now = useRef(tables)
+  now.current = tables
+  const [hint, setHint] = useState(null) // { k: 哪一張表, text, err }
+  useEffect(() => {
+    if (!hint) return
+    const el = document.getElementById(`nc-${hint.k}`)
+    el?.scrollIntoView({ block: 'start' }); el?.focus({ preventScroll: true })
+  }, [hint])
+  const add = (ts, errs = []) => {
+    if (!ts.length) return
+    if (ts.every(isBlankTable)) { setTables((x) => [...x, ...ts]); return setHint({ k: ts[0].k, text: '' }) }
+    const r = mergeTables(now.current, ts)
+    setTables(() => r.tables)
+    return setHint({ k: r.first.k, text: importNotice(r), err: errs.length ? `有 ${errs.length} 個檔案沒有帶入：\n${errs.join('\n')}` : '' })
+  }
+  return [add, (k) => (hint?.k === k ? hint : null)]
+}
+// 空白表直接移除，有內容的先問
+export const removeAsk = async (ask, t, i) => isBlankTable(t) || ask({ title: `移除第 ${i + 1} 張表？`, body: `${t.from || defTitle(t)}，共 ${t.rows.length} 列。`, ok: '移除' })
+
 export default function NewCase() {
   const [f, setF] = useState(() => { try { return { ...blank(), ...JSON.parse(sessionStorage.getItem(DRAFT) || '{}') } } catch { return blank() } })
   const [restored] = useState(() => { try { return !!sessionStorage.getItem(DRAFT) } catch { return false } })
@@ -135,7 +160,7 @@ export default function NewCase() {
   useEffect(() => { try { if (saved.current) return; if (dirty) sessionStorage.setItem(DRAFT, JSON.stringify(f)); else sessionStorage.removeItem(DRAFT) } catch { /* 無法暫存就算了 */ } }, [f, dirty])
   const set = (patch) => { o.setErr(''); setF((x) => ({ ...x, ...patch })) }
   const setT = (k, patch) => { o.setErr(''); setF((x) => ({ ...x, tables: x.tables.map((t) => (t.k === k ? { ...t, ...patch } : t)) })) }
-  const add = (ts) => setF((x) => ({ ...x, tables: [...x.tables, ...ts] }))
+  const [add, hintOf] = useAddTables(f.tables, (fn) => { o.setErr(''); setF((x) => ({ ...x, tables: fn(x.tables) })) })
 
   const dupId = ids.find((c) => c.id.toUpperCase() === f.id.trim().toUpperCase())
   const dupName = ids.find((c) => c.name === f.name.trim())
@@ -198,8 +223,8 @@ export default function NewCase() {
       <section className="nc-sec">
         <h2>2. 付款比例表</h2>
         <TableSource onAdd={add} />
-        {f.tables.map((t, i) => <TableCard key={t.k} t={t} no={i + 1} f={f} probs={tProbs[i]} tried={tried}
-          set={(p) => setT(t.k, p)} onRemove={async () => { if (await ask({ title: `移除第 ${i + 1} 張表？`, body: `${t.from || defTitle(t)}，共 ${t.rows.length} 列。`, ok: '移除' })) set({ tables: f.tables.filter((x) => x.k !== t.k) }) }} />)}
+        {f.tables.map((t, i) => <TableCard key={t.k} t={t} no={i + 1} f={f} probs={tProbs[i]} tried={tried} hint={hintOf(t.k)}
+          set={(p) => setT(t.k, p)} onRemove={async () => { if (await removeAsk(ask, t, i)) set({ tables: f.tables.filter((x) => x.k !== t.k) }) }} />)}
       </section>
 
       {f.tables.length > 0 && <section className="nc-sec">
@@ -232,17 +257,17 @@ export function TableSource({ onAdd: add, children }) {
   const fileRef = useRef(null)
   const onFiles = async (list) => {
     setFerr(''); setReading(true)
-    const errs = []
+    const errs = []; const got = []
     for (const file of list) {
-      try { const { base, tables } = await readRatioFile(file); add(tables.map((t) => fromParsed(t, base))) } catch (e) { errs.push(`${file.name}：${e.message}`) }
+      try { const { base, tables } = await readRatioFile(file); got.push(...tables.map((t) => fromParsed(t, base))) } catch (e) { errs.push(`${file.name}：${e.message}`) }
     }
-    setReading(false); setFerr(errs.join('\n'))
+    setReading(false); setFerr(errs.join('\n')); add(got, errs)
     if (fileRef.current) fileRef.current.value = ''
   }
   const onPaste = () => {
     const ts = parsePaste(paste || '')
     if (!ts.length) return setFerr('貼上的內容看不出項目和比例，請連標題列一起複製')
-    setFerr(''); setPaste(null); add(ts.map((t) => fromParsed(t, '')))
+    setFerr(''); setPaste(null); add(ts.map((t) => fromParsed(t, '', false)))
     return undefined
   }
   return (
@@ -264,7 +289,7 @@ export function TableSource({ onAdd: add, children }) {
   )
 }
 
-export function TableCard({ t, no, f, probs, tried, set, onRemove, kinds = ['主約', '附約', '平轉'] }) {
+export function TableCard({ t, no, f, probs, tried, hint, set, onRemove, kinds = ['主約', '附約', '平轉'] }) {
   const at = marks(tried, probs)
   const base = t.use === '機電' ? taxed(t.mep, t.tax) : taxed(t.civ, t.tax)
   const mep = t.use === '共用' ? taxed(t.mep, t.tax) : null
@@ -274,7 +299,9 @@ export function TableCard({ t, no, f, probs, tried, set, onRemove, kinds = ['主
   const amtHint = (v) => (v && t.tax === '未稅' ? `含稅 ${money(taxed(v, t.tax))}` : '')
   const preRow = f.prepay && t.rows.some((r) => isPreRow(r.name))
   return (
-    <div className="nc-card">
+    <div className="nc-card" id={`nc-${t.k}`} tabIndex={-1} role="group" aria-label={`第 ${no} 張表`}>
+      {hint?.text && <p className="ok-line nc-new" role="status">{hint.text}</p>}
+      {hint?.err && <p className="err nc-pre" role="alert">{hint.err}</p>}
       <div className="blk-hd">
         <h3>第 {no} 張表</h3>
         <span className="muted">{t.from || '手動輸入'}・{t.rows.length} 列</span>

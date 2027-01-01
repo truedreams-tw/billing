@@ -109,15 +109,15 @@ function nearUnit(head, name) {
 
 function readTable(grid, h, start, end, ratioCol, amtCols, name) {
   const skipped = []; const warns = []; const raw = []; let totals = null
-  let r = h.body
+  let r = h.body; let closed = false
   for (; r < end; r++) {
     const row = grid[r] || []
     const texts = row.filter(isText).map(squash)
     const first = texts[0] || ''
-    if (NOTE_RX.test(first)) break
+    if (NOTE_RX.test(first)) { closed = true; break }
     const nm = isText(row[h.item]) || typeof row[h.item] === 'number' ? String(row[h.item]).replace(/\s*\n\s*/g, '').trim() : ''
     const alt = h.alt != null && row[h.alt] != null ? String(row[h.alt]).trim() : ''
-    if (texts.some((t) => TOTAL_RX.test(t))) { totals = amtCols.map((c) => toNumber(row[c])); break }
+    if (texts.some((t) => TOTAL_RX.test(t))) { totals = amtCols.map((c) => toNumber(row[c])); closed = true; break }
     const ratio = toRatio(row[ratioCol])
     const amts = amtCols.map((c) => toNumber(row[c]))
     const label = nm || alt
@@ -165,7 +165,8 @@ function readTable(grid, h, start, end, ratioCol, amtCols, name) {
   if (h.date >= 0 && /付款/.test(h.head[h.date]) && rows.some((x) => x.forecast)) warns.push(`比例表寫的是「${h.head[h.date]}」，已帶入預估請款日，請確認是不是同一天`)
   const titleText = [...head.flat().filter(isText).map(squash), squash(name)].join(' ')
   return { sheet: name, contract, shared: byUnit, unit: byUnit ? null : unitOf(h.head[ratioCol]) || nearUnit(head, name), pingzhuan: /平轉/.test(titleText),
-    tax: taxHint([...grid.slice(start, h.body)]) || taxHint(grid.slice(h.body, end)), rows, skipped, warns, end: r }
+    tax: taxHint([...grid.slice(start, h.body)]) || taxHint(grid.slice(h.body, end)), rows, skipped, warns, end: r,
+    closed, head: h.head.join('|'), headText: head.flat().filter(isText).map(squash) }
 }
 
 // 一張工作表可能有好幾個比例表（上下排列），逐一讀出
