@@ -27,7 +27,6 @@ async function load() {
 export default function Track({ profile, params }) {
   const [st, reload] = useLoad(load, [], 'track')
   const [f, setF0] = useState(() => ({ g: params?.get('g') || '', u: params?.get('u') || '', o: params?.get('o') || '', v: params?.get('v') || '' }))
-  const [q, setQ] = useKept('q', '')
   const [dlg, setDlg] = useState(null)
   const [msg, setMsg] = useState('')
   const [inc, setInc] = useState({}) // 剛勾選的「列入追蹤表」：先顯示，背後存檔，不用每勾一次就重新載入
@@ -47,8 +46,7 @@ export default function Track({ profile, params }) {
   const names = [...new Set(cases.flatMap((c) => [c.track_civil, c.track_mep]).filter(Boolean))].sort()
   // 登打人員預設只看自己的案件；選「全部承辦」後就照選的
   const owner = f.o || (!isAdmin && names.includes(profile.name) ? profile.name : 'all')
-  const qq = q.trim()
-  const pass = (r) => (!f.u || r.ou === f.u) && (owner === 'all' || (owner === '-' ? !r.owner : r.owner === owner)) && (!qq || `${r.case_name}${r.case_id}${r.name}`.includes(qq))
+  const pass = (r) => (!f.u || r.ou === f.u) && (owner === 'all' || (owner === '-' ? !r.owner : r.owner === owner))
   const shown = rows.filter(pass)
   const of = (k) => shown.filter((r) => r.k === k).sort((a, b) => (a.case_sort ?? 999) - (b.case_sort ?? 999) || a.case_id.localeCompare(b.case_id) || (a.ou < b.ou ? 1 : a.ou > b.ou ? -1 : 0))
   const A = of('A'); const B = of('B'); const C = of('C'); const F = of('F')
@@ -102,7 +100,7 @@ export default function Track({ profile, params }) {
       <H1 help={isAdmin ? 'm-week' : 'week'} doc="每週追蹤">每週追蹤</H1>
       <p className="muted">下次工務會議 {fmtDate(mt.next)}（四）。承辦請在 {mt.ask.slice(0, 4) === mt.next.slice(0, 4) ? fmtMD(mt.ask) : fmtDate(mt.ask)}（三）中午前問完工地。{!isAdmin && names.includes(profile.name) && '先列您承辦的案件；同事請假時，承辦選他的名字就能代填。'}</p>
       <div className="kpis three" role="group" aria-label="追蹤分類">
-        {[['A', 'info', '兩週內要請款', A.length, total(A)], ['B', 'danger', '過期未收', B.length, total(B)], ['C', 'warning', '待工地更新日期', left.length, `${groups(left).length} 個案件要問`]].map(([k, c, t, n, s]) => (
+        {[['A', 'info', '兩週內要請款', A.length, total(A)], ['B', 'danger', '過期未收', B.length, total(B)], ['C', 'warning', <>待工地更新<span className="mob-hide">日期</span></>, left.length, `${groups(left).length} 個案件要問`]].map(([k, c, t, n, s]) => (
           <button key={k} type="button" className={`kpi kpi--${c}`} aria-pressed={f.g === k} onClick={() => setF({ g: f.g === k ? '' : k })}><span>{t}</span><b>{n} 筆</b><small>{s}</small></button>))}
       </div>
       <div className="filters">
@@ -111,7 +109,6 @@ export default function Track({ profile, params }) {
         </div>
         <label className="sort">承辦 <select value={owner} onChange={(e) => setF({ o: e.target.value })}>
           <option value="all">全部承辦</option>{names.map((x) => <option key={x}>{x}</option>)}<option value="-">未指定</option></select></label>
-        <input type="search" className="search" placeholder="搜尋案件、項目" aria-label="搜尋案件、項目" value={q} onChange={(e) => setQ(e.target.value)} />
         {isAdmin && <button type="button" className="cz-btn cz-btn--sm" onClick={() => setDlg({ t: 'owners' })}>各案承辦</button>}
         {isAdmin && <button type="button" className="cz-btn cz-btn--primary cz-btn--sm" onClick={() => setF({ v: 'report' })}>業主請款追蹤表</button>}
       </div>

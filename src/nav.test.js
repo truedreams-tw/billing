@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { backTo } from './nav.js'
-import { findCases } from './findCases.js'
+import { findCases, itemWords, pickItems } from './findCases.js'
 
 test('返回連結：從清單來保留篩選，從每週追蹤來回每週追蹤，其他回案件清單', () => {
   assert.deepEqual(backTo('/cases?t=late&co=甲', ''), { href: '#/cases?t=late&co=甲', text: '全部案件', back: true })
@@ -15,4 +15,12 @@ test('找案件：案名、案號、舊案號都找得到，進行中排前面',
   assert.deepEqual(findCases(cs, 'a').map((c) => c.id), ['B2', 'A3', 'A1'])
   assert.deepEqual(findCases(cs, '丙').map((c) => c.id), ['A3'])
   assert.deepEqual(findCases(cs, '  ').length, 0)
+})
+
+test('搜尋項目：空白分開多個詞、去掉查詢符號，只對到案名的不列，未請款排前面', () => {
+  assert.deepEqual(itemWords(' 甲案  屋頂% '), ['甲案', '屋頂'])
+  assert.deepEqual(itemWords('款'), [])
+  assert.deepEqual(itemWords('",()*'), [])
+  const rows = [{ id: 1, name: '屋頂版', bill_date: '2026-01-01' }, { id: 2, name: '屋頂版', bill_date: null }, { id: 3, name: '基礎', bill_date: null }]
+  assert.deepEqual(pickItems(rows, ['甲案', '屋頂']).map((x) => x.id), [2, 1])
 })

@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { sb } from '../lib.js'
 import { Icon } from '../ui.jsx'
-import { findCases } from '../findCases.js'
+import { findCases, itemWords, pickItems } from '../findCases.js'
 import { recentCases } from './recent.js'
 
-// 頂部找案件：打案名或案號直接跳到那一案。寬螢幕是輸入框，其他是放大鏡；電腦可按「/」
+// 頂部搜尋：打案名、案號或項目名稱，直接跳到那一案或那一個項目。寬螢幕是輸入框，其他是放大鏡；電腦可按「/」
 export default function CaseFinder() {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const [cases, setCases] = useState(null)
   const [err, setErr] = useState('')
+  const [items, setItems] = useState({ q: '', list: [] })
   const [at, setAt] = useState(0)
   const wrap = useRef(null)
   const input = useRef(null)
@@ -37,8 +38,28 @@ export default function CaseFinder() {
     return () => document.removeEventListener('pointerdown', down)
   }, [open])
   const typed = q.trim() !== ''
-  const list = !cases ? [] : typed ? findCases(cases, q) : recentCases().map((id) => cases.find((c) => c.id === id)).filter(Boolean)
-  const go = (c) => { close(); input.current?.blur(); location.hash = `#/case/${encodeURIComponent(c.id)}` }
+  // 停下來再查項目，避免每打一個字就查一次
+  useEffect(() => {
+    const words = itemWords(q)
+    if (!open || !words.length) return undefined
+    let off = false
+    const t = setTimeout(async () => {
+      let r = sb.from('v_items').select('id,case_id,case_name,unit,name,bill_date,closed').eq('pz_shadow', false)
+      for (const w of words) r = r.or(`name.ilike."%${w}%",case_name.ilike."%${w}%"`)
+      const { data, error } = await r.order('closed').order('bill_date', { nullsFirst: true }).order('id').limit(200)
+      if (!off) setItems({ q, list: error ? [] : pickItems(data, words), err: !!error })
+    }, 250)
+    return () => { off = true; clearTimeout(t) }
+  }, [q, open])
+  const seek = typed && itemWords(q).length > 0
+  const ready = items.q === q
+  const its = seek && ready ? items.list : []
+  const found = !cases ? [] : typed ? findCases(cases, q) : recentCases().map((id) => cases.find((c) => c.id === id)).filter(Boolean)
+  const list = [...found, ...its]
+  const go = (c) => {
+    close(); input.current?.blur()
+    location.hash = c.case_id ? `#/case/${encodeURIComponent(c.case_id)}?item=${c.id}${c.unit === '機電' ? '&u=機電' : ''}` : `#/case/${encodeURIComponent(c.id)}`
+  }
   const onKey = (e) => {
     if (e.nativeEvent.isComposing) return // 注音選字時的 Enter 不算
     if (e.key === 'Escape') { close(); input.current?.blur() }
@@ -47,24 +68,27 @@ export default function CaseFinder() {
   }
   return (
     <div className={`find${open ? ' open' : ''}`} ref={wrap} onBlur={(e) => { if (e.relatedTarget && !wrap.current.contains(e.relatedTarget)) close() }}>
-      <button type="button" className="iconbtn find-btn" aria-label="找案件" aria-expanded={open} onClick={() => (open ? close() : show())}>
+      <button type="button" className="iconbtn find-btn" aria-label="找案件、項目" aria-expanded={open} onClick={() => (open ? close() : show())}>
         <Icon><circle cx="11" cy="11" r="7" /><path d="M16.5 16.5L21 21" /></Icon>
       </button>
       <div className="find-box">
         <span className="find-ic"><Icon><circle cx="11" cy="11" r="7" /><path d="M16.5 16.5L21 21" /></Icon></span>
-        <input ref={input} type="search" role="combobox" aria-label="找案件" aria-expanded={open} aria-controls="find-list" aria-activedescendant={open && list[at] ? `find-${at}` : undefined}
-          placeholder={window.matchMedia('(min-width: 1200px)').matches ? '找案件（按 / ）' : '輸入案名或案號'} autoComplete="off" spellCheck={false} value={q} onFocus={show} onKeyDown={onKey} onChange={(e) => { setQ(e.target.value); setAt(0) }} />
+        <input ref={input} type="search" role="combobox" aria-label="找案件、項目" aria-expanded={open} aria-controls="find-list" aria-activedescendant={open && list[at] ? `find-${at}` : undefined}
+          placeholder={window.matchMedia('(min-width: 1200px)').matches ? '找案件、項目（按 / ）' : '輸入案名、案號或項目'} autoComplete="off" spellCheck={false} value={q} onFocus={show} onKeyDown={onKey} onChange={(e) => { setQ(e.target.value); setAt(0) }} />
         {open && (
           <div className="find-pop">
             {err ? <p className="err">{err}</p> : !cases ? <p className="muted">讀取案件中…</p>
-              : list.length === 0 ? <p className="muted">{typed ? '找不到符合的案件' : '輸入案名或案號'}</p> : <>
+              : list.length === 0 ? <p className="muted">{!typed ? '輸入案名、案號或項目' : seek && !ready ? '搜尋中…' : '找不到符合的案件或項目'}</p> : <>
                 {!typed && <p className="muted">最近看過</p>}
-                <ul id="find-list" role="listbox" aria-label="案件">
+                <ul id="find-list" role="listbox" aria-label="案件與項目">
                   {list.map((c, i) => (
-                    <li key={c.id} id={`find-${i}`} role="option" aria-selected={i === at} onPointerDown={(e) => e.preventDefault()} onClick={() => go(c)}>
-                      <b>{c.name}</b><span className="muted">{c.id}・{c.company}{c.closed ? '・已結案' : ''}</span>
+                    <li key={c.case_id ? `i${c.id}` : c.id} className={i === found.length && i > 0 ? 'sep' : undefined} id={`find-${i}`} role="option" aria-selected={i === at} onPointerDown={(e) => e.preventDefault()} onClick={() => go(c)}>
+                      <b>{c.name}</b><span className="muted">{c.case_id ? `${c.case_name}・${c.unit}・${c.bill_date ? '已請款' : '未請款'}` : `${c.id}・${c.company}`}{c.closed ? '・已結案' : ''}</span>
                     </li>))}
-                </ul></>}
+                </ul>
+                {seek && !ready && <p className="muted">搜尋項目中…</p>}
+                {its.length === 20 && <p className="muted">項目只列前 20 筆，可以加打案名，例如「案名 屋頂」</p>}
+                {seek && ready && items.err && <p className="err">讀不到項目，請再試一次</p>}</>}
           </div>)}
       </div>
     </div>

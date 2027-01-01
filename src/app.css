@@ -666,6 +666,7 @@ main a{color:var(--link)}
 .find-pop ul{margin:0;padding:0;list-style:none}
 .find-pop li{display:grid;padding:8px 12px;border-top:1px solid var(--line);font-size:16px;line-height:24px;cursor:pointer}
 .find-pop ul:first-child li:first-child{border-top:0}
+.find-pop li.sep{margin-top:6px;border-top:1px solid var(--line);border-radius:0 0 var(--radius-control) var(--radius-control)}
 .find-pop li[aria-selected=true],.find-pop li:hover{background:var(--brand-blue-tint)}
 [data-theme=dark] .find-pop{--surface:#2f2f2c}
 .nav-ic{display:none}
