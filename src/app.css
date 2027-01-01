@@ -2,7 +2,8 @@
    斷點：899px 以下手機排法，900px 以上電腦排法 */
 
 /* ---------- 基本 ---------- */
-html{touch-action:manipulation}
+/* iPhone 會自動放大寬區塊裡的字，關掉才會和設定的字級一致 */
+html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html,body{margin:0;background:var(--surface)}
 body.cz{min-height:100vh}
 h1{font-size:28px;line-height:40px;margin:0 0 var(--space-6)}
@@ -38,7 +39,15 @@ h3{font-size:18px;line-height:28px;margin:var(--space-6) 0 var(--space-2)}
 .cz-field textarea{width:100%;min-height:88px;padding:var(--space-2) var(--space-3);border:1px solid var(--control);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:400 16px/28px var(--font-sans)}
 .cz-field textarea[aria-invalid=true],.cz-field select[aria-invalid=true]{border:2px solid var(--danger)}
 select{padding:0 var(--space-3);border:1px solid var(--control);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:400 16px var(--font-sans)}
-input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--link)}
+/* iPhone 的下拉選單、搜尋框、勾選框預設是系統外觀，不理會設定的高度和底色；一律改用自己的外觀，各裝置才會對齊 */
+select{-webkit-appearance:none;appearance:none}
+select:disabled{opacity:.6}
+input[type=search]{-webkit-appearance:none;appearance:none;box-sizing:border-box}
+input[type=checkbox],input[type=radio]{-webkit-appearance:none;appearance:none;flex:none;width:20px;height:20px;margin:0;border:1px solid var(--control);border-radius:var(--radius-control);background:var(--surface) center/16px no-repeat;cursor:pointer}
+input[type=radio]{border-radius:50%}
+input[type=checkbox]:checked{border-color:var(--brand-blue);background-color:var(--brand-blue);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.5'%3E%3Cpath d='M3 8.5l3.2 3.2L13 5'/%3E%3C/svg%3E")}
+input[type=radio]:checked{border:6px solid var(--brand-blue)}
+input[type=checkbox]:disabled,input[type=radio]:disabled{opacity:.5;cursor:not-allowed}
 .money{text-align:right;font-variant-numeric:tabular-nums}
 .cz-field .inline{position:relative}
 .cz-field input.date-pick,.date-pick{position:absolute;right:0;bottom:0;opacity:0;width:1px;min-width:0;max-width:1px;height:1px;padding:0;border:0;pointer-events:none}
@@ -476,10 +485,10 @@ fieldset.cz-field legend{padding:0;margin-bottom:4px;font-size:14px;line-height:
 .f-line{margin:4px 0;font-size:14px}
 .owners>div{display:grid;grid-template-columns:minmax(110px,1fr) 1fr 1fr;gap:4px 12px;align-items:end;padding:8px 0;border-bottom:1px solid var(--line)}
 .owners label{font-size:13px;color:var(--brand-grey)}.owners select{display:block;width:100%;min-height:44px;font:inherit;font-size:16px;color:var(--ink);background:var(--surface);border:1px solid var(--control);border-radius:var(--radius-control)}
-.paper{overflow-x:auto}.paper-in{min-width:1200px}.paper h2{font-size:17px;line-height:26px;margin:18px 0 6px}
+.rp-wrap{overflow-x:auto}.paper h2{font-size:17px;line-height:26px;margin:18px 0 6px}
 .rp-hd{background:#0b5394;color:#fff;text-align:center;font-weight:700;font-size:20px;line-height:28px;padding:8px}
 .rp-k{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 24px;padding:10px 0;font-size:15px;font-variant-numeric:tabular-nums}
-.rp{width:100%;border-collapse:collapse;font-size:13px;line-height:19px}.rp th{background:#0b5394;color:#fff;text-align:center;white-space:pre-line}
+.rp{width:100%;min-width:1200px;border-collapse:collapse;font-size:13px;line-height:19px}.rp th{background:#0b5394;color:#fff;text-align:center;white-space:pre-line}
 .rp th,.rp td{border:1px solid var(--line);padding:5px 7px}.rp td.c{text-align:center;white-space:nowrap}.rp td.r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .rp tr.b td{font-weight:700}.rp tr.w td{background:var(--surface-muted)}.paper .red{color:var(--danger)}.rp td:nth-child(2){min-width:190px}.rp td.note{min-width:180px}
 @media (max-width:899px){
@@ -490,7 +499,20 @@ fieldset.cz-field legend{padding:0;margin-bottom:4px;font-size:14px;line-height:
   .cbody{padding:0 0 16px}.cbody .it{grid-template-columns:28px 1fr auto}.cbody .it>:nth-child(n+4){grid-column:2/-1}
   .al{flex-direction:column}.al-act{align-items:stretch}
   .owners>div{grid-template-columns:1fr 1fr}.owners b{grid-column:1/-1}
-  .rp-k{grid-template-columns:1fr}.rp-hd{text-align:left;font-size:17px}
+  .rp-hd{text-align:left;font-size:17px}
+  .rp-k{grid-template-columns:1fr;gap:0}.rp-k span{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}
+  /* 追蹤表主要在電腦上用；手機改成一項一塊，不用左右捲 */
+  .rp-wrap{overflow:visible;border-top:2px solid var(--ink)}
+  .rp{min-width:0;font-size:15px;line-height:22px}
+  .rp,.rp tbody{display:block}.rp thead,.rp td:empty{display:none}
+  .rp tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 16px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .rp td,.rp td:nth-child(2),.rp td.note{min-width:0;padding:0;border:0;background:none}
+  .rp td.c,.rp td.r{text-align:left;white-space:normal}
+  .rp td.case{grid-column:1/-1;margin:6px 0 2px;font-size:17px;line-height:26px;font-weight:700}
+  .rp td.r{text-align:right;font-weight:700}
+  .rp td.note,.rp td[colspan]{grid-column:1/-1}
+  .rp td[data-l]::before{content:attr(data-l) "　";color:var(--brand-grey);font-size:13px;font-weight:400}
+  .rp tr.w,.rp tr.w td{background:var(--surface-muted)}.rp tr.w{padding:10px 12px}
 }
 /* 上下相疊的欄位固定留間距：欄位下方沒有說明文字時，下一欄的標題才不會貼到上面的框 */
 :is(.dlg-body,.batch-row,.nc-sub,.nc-sec,.nc-card)>:is(.cz-field,.grid2,.rcpt-grid,.seg)+:is(.cz-field,.grid2){margin-top:var(--space-4)}
@@ -581,7 +603,7 @@ fieldset.cz-field legend{padding:0;margin-bottom:4px;font-size:14px;line-height:
 
 /* 存檔提示：浮在畫面下方，避開手機底部選單和批次列 */
 .toast-at{position:fixed;left:0;right:0;bottom:24px;z-index:60;display:flex;justify-content:center;padding:0 16px;pointer-events:none}
-.toast{display:flex;align-items:center;gap:16px;max-width:560px;padding:4px 8px 4px 16px;border-radius:var(--radius-control);background:var(--toast);color:var(--on-toast);font-size:15px;line-height:22px;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.28);pointer-events:auto}
+.toast{display:flex;align-items:center;gap:16px;max-width:560px;padding:4px 8px 4px 16px;border-radius:var(--radius-control);background:var(--toast);color:var(--on-toast);font-size:15px;line-height:22px;font-weight:700;pointer-events:auto}
 .toast .linkbtn{flex:none;min-height:44px;padding:0 8px;color:inherit;font-size:14px}
 .toast.bad{background:var(--danger-tint);color:var(--danger);border:2px solid var(--danger)}
 body:has(.batch-bar) .toast-at{bottom:96px}
@@ -611,6 +633,7 @@ main a{color:var(--link)}
 /* ---------- 切換鈕：全站同一種（相連、選中深底） ---------- */
 .seg{display:flex;width:fit-content;max-width:100%;margin:var(--space-2) 0;border:1px solid var(--control);border-radius:var(--radius-control);overflow:hidden}
 .seg .cz-btn{min-height:44px;min-width:88px;padding:0 16px;border:0;border-radius:0;font-size:14px;line-height:20px;font-weight:700}
+.seg .cz-btn.cz-btn,.seg .cz-btn.cz-btn--sm{min-height:42px}
 .seg .cz-btn+.cz-btn{border-left:1px solid var(--control)}
 .seg .cz-btn[aria-pressed=true]{background:var(--pressed);color:var(--on-pressed)}
 .seg .cz-btn:focus-visible{outline-offset:-4px}
@@ -632,8 +655,9 @@ main a{color:var(--link)}
 /* ---------- 找案件 ---------- */
 .find{position:relative;display:flex;align-items:center}
 .find-box{position:relative}
-.find-box input{width:200px;min-height:44px;padding:0 12px;border:1px solid var(--control);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:400 15px/24px var(--font-sans)}
-.find-pop{position:absolute;right:0;top:calc(100% + 4px);z-index:40;width:320px;max-height:60vh;overflow:auto;border:1px solid var(--control);border-radius:var(--radius-control);background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.16)}
+.find-ic{position:absolute;left:10px;top:50%;height:20px;transform:translateY(-50%);color:var(--brand-grey);pointer-events:none}.find-ic svg{width:20px;height:20px}
+.find-box input{width:210px;min-height:44px;padding:0 8px 0 38px;border:1px solid var(--control);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:400 15px/24px var(--font-sans)}
+.find-pop{position:absolute;right:0;top:calc(100% + 4px);z-index:40;width:320px;max-height:60vh;overflow:auto;border:1px solid var(--control);border-radius:var(--radius-control);background:var(--surface)}
 .find-pop p{margin:0;padding:10px 12px}
 .find-pop ul{margin:0;padding:0;list-style:none}
 .find-pop li{display:grid;padding:8px 12px;border-top:1px solid var(--line);font-size:16px;line-height:24px;cursor:pointer}
@@ -659,8 +683,8 @@ main a{color:var(--link)}
 @media screen and (min-width:900px){
   .cz-header{position:sticky;top:0;z-index:25}
   .cz-header nav{overflow:visible}
-  .cz-tablewrap.fit,.paper.fit{overflow:visible}
-  .fit>.cz-table thead th,.paper.fit .rp thead th{position:sticky;top:var(--stick,var(--hd-h));z-index:5}
+  .cz-tablewrap.fit,.rp-wrap.fit{overflow:visible}
+  .fit>.cz-table thead th,.rp-wrap.fit .rp thead th{position:sticky;top:var(--stick,var(--hd-h));z-index:5}
   .fit>.cz-table thead th{box-shadow:inset 0 -1px var(--line)}
   .fit>.cz-table thead th:first-child{z-index:6}
   .dlg{--stick:0px}
@@ -692,13 +716,13 @@ main a{color:var(--link)}
   .more-btn{display:inline-flex}
   .cases-hd .more-btn{min-height:44px;padding:0 12px;font-size:14px}
   .more-in{display:none}
-  .more-in.open{display:grid;gap:8px;position:absolute;right:0;top:calc(100% + 4px);z-index:18;width:max-content;min-width:200px;padding:8px;border:1px solid var(--control);border-radius:var(--radius-control);background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.16)}
+  .more-in.open{display:grid;gap:8px;position:absolute;right:0;top:calc(100% + 4px);z-index:18;width:max-content;min-width:200px;padding:8px;border:1px solid var(--control);border-radius:var(--radius-control);background:var(--surface)}
   .more-in .cz-btn{width:100%}
 
   .toolbar.steps{grid-template-columns:44px minmax(0,1fr) 44px auto}
   .toolbar.steps.two{grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) 44px auto}
   .toolbar.steps>.cz-field,.toolbar.steps>.cz-field:only-of-type{grid-column:auto;order:1}
-  .toolbar.steps select{width:100%;padding:0 6px}
+  .toolbar.steps select{width:100%;padding:0 26px 0 8px;background-position:right 14px center,right 8px center}
   .toolbar .step{padding:0;font-size:24px}.toolbar .step .mob-only{line-height:1}
   .toolbar .step.prev{order:0}.toolbar .step.next{order:2}
   .toolbar.steps>.more{order:3}.toolbar .more-btn{min-height:52px;padding:0 12px}
@@ -716,3 +740,10 @@ main a{color:var(--link)}
   .cases-t .pg>.muted{grid-area:3/1;font-size:14px;line-height:22px}
   .stack .cases-t td.nx{grid-area:3/2;color:var(--brand-grey);font-size:14px;line-height:22px;white-space:nowrap}
 }
+
+/* 並排的重點數字：標題與數字各自對齊 */
+.cz-focus b{line-height:40px}
+/* 下拉箭頭：放最後，才不會被前面各處的底色設定蓋掉 */
+select,.cz-field select,.filters select,.owners select{padding-right:32px;background-image:linear-gradient(45deg,transparent 50%,var(--ink) 50%),linear-gradient(135deg,var(--ink) 50%,transparent 50%);background-size:6px 6px;background-position:right 18px center,right 12px center;background-repeat:no-repeat}
+/* iPhone 點到小於 16px 的欄位會自動放大畫面 */
+@media (max-width:899px){select,.filters select,.nc-rows input{font-size:16px}}

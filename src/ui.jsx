@@ -258,9 +258,9 @@ export function useFitTables() {
     off.current?.(); off.current = null
     if (!el || !window.ResizeObserver) return
     const fit = (x) => x.classList.toggle('fit', x.scrollWidth <= x.clientWidth + 1)
-    const ro = new ResizeObserver((es) => es.forEach((e) => fit(e.target.closest('.cz-tablewrap,.paper'))))
+    const ro = new ResizeObserver((es) => es.forEach((e) => fit(e.target.closest('.cz-tablewrap,.rp-wrap'))))
     const seen = new WeakSet()
-    const scan = () => el.querySelectorAll('.cz-tablewrap,.paper').forEach((x) => {
+    const scan = () => el.querySelectorAll('.cz-tablewrap,.rp-wrap').forEach((x) => {
       if (seen.has(x)) return
       seen.add(x); ro.observe(x); if (x.firstElementChild) ro.observe(x.firstElementChild)
     })

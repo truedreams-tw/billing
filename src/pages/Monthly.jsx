@@ -51,7 +51,7 @@ export default function Monthly({ params }) {
         <button type="button" className="cz-btn cz-btn--primary" disabled={busy} onClick={exportX}>{busy ? '產生中…' : '匯出 Excel'}</button></More>
       </div>
       {xerr && <p className="err" role="alert">{xerr}</p>}
-      <p className="muted no-print">兩種產出擇一：「列印／存成 PDF」會印土建和機電兩份；「匯出 Excel」版面同原月表、圖表是 Excel 圖表可再編輯。已結帳月份用月表凍結數字，{ymText(nowYm())}起即時計算；請款依{data.basis}歸月，自建案與不計營業額的「其它」不列入。</p>
+      <p className="muted no-print">已結帳月份用月表凍結數字，{ymText(nowYm())}起即時計算；請款依{data.basis}歸月，自建案與不計營業額的「其它」不列入。</p>
       <div className="seg m-tabs no-print" role="tablist" aria-label="土建或機電">
         {UNITS.map((u) => <button key={u} type="button" role="tab" id={`m-tab-${u}`} aria-controls={`m-${u}`} className="cz-btn cz-btn--sm" aria-selected={unit === u} aria-pressed={unit === u} onClick={() => setUnit(u)}>{u}</button>)}
       </div>
