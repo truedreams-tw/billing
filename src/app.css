@@ -475,7 +475,8 @@ fieldset.cz-field legend{padding:0;margin-bottom:4px;font-size:14px;line-height:
 .cgrp .ar{transition:transform .15s}.cgrp>button[aria-expanded=true] .ar{transform:rotate(90deg)}
 .cgrp .r{text-align:right;font-variant-numeric:tabular-nums}
 .cbody{padding:4px 12px 20px 48px}
-.cbody .it{display:grid;grid-template-columns:28px minmax(0,1fr) 120px 120px minmax(0,240px);gap:4px 12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:22px;align-items:center;font-weight:400;cursor:pointer}
+.cbody .it .nt{display:block;overflow-wrap:anywhere}
+.cbody .it{display:grid;grid-template-columns:28px minmax(0,1fr) 120px 120px minmax(0,1.2fr);gap:4px 12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:22px;align-items:center;font-weight:400;cursor:pointer}
 .ans{display:grid;gap:12px;justify-items:start;margin-top:14px;padding:14px;background:var(--brand-blue-tint)}.ans p{margin:0}.ans .cz-field{margin:0;width:min(420px,100%)}
 .ans-d{display:grid;gap:16px}.grp{display:flex;flex-wrap:wrap;gap:8px}
 .grp .cz-btn[aria-pressed=true]{background:var(--pressed);border-color:var(--pressed-line);color:var(--on-pressed)}

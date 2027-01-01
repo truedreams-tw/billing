@@ -58,6 +58,11 @@ test('本週異常：可請未請的不再算進落差；落差每案一列；�
   assert.deepEqual(al.map((a) => [a.kind, a.n, a.amt, a.days, a.on]), [['可請未請', 1, 100, 68, false], ['進度落差過大', 2, 200, 362, true], ['過期未收', 1, 50, 9, false]])
   assert.equal(al[1].reason, '缺工')
 })
+test('比對週報寫的備註不算承辦填的原因，追蹤表備註照樣有', () => {
+  const go = (note) => { const rs = trackRows([it(1, { forecast_date: '2026-01-01', tracking_note: note })], cases, T); const a = alertRows(rs, [], T)[0]; return [a.reason, a.full, reportRows(rs, T)[0].note] }
+  assert.deepEqual(go('12/31週報：使照排隊中；待工地給日期'), ['', false, '12/31週報：使照排隊中；待工地給日期'])
+  assert.equal(go('等使照')[0], '等使照')
+})
 test('進度落差過大：分開填就每筆一列，各有原因、日期與列入', () => {
   const k = { kind: '進度落差過大', case_id: 'A' }
   assert.equal(alertRows(rows, [], T).find((a) => a.kind === k.kind).multi, true)

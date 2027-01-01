@@ -11,6 +11,9 @@ const uniq = (xs) => [...new Set(xs.filter(Boolean))]
 const roc = (d) => (d ? `${Number(d.slice(0, 4)) - 1911}/${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : '')
 export const tsDay = (ts) => (ts ? new Date(ts).toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }) : '')
 
+// 比對工地週報時寫進追蹤備註的說明，例如「12/31週報：…」，不是承辦填的
+export const fromWeekly = (note) => /^\d{1,2}\/\d{1,2}週報：/.test(note || '')
+
 // 工務會議每週四。開會當天算「這次」，隔天起算下一次
 export function meetings(today) {
   const next = addDays(today, (4 - new Date(`${today}T00:00:00`).getDay() + 7) % 7)
@@ -110,7 +113,7 @@ export function alertRows(rows, saved, today) {
     const ds = xs.map((r) => (recv ? r.latest_receipt_date : r.plan)).map((d) => (d >= today ? d : null))
     const known = uniq(ds).sort()
     const multi = !item && xs.length > 1
-    const reason = (recv ? x.receipt_reason : saidWhy || uniq(xs.map((r) => r.note)).join('；')) || ''
+    const reason = (recv ? x.receipt_reason : saidWhy || uniq(xs.map((r) => (fromWeekly(r.note) ? '' : r.note))).join('；')) || '' // 週報的說明不算承辦填的原因
     // 一起填的只要有原因就算填完；日期由各筆自動帶入
     return { ...a, multi, split: item && kind === '進度落差過大', reason,
       date: multi ? null : ds[0], when: dateText(known, ds.filter((d) => !d).length), full: !!reason && (multi || !!ds[0]), on: ss.some((r) => r.included_for === next) }

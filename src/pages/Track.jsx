@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { sb, fetchAll, money, fmtDate, fmtMD, todayISO, replaceQuery, runOp, newOpId } from '../lib.js'
 import { Loading, LoadError, useLoad, H1, useAsk, Toast, useKept } from '../ui.jsx'
 import { entryItems } from '../pz.js'
-import { meetings, trackRows, alertRows, alertKey, tsDay, ALERTS } from '../track.js'
+import { meetings, trackRows, alertRows, alertKey, tsDay, fromWeekly, ALERTS } from '../track.js'
 import { ReplyForm, ReplyDialog, AlertDialog, TrackersDialog } from './trackParts.jsx'
 import TrackReport from './TrackReport.jsx'
 
@@ -64,10 +64,10 @@ export default function Track({ profile, params }) {
   const shownIds = new Set(shown.flatMap((r) => r.ids))
   const al = als.filter((a) => a.ids.some((id) => shownIds.has(id)))
   // 現場參考：這個項目最近的工地回報或週報，沒有就用整案說明
-  const refOf = (r) => {
+  const refOf = (r, own) => { // own：只看這個項目自己的，不用整案說明
     const s = reports.find((x) => r.ids.includes(x.item_id))
     if (s) return `${fmtMD(tsDay(s.created_at))} 工地回報（${s.reporter_name}）：${s.status}${s.new_date ? ` ${fmtDate(s.new_date)}` : ''}${s.reason ? `，${s.reason}` : ''}`
-    const x = refs.find((y) => r.ids.includes(y.item_id)) || refs.find((y) => !y.item_id && y.case_id === r.case_id && (!y.unit || y.unit === r.ou))
+    const x = refs.find((y) => r.ids.includes(y.item_id)) || refs.find((y) => !own && !y.item_id && y.case_id === r.case_id && (!y.unit || y.unit === r.ou))
     return x ? `${fmtMD(x.report_date)} 週報：${x.note}` : ''
   }
   const answer = async (a, yes, done) => {
@@ -162,7 +162,7 @@ function List({ rows, k, today, canEdit, refOf, onReply, onAlert }) {
         <tbody key={`${g[0].case_id}|${g[0].ou}`}>
           <tr className="case-h"><td colSpan={6}><b>{g[0].case_name}</b><Who r={g[0]} /><span>{g.length} 筆 {money(g.reduce((s, r) => s + r.amt, 0))}</span></td></tr>
           {g.map((r) => {
-            const ref = refOf(r)
+            const ref = !fromWeekly(r.note) && refOf(r) // 備註就是週報說明時，不再重複列現場參考
             const n = isA && r.plan ? Math.round((new Date(r.plan) - new Date(today)) / 864e5) : null
             return (
               <tr key={r.id}>
@@ -188,7 +188,7 @@ function CaseGroup({ g, manager, today, canEdit, refOf, onSaved }) {
   const [sel, setSel] = useState(() => new Set())
   const x = g[0]
   const done = g.filter((r) => r.done).length
-  const refs = [...new Set(g.map(refOf).filter(Boolean))]
+  const refs = [...new Set(g.map((r) => refOf(r)).filter(Boolean))]
   const first = g.map((r) => r.plan).sort()[0]
   const pick = (id, on) => setSel((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n })
   const picked = g.filter((r) => sel.has(r.id))
@@ -204,10 +204,11 @@ function CaseGroup({ g, manager, today, canEdit, refOf, onSaved }) {
       {open && (
         <div className="cbody">
           {canEdit && <label className="it"><input type="checkbox" checked={sel.size === g.length} onChange={(e) => setSel(new Set(e.target.checked ? g.map((r) => r.id) : []))} /><b>全選</b></label>}
-          {g.map((r) => (
+          {g.map((r) => { const ref = !fromWeekly(r.note) && refOf(r, true); return (
             <label className="it" key={r.id}>{canEdit ? <input type="checkbox" checked={sel.has(r.id)} onChange={(e) => pick(r.id, e.target.checked)} /> : <span />}
               <span>{r.name}{r.tag && <> <span className="cz-tag">{r.tag}</span></>}</span><span className="r">{money(r.amt)}</span><span>原定 {fmtDate(r.plan)}</span>
-              <span>{r.track_state === '暫時無法' ? <><span className={`cz-tag cz-tag--${r.done ? 'warning' : 'muted'}`}>{r.done ? '本週已回' : `${fmtMD(tsDay(r.track_at))} 回覆`}</span> {r.note}</> : <span className="muted">過期 {Math.round((new Date(today) - new Date(r.plan)) / 864e5)} 天</span>}</span></label>))}
+              <span>{r.track_state === '暫時無法' ? <span className={`cz-tag cz-tag--${r.done ? 'warning' : 'muted'}`}>{r.done ? '本週已回' : `${fmtMD(tsDay(r.track_at))} 回覆`}</span> : <span className="muted">過期 {Math.round((new Date(today) - new Date(r.plan)) / 864e5)} 天</span>}
+                {r.note && <span className="nt">{r.note}</span>}{ref && <span className="nt muted">現場參考 {ref}</span>}</span></label>) })}
           {canEdit && <ReplyForm rows={picked} onSaved={(t) => { setSel(new Set()); onSaved(t) }} />}
         </div>)}
     </div>
