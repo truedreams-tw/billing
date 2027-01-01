@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { isBlankTable, mergeTables, importNotice, joinPages } from './ratioTables.js'
+import { isBlankTable, mergeTables, importNotice, joinPages, monthOf, fillMonths } from './ratioTables.js'
 
 const row = (o = {}) => ({ name: '', ratioT: '', amount: null, forecast: null, note: '', ...o })
 const blank = (o = {}) => ({ title: '', use: '', tax: '', civ: null, mep: null, pz: null, from: '', warns: [], rows: [row(), row(), row()], ...o })
@@ -54,4 +54,18 @@ test('不同的比例表不會接在一起', () => {
   assert.equal(joinPages([part(4, 0.2, { closed: true }), part(1, 0.2)]).length, 2) // 前一張有合計列
   assert.equal(joinPages([part(4, 0.2), part(1, 0.2, { contract: { 全: 900 } })]).length, 2)
   assert.equal(joinPages([part(4, 0.2, { unit: '土建' }), part(1, 0.2, { unit: '機電' })]).length, 2)
+})
+
+test('只認得有年份的年月', () => {
+  assert.equal(monthOf('預計日期：116/01'), '2027-01'); assert.equal(monthOf('預計日期：116年2月'), '2027-02'); assert.equal(monthOf('預計日期：2027-12'), '2027-12')
+  for (const s of ['預計日期：12/05', '預計日期：116/13', '預計日期：取得使照後', '116/01', '', null]) assert.equal(monthOf(s), null)
+})
+test('年月整張表帶入：當月、前月、不帶入可以改選，自己填的不動', () => {
+  const rows = [row({ note: '預計日期：116/01' }), row({ note: '預計日期：117/02' }), row({ note: '預計日期：116/03', forecast: '2027-03-05' }), row({ note: '預計日期：116/03', dateBad: true }), row({ name: '無日期' })]
+  const f = (xs) => xs.map((r) => r.forecast)
+  const a = fillMonths(rows, '當月'); assert.deepEqual(f(a), ['2027-01-31', '2028-02-29', '2027-03-05', null, null])
+  a[0].note = '' // 改掉備註後仍可改選
+  const b = fillMonths(a, '前月'); assert.deepEqual(f(b), ['2026-12-31', '2028-01-31', '2027-03-05', null, null])
+  b[1].forecast = '2028-01-20'
+  assert.deepEqual(f(fillMonths(b, '不帶入')), [null, '2028-01-20', '2027-03-05', null, null])
 })

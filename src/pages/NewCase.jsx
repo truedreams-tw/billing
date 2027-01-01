@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { sb, money, pct, fmtDate, parseDateInput } from '../lib.js'
+import { sb, money, pct, fmtDate, parseDateInput, todayISO } from '../lib.js'
 import { TextField, MoneyField, useAsk, H1, jumpToError, BackLink } from '../ui.jsx'
 import { COMPANIES } from '../rules.js'
 import { useOp, SaveButtons, parsePct, pctText } from './caseParts.jsx'
 import { parsePaste, TAX_RATE } from '../ratioSheet.js'
 import { readRatioFile } from '../readSheet.js'
-import { isBlankTable, mergeTables, importNotice } from '../ratioTables.js'
+import { isBlankTable, mergeTables, importNotice, monthOf, rowMonth, fillMonths } from '../ratioTables.js'
 
 // 新增案件：上傳付款比例表（Excel／文字型 PDF）→ 帶入 → 核對修改 → 整案一次建立。
 // 檔案只在瀏覽器裡讀，不上傳；送進資料庫的只有畫面上核對過的內容，金額一律換成含稅。
@@ -25,7 +25,7 @@ function fromParsed(t, base, file = true) {
   return {
     ...emptyTable(), use, civ: use === '共用' ? c.土建 : use === '機電' ? null : all, mep: use === '共用' ? c.機電 : use === '機電' ? all : null,
     kind: t.pingzhuan ? '平轉' : '主約', ...(t.pingzhuan ? { use: '機電', civ: null, mep: all } : {}),
-    rows: t.rows.map((r) => ({ k: nk(), name: r.name, ratioT: pctText(r.ratio), amount: r.amount, forecast: r.forecast, note: r.note })),
+    rows: t.rows.map((r) => ({ k: nk(), name: r.name, ratioT: pctText(r.ratio), amount: r.amount, forecast: r.forecast, note: r.note, month: monthOf(r.note) })), dateCol: t.dateCol,
     from: [base, t.sheet].filter(Boolean).join('／'), hint: t.tax, warns: t.warns, skipped: t.skipped, file, sig: JSON.stringify([t.unit, t.contract, t.rows]),
   }
 }
@@ -340,6 +340,7 @@ export function TableCard({ t, no, f, probs, tried, hint, set, onRemove, kinds =
       {t.kind === '主約' && (t.use === '機電' || t.use === '共用') && <label className="check"><input type="checkbox" checked={t.hasPz} onChange={(e) => set({ hasPz: e.target.checked })} /> 機電有平轉合約，期別和比例相同、金額不同（同事只登機電，平轉自動帶入）</label>}
       <label className="check"><input type="checkbox" checked={t.partial} onChange={(e) => set({ partial: e.target.checked })} /> 每期估驗後才知道金額，先不滿 100%，之後逐期新增</label>
 
+      <MonthFill t={t} set={set} />
       <div className="cz-tablewrap stack nc-rows">
         <table className="cz-table">
           <thead><tr><th className="nc-no">列</th><th>項目名稱</th><th className="num">比例（%）</th><th className="num">{t.use === '共用' ? '土建金額（含稅）' : '金額（含稅）'}</th>{t.use === '共用' && <th className="num">機電金額（含稅）</th>}<th>預估請款日</th><th><span className="sr-only">動作</span></th></tr></thead>
@@ -353,7 +354,7 @@ export function TableCard({ t, no, f, probs, tried, hint, set, onRemove, kinds =
                 <td className="num half" data-l="比例（%）"><input className="money nc-pct" inputMode="decimal" aria-label={`第 ${i + 1} 列比例`} aria-invalid={!!at[`ratio${r.k}`] || q === undefined || q <= 0 && q != null || q > 1} value={r.ratioT} onChange={(e) => setRow(r.k, { ratioT: e.target.value })} /></td>
                 <td className="num half" data-l={t.use === '共用' ? '土建金額' : '金額'}>{q != null ? (base ? money(q * base) : '') : r.ratioT === '' ? <AmountCell row={i + 1} value={r.amount} onChange={(v) => setRow(r.k, { amount: v })} /> : ''}</td>
                 {t.use === '共用' && <td className="num half" data-l="機電金額">{q != null && mep ? money(q * mep) : ''}</td>}
-                <td className="half" data-l="預估請款日"><DateCell row={i + 1} value={r.forecast} onChange={(d, bad) => setRow(r.k, { forecast: d, dateBad: bad })} /></td>
+                <td className="half" data-l="預估請款日"><DateCell key={r.auto || ''} row={i + 1} value={r.forecast} onChange={(d, bad) => setRow(r.k, { forecast: d, dateBad: bad })} /></td>
                 <td className="nc-act">{!r.note && !r.noteOpen && <button type="button" className="linkbtn" onClick={() => setRow(r.k, { noteOpen: true, noteNew: true })}>加備註</button>}<button type="button" className="linkbtn" onClick={() => insert(i)}>下方加列</button><button type="button" className="linkbtn danger-link" onClick={() => set({ rows: t.rows.filter((x) => x.k !== r.k) })}>刪除</button></td>
               </tr>
             )
@@ -368,6 +369,24 @@ export function TableCard({ t, no, f, probs, tried, hint, set, onRemove, kinds =
         ? <ul className={`nc-probs${tried ? ' bad' : ''}`}>{probs.slice(0, 8).map(([, m], i) => <li key={i}>{m}</li>)}{probs.length > 8 && <li>還有 {probs.length - 8} 個</li>}</ul>
         : <p className="ok-line">這張表檢核通過</p>}
     </div>
+  )
+}
+
+// 日期只寫年月：不知道是付款還是請款，讓使用者整張表選一次
+const MONTHS = [['當月', '當月最後一天'], ['前月', '前一個月最後一天'], ['不帶入', '不帶入']]
+function MonthFill({ t, set }) {
+  const ms = t.rows.filter(rowMonth)
+  if (!ms.length) return null
+  const n = ms.filter((r) => r.auto && r.forecast === r.auto)
+  const past = n.filter((r) => r.auto < todayISO()).length
+  return (
+    <fieldset className="cz-field nc-tax nc-month">
+      <legend>{t.dateCol ? `比例表的「${t.dateCol}」` : '比例表的日期'}只寫年月（{ms.length} 列），預估請款日要怎麼帶入</legend>
+      <div className="seg" role="group" aria-label="預估請款日帶入方式">
+        {MONTHS.map(([v, l]) => <button key={v} type="button" className="cz-btn cz-btn--sm" aria-pressed={t.monthFill === v} onClick={() => set({ monthFill: v, rows: fillMonths(t.rows, v) })}>{l}</button>)}
+      </div>
+      <p className="cz-hint">{n.length ? `已帶入 ${n.length} 列，每列都可以再改。${past ? `其中 ${past} 列的日期已經過了，請核對。` : ''}` : '寫的是請款日就選當月；是付款日、請款會早一個月，就選前一個月。自己填過的日期不會被改。'}</p>
+    </fieldset>
   )
 }
 
