@@ -77,7 +77,7 @@ export default function Weekly({ params, profile }) {
   const exp = <button type="button" className="cz-btn cz-btn--primary" disabled={busyX || st.loading} onClick={exportX}>{busyX ? '產生中…' : '匯出 Excel'}</button>
   return (
     <>
-      <PageTitle help={isAdmin ? 'm-weekly' : undefined} doc="週表">週表 {fmtDate(mon)}～{fmtDate(sun)}</PageTitle>
+      <PageTitle help={isAdmin ? 'm-weekly' : undefined} doc="週表"><span className="wk-h">週表 {fmtDate(mon)}～<span className="mob-hide">{fmtDate(sun)}</span><span className="mob-only">{fmtMD(sun)}</span></span></PageTitle>
       <div className="toolbar steps">
         <DateField label="選擇週內任一天" value={day} onChange={(v) => v && setDay(v)} />
         <Step dir="prev" label="上一週" onClick={() => setDay(addDays(mon, -7))} />

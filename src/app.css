@@ -50,7 +50,10 @@ input[type=radio]:checked{border:6px solid var(--brand-blue)}
 input[type=checkbox]:disabled,input[type=radio]:disabled{opacity:.5;cursor:not-allowed}
 .money{text-align:right;font-variant-numeric:tabular-nums}
 .cz-field .inline{position:relative}
-.cz-field input.date-pick,.date-pick{position:absolute;right:0;bottom:0;opacity:0;width:1px;min-width:0;max-width:1px;height:1px;padding:0;border:0;pointer-events:none}
+.cal-wrap{position:relative;flex:none;display:flex}
+.cz-field input.date-pick{position:absolute;inset:0;z-index:1;width:100%;min-width:0;height:100%;min-height:0;margin:0;padding:0;border:0;opacity:0;font-size:16px;cursor:pointer}
+.date-pick::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}
+@media (hover:hover){.cal-wrap:hover .cal-btn{background:var(--surface-muted)}}
 .cz-btn{min-height:52px;padding:0 20px;font-size:16px;line-height:24px}
 .cz-btn.cal-btn{padding:0 12px}
 .cz-btn.cz-btn--sm{min-height:44px;padding:0 16px;font-size:14px;line-height:20px}
@@ -560,6 +563,8 @@ fieldset.cz-field legend{padding:0;margin-bottom:4px;font-size:14px;line-height:
 .mn-index li{margin:4px 0}
 @media (max-width:899px){
   .h1-row{margin-bottom:var(--space-4)}
+  /* 週表標題有日期範圍：手機縮小一點，維持一行 */
+  .h1-row .wk-h{font-size:clamp(20px,6.6vw,28px);white-space:nowrap}.h1-row:has(.wk-h){flex-wrap:nowrap;gap:12px}
   .mn{display:block}
   .mn-side{position:static;max-height:none;overflow:visible;margin-bottom:var(--space-6)}
   .mn-toc{display:none}
