@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { sb, money, pct, newOpId, runOp, checkOp, pgText, todayISO, fmtDate } from '../lib.js'
+import { opIds } from '../opId.js'
 import { Dialog, DateField, MoneyField, TextField, useAsk, useErrs } from '../ui.jsx'
 import { settled, isPaidUp, openAmount } from '../rules.js'
 import { invoiceView, isMirror, entryMepBlock, mirrorOf } from '../pz.js'
@@ -19,7 +20,8 @@ export function parsePct(t) {
 export const pctText = (r) => (r == null ? '' : String(Math.round(r * 1e8) / 1e6))
 
 export function useOp() {
-  const [op] = useState(newOpId)
+  // 每存好一次就換新的作業編號；同一個表單連續存第二筆時，才不會被當成重複送出而沒存進去
+  const [ids] = useState(() => opIds(newOpId))
   const [busy, setBusy] = useState(false)
   const { err, at, setErr, fail } = useErrs()
   const [unknown, setUnknown] = useState(false)
@@ -30,15 +32,15 @@ export function useOp() {
       const b = await runOp(fn, a, newOpId())
       if (!b.ok) { setBusy(false); setErr(b.error); return }
     }
-    const r = await runOp(fn, args, op)
+    const r = await runOp(fn, args, ids.cur())
     setBusy(false)
-    if (r.ok) onOk(r.data); else { setErr(r.error); setUnknown(!!r.unknown) }
+    if (r.ok) { ids.next(); onOk(r.data) } else { setErr(r.error); setUnknown(!!r.unknown) }
   }
   const recheck = async (onOk) => {
     setBusy(true)
-    const r = await checkOp(op)
+    const r = await checkOp(ids.cur())
     setBusy(false)
-    if (r.ok) onOk(r.data); else { setErr(r.error); setUnknown(!!r.unknown) }
+    if (r.ok) { ids.next(); onOk(r.data) } else { setErr(r.error); setUnknown(!!r.unknown) }
   }
   // 使用者一改內容就清掉上一次的錯誤（結果不明時保留，才能重新確認）
   const clear = () => { if (!unknown) setErr('') }

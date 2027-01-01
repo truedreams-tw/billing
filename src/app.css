@@ -266,7 +266,7 @@ dialog.ask .cz-actions{margin:0}
 .struct-acts .muted{font-size:14px}
 .seg{display:flex;gap:0}
 .seg .cz-btn{border-radius:0}
-.seg .cz-btn[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.seg .cz-btn[aria-pressed=true]{background:var(--pressed);border-color:var(--pressed-line);color:var(--on-pressed)}
 .split-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:var(--space-2) var(--space-4);align-items:start;margin-bottom:var(--space-3)}
 .split-row .calc{margin:0;min-height:44px;display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums;font-weight:700}
 .split-row .lbl{font-size:14px;line-height:20px;font-weight:700}
@@ -304,7 +304,7 @@ dialog.ask .cz-actions{margin:0}
 .filters .search{min-height:44px;padding:0 12px;border:1px solid var(--control);border-radius:var(--radius-control);font:inherit;min-width:220px;flex:1 1 220px;max-width:360px;background:var(--surface);color:var(--ink)}
 .filters select{min-height:44px;padding:0 8px;border:1px solid var(--control);border-radius:var(--radius-control);font:inherit;background:var(--surface);color:var(--ink)}
 .filters .sort{display:flex;align-items:center;gap:8px;font-size:14px}
-.unit-sw .cz-btn[aria-pressed=true],.tabs .cz-btn[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.unit-sw .cz-btn[aria-pressed=true],.tabs .cz-btn[aria-pressed=true]{background:var(--pressed);border-color:var(--pressed-line);color:var(--on-pressed)}
 .tabs{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-4)}
 .recent{font-size:14px;display:flex;flex-wrap:wrap;gap:4px var(--space-4)}
 .stack-bar.sm{height:8px;margin:4px 0;min-width:120px}
@@ -484,7 +484,7 @@ fieldset.cz-field legend{padding:0;margin-bottom:4px;font-size:14px;line-height:
 .cbody .it{display:grid;grid-template-columns:28px minmax(0,1fr) 120px 120px minmax(0,240px);gap:4px 12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:22px;align-items:center;font-weight:400;cursor:pointer}
 .ans{display:grid;gap:12px;justify-items:start;margin-top:14px;padding:14px;background:var(--brand-blue-tint)}.ans p{margin:0}.ans .cz-field{margin:0;width:min(420px,100%)}
 .ans-d{display:grid;gap:16px}.grp{display:flex;flex-wrap:wrap;gap:8px}
-.grp .cz-btn[aria-pressed=true]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.grp .cz-btn[aria-pressed=true]{background:var(--pressed);border-color:var(--pressed-line);color:var(--on-pressed)}
 .askp{border:2px solid var(--link);padding:12px 16px;margin:24px 0}.askp h2{margin:0;font-size:18px;line-height:28px}
 .askp .q{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-size:14px;line-height:22px}.askp .q>span{flex:1 1 320px}
 .al{border:1px solid var(--line);margin:0 0 10px;padding:12px 14px;display:flex;justify-content:space-between;gap:8px 20px;font-size:14px;line-height:22px}.al.on{border-left:4px solid var(--link)}
@@ -596,3 +596,32 @@ fieldset.cz-field legend{padding:0;margin-bottom:4px;font-size:14px;line-height:
 .px-year select{min-height:40px}
 .px-grp{border:0;border-top:1px solid var(--line);margin:12px 0 0;padding:8px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0 12px;min-width:0}
 .px-grp legend{float:left;grid-column:1/-1;width:100%;font-weight:700;padding:0}
+
+/* 存檔提示：浮在畫面下方，避開手機底部選單和批次列 */
+.toast-at{position:fixed;left:0;right:0;bottom:24px;z-index:60;display:flex;justify-content:center;padding:0 16px;pointer-events:none}
+.toast{display:flex;align-items:center;gap:16px;max-width:560px;padding:4px 8px 4px 16px;border-radius:var(--radius-control);background:var(--toast);color:var(--on-toast);font-size:15px;line-height:22px;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.28);pointer-events:auto}
+.toast .linkbtn{flex:none;min-height:44px;padding:0 8px;color:inherit;font-size:14px}
+.toast.bad{background:var(--danger-tint);color:var(--danger);border:2px solid var(--danger)}
+body:has(.batch-bar) .toast-at{bottom:96px}
+@media (max-width:899px){
+  .toast-at{bottom:calc(69px + env(safe-area-inset-bottom))}
+  body:has(.batch-bar) .toast-at{bottom:calc(210px + env(safe-area-inset-bottom))}
+  body.dlg-open .toast-at{bottom:calc(88px + env(safe-area-inset-bottom))}
+}
+
+/* 選中的按鈕（分段切換、回覆選項）：淺色是深底白字，深色改成中灰底，不用整塊亮白 */
+:root{--pressed:var(--ink);--on-pressed:var(--surface);--pressed-line:var(--ink);--toast:#2b2b2e;--on-toast:#fff}
+/* 深色模式：在設計系統的深色之上調柔。底色改暖灰、文字不用純白、藍綠橘降飽和，視窗比頁面亮一階 */
+[data-theme=dark]{
+  --surface:#262624;--surface-muted:#31312e;--line:#43423e;--control:#85837a;--grey-400:#8f8d84;
+  --ink:#e6e4dc;--brand-grey:#b4b1a7;
+  --link:#8bbde6;--brand-blue-dark:#b5d2eb;--brand-blue-tint:#2c3843;
+  --brand-teal-dark:#82c3c9;--danger:#f0a398;--danger-tint:#47302c;--warning:#e2bf86;--warning-tint:#40382a;--warning-ink:#e2bf86;--success:#8cc79a;
+  --bar-recv:#5aa5ad;--bar-open:#cf9d55;
+  --pressed:#4b4a45;--on-pressed:#f4f2ea;--pressed-line:#a3a198;--toast:#e6e4dc;--on-toast:#262624
+}
+/* 標誌沒有反白版，仍墊淺底，只把純白改成柔和的米白 */
+[data-theme=dark] .cz-header img{background:#e9e7e0}
+/* 沒有另外指定顏色的連結，一律用系統的藍色 */
+main a{color:var(--link)}
+[data-theme=dark] .dlg,[data-theme=dark] dialog.ask,[data-theme=dark] .pop,[data-theme=dark] .pick-list,[data-theme=dark] .cz-pick__panel{--surface:#2f2f2c;--surface-muted:#3a3a36}

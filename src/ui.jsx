@@ -223,6 +223,18 @@ export function useAsk() {
   return [el, ask]
 }
 
+// 存檔後的提示：固定浮在畫面下方，不管捲到哪裡都看得到。成功 5 秒後消失，失敗要按關閉才會消失
+export function Toast({ msg, bad, onClose }) {
+  const close = useRef(onClose)
+  close.current = onClose
+  useEffect(() => { if (!msg || bad) return undefined; const t = setTimeout(() => close.current(), 5000); return () => clearTimeout(t) }, [msg, bad])
+  return (
+    <div className="toast-at no-print" role={bad ? 'alert' : 'status'}>
+      {msg && <div className={`toast${bad ? ' bad' : ''}`}><span>{msg}</span><button type="button" className="linkbtn" onClick={onClose}>關閉</button></div>}
+    </div>
+  )
+}
+
 // 複製按鈕：按下後顯示「已複製」2 秒
 export function CopyButton({ text, label = '複製', className = 'cz-btn' }) {
   const [done, setDone] = useState(false)

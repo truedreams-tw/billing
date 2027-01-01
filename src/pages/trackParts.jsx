@@ -6,11 +6,17 @@ import { ownerUnit } from '../track.js'
 
 // 承辦問完工地的結果：還沒好有新日期／已可請款／已送件審核中／還沒好日期未定（要寫原因）。畫面分兩種「還沒好」，只看工地給不給得出日期
 const KINDS = [['改日期', '還沒好，有新日期'], ['可請款', '已可請款'], ['已送件', '已送件審核中'], ['暫時無法', '還沒好，日期未定']]
+const EMPTY = { kind: '', date: null, note: '' }
 function useReply(rows, onSaved) {
   const o = useOp()
-  const [f, setF0] = useState({ kind: '', date: null, note: '' })
+  const [f, setF0] = useState(EMPTY)
   const setF = (x) => { setF0((y) => ({ ...y, ...x })); o.clear() }
-  const done = () => onSaved(`${rows.length} 筆已更新`)
+  // 存好後清空，接著回覆同一案的下一個項目時，不會帶到上一筆的日期和說明
+  const done = () => {
+    const t = f.kind === '改日期' ? `新日期 ${fmtDate(f.date)}` : KINDS.find(([k]) => k === f.kind)[1]
+    setF0(EMPTY)
+    onSaved(`已存好：${rows[0].case_name} ${rows.length > 1 ? `${rows.length} 筆` : rows[0].name}，${t}`)
+  }
   const save = () => {
     const p = []
     if (!rows.length) p.push(['kind', '請先勾選項目'])

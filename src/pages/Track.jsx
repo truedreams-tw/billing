@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, fetchAll, money, fmtDate, fmtMD, todayISO, replaceQuery, runOp, newOpId } from '../lib.js'
-import { Loading, LoadError, useLoad, H1, useAsk } from '../ui.jsx'
+import { Loading, LoadError, useLoad, H1, useAsk, Toast } from '../ui.jsx'
 import { entryItems } from '../pz.js'
 import { meetings, trackRows, nextRows, alertRows, alertKey, tsDay, ALERTS } from '../track.js'
 import { ReplyForm, ReplyDialog, AlertDialog, TrackersDialog } from './trackParts.jsx'
@@ -115,7 +115,6 @@ export default function Track({ profile, params }) {
         {isAdmin && <button type="button" className="cz-btn cz-btn--sm" onClick={() => setDlg({ t: 'owners' })}>各案承辦</button>}
         {isAdmin && <button type="button" className="cz-btn cz-btn--primary cz-btn--sm" onClick={() => setF({ v: 'report' })}>業主請款追蹤表</button>}
       </div>
-      <p role="status" className={msg.startsWith('沒有') ? 'err' : 'ok-line'}>{msg}</p>
 
       {!f.g && asks.length > 0 && (
         <section className="askp"><h2>請您確認：從週報看可能已可請款（{asks.length}）</h2><p className="muted">推測的，或比內控提前的項目。按「可請款」就會列進要請款清單。只有管理者看得到。</p>
@@ -138,6 +137,7 @@ export default function Track({ profile, params }) {
         {F.map((r) => <p key={r.id} className="f-line"><b>{r.case_name}</b> {r.both ? '' : r.unit}｜{r.name}｜{fmtDate(r.plan)}｜{money(r.amt)}{r.note && <span className="muted">　{r.note}</span>}</p>)}</details></section>}
       {!f.g && noDate > 0 && <p className="muted">另有 {noDate} 筆還沒有預估請款日，不列在這裡，<a href="#/cases?t=nofc">到案件頁看</a>。</p>}
 
+      <Toast msg={msg} bad={msg.startsWith('沒有')} onClose={() => setMsg('')} />
       {dlg?.t === 'reply' && <ReplyDialog rows={dlg.rows} onClose={() => setDlg(null)} onSaved={saved} />}
       {dlg?.t === 'alert' && <AlertDialog a={dlg.a} item={byId.get(dlg.a.item_id)} today={today} onClose={() => setDlg(null)} onSaved={saved} />}
       {dlg?.t === 'owners' && <TrackersDialog cases={cases} items={items} onClose={() => setDlg(null)} onSaved={saved} />}
@@ -233,7 +233,7 @@ function CaseGroup({ g, manager, today, canEdit, refOf, onSaved }) {
             <label className="it" key={r.id}>{canEdit ? <input type="checkbox" checked={sel.has(r.id)} onChange={(e) => pick(r.id, e.target.checked)} /> : <span />}
               <span>{r.name}{r.tag && <> <span className="cz-tag">{r.tag}</span></>}</span><span className="r">{money(r.amt)}</span><span>原定 {fmtDate(r.plan)}</span>
               <span>{r.track_state === '暫時無法' ? <><span className={`cz-tag cz-tag--${r.done ? 'warning' : 'muted'}`}>{r.done ? '本週已回' : `${fmtMD(tsDay(r.track_at))} 回覆`}</span> {r.note}</> : <span className="muted">過期 {Math.round((new Date(today) - new Date(r.plan)) / 864e5)} 天</span>}</span></label>))}
-          {canEdit && <ReplyForm rows={picked} onSaved={onSaved} />}
+          {canEdit && <ReplyForm rows={picked} onSaved={(t) => { setSel(new Set()); onSaved(t) }} />}
         </div>)}
     </div>
   )

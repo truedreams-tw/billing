@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { sb, fetchAll, money, pct, fmtDate, fmtMD, todayISO, replaceQuery, pgText } from '../lib.js'
-import { Loading, LoadError, useLoad, ItemStatus, useAsk, H1 } from '../ui.jsx'
+import { Loading, LoadError, useLoad, ItemStatus, useAsk, H1, Toast } from '../ui.jsx'
 import { settled, isPaidUp, openAmount, planDate, siteSlip, modeLabel, unitsOf, canMergeMode } from '../rules.js'
 import { rememberCase } from './Cases.jsx'
 import { AddItemDialog, SupplementDialog, InvoiceVoidDialog, VoidLog, SplitDialog, ExcludeDialog, MergedView, UnitSummary, samePeriodCandidates } from './caseParts.jsx'
@@ -29,6 +29,7 @@ async function load(id) {
 }
 
 export default function CaseDetail({ id, profile, focus, params }) {
+  const [msg, setMsg] = useState('')
   const [st, reload] = useLoad(() => load(id), [id])
   const [edit, setEdit] = useState(null)
   const [unit0, setUnit0] = useState(() => params?.get('u') || '')
@@ -69,7 +70,7 @@ export default function CaseDetail({ id, profile, focus, params }) {
   const setHide = (v) => { setHide0(v); replaceQuery(path, q({ hide: v ? '' : 0 })) }
   const close = () => { setEdit(null); if (focus) replaceQuery(path, q({})) }
   // 存好後：留在原本的頁籤與捲動位置，重新讀資料並標出剛改的項目
-  const saved = (ids) => { setHl(new Set([...ids, ...items.filter((i) => ids.includes(i.pz_of)).map((i) => i.id)])); reload() }
+  const saved = (ids) => { setMsg('已存好'); setHl(new Set([...ids, ...items.filter((i) => ids.includes(i.pz_of)).map((i) => i.id)])); reload() }
   const toggle = (ids) => setSel((x) => {
     const nx = new Set(x)
     const on = ids.every((i) => nx.has(i))
@@ -99,6 +100,7 @@ export default function CaseDetail({ id, profile, focus, params }) {
   const row = { c, today, canEdit, sel, hl, hide, receipts, onEdit: setEdit, onToggle: toggle }
   return (
     <>
+      <Toast msg={msg} onClose={() => setMsg('')} />
       <p><a href="#/cases">← 全部案件</a></p>
       <H1 doc={c.name}>{c.name} <span className="muted">{c.id}・{c.company}・{c.category !== '一般' ? `${c.category}・` : ''}{modeLabel(c.mode)}{c.closed ? '・已結案' : ''}</span></H1>
       {c.payment_terms && <p className="muted">付款條件：{c.payment_terms}</p>}
