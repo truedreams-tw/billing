@@ -741,6 +741,7 @@ main a{color:var(--link)}
   .stack .cases-t tr{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0}
   .stack .cases-t td.lead{grid-area:1/1;align-self:center}
   .cases-t td.lead .muted{display:none}
+  .cases-t .case-no{margin-left:6px;color:var(--brand-grey);font-size:14px;font-weight:400;white-space:nowrap}
   .stack .cases-t td.tg{grid-area:1/2;display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;align-self:center;font-size:14px;line-height:20px}
   .stack .cases-t td.pg{display:contents}
   .cases-t .pg .stack-bar{grid-area:2/1/3/3;margin:2px 0}

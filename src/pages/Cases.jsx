@@ -110,7 +110,7 @@ export default function Cases({ params, isAdmin, canExport }) {
               const w = (v) => `${c.contract ? Math.max(0, Math.min(100, (v / c.contract) * 100)) : 0}%`
               return (
                 <tr key={c.id} className="click" onClick={() => { location.hash = href }}>
-                  <td className="lead wrap-txt"><a href={href} onClick={(e) => e.stopPropagation()}>{c.name}</a>
+                  <td className="lead wrap-txt"><a href={href} onClick={(e) => e.stopPropagation()}>{c.name}</a>{sort === 'no' && <span className="mob-only case-no"> {c.id}</span>}
                     <div className="muted">{c.id}・{c.company}・{modeLabel(c.mode)}{c.category !== '一般' ? `・${c.category}` : ''}</div></td>
                   <td className="num mob-hide">{money(c.contract)}</td>
                   <td className="pg">{c.contract ? <>
