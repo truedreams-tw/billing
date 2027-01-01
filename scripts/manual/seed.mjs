@@ -12,24 +12,24 @@ const add = (d, n) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.get
 // 已請款並收齊：請款後 30 天預定、同一天收到（late＝晚幾天）
 const paid = (name, ratio, bill, late = 0) => ({ name, ratio, forecast: bill, bill, due: add(bill, 30), recv: add(bill, 30 + late) })
 
-// 項目：{ name, ratio 或 amt, forecast 內控預估, site 工地預估, bill 請款日, due 原預定收款日, latest 最新預計, why 未收原因, recv 收款日, part 只收幾成, state/ready/note 追蹤 }
+// 項目：{ name, ratio 或 amt, forecast 內控預估, site 工地預估, bill 請款日, due 原預定收款日, latest 最新預計, why 未收原因, recv 收款日, part 只收幾成, state/ready/notes 追蹤（notes：來源、日期、說明、填寫人） }
 const CASES = [
   { id: 'DEMO1', name: '示範一廠', company: '晨禎', mode: '土機合併', civil: '王小明', manager: '張主任', terms: '每月 25 日前送估驗，業主審核後 30 天匯款。', blocks: [
     ['土建', '主約', '土建工程付款比例表', 200 * M, 'A'], ['機電', '主約', '機電工程付款比例表', 60 * M, 'A']] },
   { id: 'DEMO2', name: '示範二廠', company: '晨睿', mode: '土機分開', civil: '王小明', mep: '陳小華', manager: '許主任', blocks: [
     ['土建', '主約', '土建工程付款比例表', 320 * M, [
       paid('預付款', 0.1, '2026-02-10'), paid('基礎版灌漿款', 0.15, '2026-05-12'), paid('一樓底版灌漿款', 0.15, '2026-08-11', 6), paid('屋頂版灌漿款', 0.15, '2026-10-13'),
-      { name: '外牆板完成款', ratio: 0.1, forecast: '2026-12-10' }, { name: '鋼構完成款', ratio: 0.08, forecast: '2026-12-18' }, { name: '廠區道路款', ratio: 0.05, forecast: '2026-12-28' },
+      { name: '外牆板完成款', ratio: 0.1, forecast: '2026-12-10' }, { name: '鋼構完成款', ratio: 0.08, forecast: '2026-12-18', notes: [['承辦', '2026-12-29', '等補漆完成'], ['工地', '2026-12-30', '補漆剩北側', '許主任'], ['週報', '2026-12-24', '鋼構校正中'], ['週報', '2026-12-31', '補漆未完成，沒寫請款日']] }, { name: '廠區道路款', ratio: 0.05, forecast: '2026-12-28' },
       { name: '使照取得款', ratio: 0.12, forecast: '2027-04-15' }, { name: '交屋驗收款', ratio: 0.1, forecast: '2027-06-30' }]],
     ['機電', '主約', '機電工程付款比例表', 90 * M, [
       paid('預付款', 0.1, '2026-02-10'), paid('管線工程款', 0.25, '2026-06-09'), paid('配電盤進場款', 0.2, '2026-09-08'),
-      { name: '消防設備完成款', ratio: 0.15, forecast: '2026-12-15', state: '可請款', ready: '2026-12-22', note: '消防檢查已通過' },
-      { name: '空調主機進場款', ratio: 0.1, forecast: '2026-12-30', state: '已送件', note: '12/30 已送業主審核' },
+      { name: '消防設備完成款', ratio: 0.15, forecast: '2026-12-15', state: '可請款', ready: '2026-12-22', notes: [['承辦', '2026-12-30', '消防檢查已通過']] },
+      { name: '空調主機進場款', ratio: 0.1, forecast: '2026-12-30', state: '已送件', notes: [['承辦', '2026-12-30', '12/30 已送業主審核']] },
       { name: '送水送電款', ratio: 0.1, forecast: '2027-05-10' }, { name: '交屋驗收款', ratio: 0.1, forecast: '2027-06-30' }]]] },
   { id: 'DEMO3', name: '示範倉庫', company: '晨祥', mode: '土建', civil: '王小明', manager: '鄭主任', blocks: [
     ['土建', '主約', '土建工程付款比例表', 80 * M, [
       paid('預付款', 0.1, '2026-03-05'), paid('基礎版灌漿款', 0.2, '2026-06-04'), paid('屋頂版灌漿款', 0.2, '2026-08-20'),
-      { name: '外牆拆架款', ratio: 0.15, forecast: '2026-09-10', site: '2027-01-14', note: '拆架順延，1/14 完成' },
+      { name: '外牆拆架款', ratio: 0.15, forecast: '2026-09-10', site: '2027-01-14', notes: [['承辦', '2026-12-30', '拆架順延，1/14 完成']] },
       { name: '景觀工程款', ratio: 0.1, forecast: '2026-09-25', site: '2027-02-10' },
       { name: '使照取得款', ratio: 0.2, forecast: '2026-10-01', site: '2027-02-25' },
       { name: '交屋驗收款', ratio: 0.05, forecast: '2027-03-31' }]],
@@ -84,7 +84,8 @@ export function seedSql() {
           site_forecast_date: i.site, site_forecast_at: i.site ? '2026-12-30 10:00+08' : null, site_forecast_by: i.site ? c.civil : null,
           bill_date: i.bill, invoice_date: i.bill, invoice_amount: i.bill ? a : null, invoice_no: i.bill ? `XX${10000000 + iid}` : null, expected_receipt_date: i.due,
           latest_receipt_date: i.latest, receipt_reason: i.why, receipt_updated_at: i.why ? '2026-12-29 10:00+08' : null,
-          track_state: i.state, track_at: i.state || i.note ? '2026-12-29 10:00+08' : null, ready_date: i.ready, tracking_note: i.note }))
+          track_state: i.state, track_at: i.state || i.notes ? '2026-12-29 10:00+08' : null, ready_date: i.ready }))
+        for (const [source, note_date, note, author] of i.notes || []) out.push(ins('track_notes', { item_id: iid, source, note_date, note, author, created_at: `${note_date} 10:00+08`, updated_at: `${note_date} 10:00+08` }))
         if (i.recv) out.push(ins('receipts', { item_id: iid, receipt_date: i.recv, amount: a, pay_method: '匯款' }))
       })
     })
@@ -93,7 +94,7 @@ export function seedSql() {
   const it = (k) => { if (!ids[k]) throw new Error(`示範資料沒有 ${k}`); return ids[k] }
   out.push(ins('site_refs', { case_id: 'DEMO4', unit: '土建', item_id: it('DEMO4/土建/內裝完成款'), note: '內裝已完成九成，預計提前驗收', report_date: '2026-12-31', ask: true }))
   out.push(ins('site_refs', { case_id: 'DEMO2', unit: '土建', item_id: it('DEMO2/土建/外牆板完成款'), note: '外牆板剩北側，預計 1/20 完成', report_date: '2026-12-31', ask: false }))
-  out.push(ins('invoice_voids', { item_id: it('DEMO3/土建/外牆拆架款'), bill_date: '2026-12-08', invoice_date: '2026-12-08', invoice_no: 'XX20000001', invoice_amount: 12 * M, void_date: '2026-12-16', doc_type: '作廢', reason: '業主退回，完工後重開' }))
+  out.push(ins('invoice_voids', { item_id: it('DEMO3/土建/外牆拆架款'), bill_date: '2026-12-08', invoice_date: '2026-12-08', invoice_no: 'XX20000001', invoice_amount: 12 * M, void_date: '2026-12-16', doc_type: '作廢', reason: '業主退回，完工後重開', created_at: '2026-12-16 10:00+08' }))
   // 年度目標、去年每月數字（月報的比較線）
   for (let m = 1; m <= 12; m += 1) {
     const mm = String(m).padStart(2, '0')

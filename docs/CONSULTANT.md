@@ -32,6 +32,7 @@
 - 權限：`profiles.role` 為 admin／staff／viewer，`my_role()` 給 RLS 用。staff 只能改登打欄位，結構欄位（比例、預估請款日、不列入等）由 `items_guard` 觸發程序擋下；收齊超過 30 天的項目鎖定。
 - `audit_log` 記錄 cases、blocks、items、receipts 的每次修改。
 - 收款日分兩個：`expected_receipt_date` 原預定（請款時填，承辦不能改，用來算逾期）、`latest_receipt_date` 最新預計（週表與當月預估用）。`track_alerts` 存異常的原因與會前確認（異常的「預計請款日」就是 `items.site_forecast_date`，不另外存；`resolve_date` 已停用）（`split`＝同案分開填），`site_refs` 存工地週報的現場參考。
+- 追蹤說明在 `track_notes`：承辦（`track_reply`）、工地連結（`site_report`）、週報各存各的。同一人同一天對同一項目只有一筆、只有本人當天能改；其餘不能改也不能刪，由 `track_notes_guard` 觸發程序擋（直接下 SQL 也一樣）。`items.tracking_note` 已凍結，`v_items.tracking_note` 由各筆組成。
 - 工地回報走 `site_items(token)`、`site_report(...)` 兩個 security definer 函式，未登入只能呼叫這兩個。
 - 登入不用 email：帳號 `xxx` 對應 Auth 的 `xxx@billing.truedreams.tw`（假網域，不收信）。
 
