@@ -81,6 +81,7 @@ export function DateField({ label, value, onChange, hint, required, error }) {
     setBad(false); setMsg(r.note || '')
     setText(fmtDate(r.date)); onChange(r.date)
   }
+  const openPick = () => { try { pick.current.showPicker() } catch { pick.current.focus() } }
   const shown = typing ? '' : bad ? msg : error
   return (
     <div className="cz-field">
@@ -89,12 +90,14 @@ export function DateField({ label, value, onChange, hint, required, error }) {
         <input id={id} value={text} inputMode="decimal" enterKeyHint="next" placeholder="例如 12/20 或 1220" aria-invalid={!!shown} aria-describedby={shown ? `${id}-e` : undefined}
           onChange={(e) => { setText(e.target.value); setTyping(true) }} onBlur={(e) => commit(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(e.currentTarget.value) } }} />
-        <button type="button" className="cz-btn cal-btn" aria-label={`${label}：用日曆選`}
-          onClick={() => { try { pick.current.showPicker() } catch { pick.current.focus() } }}>
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" aria-hidden="true"><rect x="3" y="5" width="18" height="16" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
-        </button>
-        <input ref={pick} type="date" tabIndex={-1} aria-hidden="true" value={value || ''} className="date-pick"
-          onChange={(e) => { setBad(false); setMsg(''); setTyping(false); onChange(e.target.value || null) }} />
+        {/* iPhone 不接受由程式打開日曆（showPicker 沒反應也不報錯），所以透明的日期欄直接蓋在按鈕上，讓手指點到它本身；鍵盤仍用按鈕 */}
+        <span className="cal-wrap">
+          <button type="button" className="cz-btn cal-btn" aria-label={`${label}：用日曆選`} onClick={openPick}>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" aria-hidden="true"><rect x="3" y="5" width="18" height="16" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
+          </button>
+          <input ref={pick} type="date" tabIndex={-1} aria-hidden="true" value={value || ''} className="date-pick" onClick={openPick}
+            onChange={(e) => { setBad(false); setMsg(''); setTyping(false); onChange(e.target.value || null) }} />
+        </span>
       </div>
       {shown ? <p className="cz-error" id={`${id}-e`}>{shown}</p> : msg && !bad ? <p className="cz-hint cz-hint-warn">{msg}</p> : hint ? <p className="cz-hint">{hint}</p> : null}
     </div>
@@ -346,7 +349,8 @@ function AccountMenu({ user, onLogout, links }) {
   const [open, setOpen, wrap, btn] = usePopover()
   return (
     <div className="rel" ref={wrap}>
-      <button type="button" ref={btn} className="linkbtn acct-btn" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>帳號</button>
+      <button type="button" ref={btn} className="iconbtn acct-btn" aria-label="帳號" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>
+        <Icon><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" /></Icon><span className="mob-hide">帳號</span></button>
       {open && (
         <div className="pop acct-menu">
           <p>{user.name}<br /><span className="muted">{user.username}・{ROLE_NAME[user.role] || user.role}</span></p>

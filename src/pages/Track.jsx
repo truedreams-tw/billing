@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { sb, fetchAll, money, fmtDate, fmtMD, todayISO, replaceQuery, runOp, newOpId } from '../lib.js'
 import { Loading, LoadError, useLoad, H1, useAsk, Toast, useKept } from '../ui.jsx'
 import { entryItems } from '../pz.js'
-import { meetings, trackRows, nextRows, alertRows, alertKey, tsDay, ALERTS } from '../track.js'
+import { meetings, trackRows, alertRows, alertKey, tsDay, ALERTS } from '../track.js'
 import { ReplyForm, ReplyDialog, AlertDialog, TrackersDialog } from './trackParts.jsx'
 import TrackReport from './TrackReport.jsx'
 
@@ -27,7 +27,6 @@ async function load() {
 export default function Track({ profile, params }) {
   const [st, reload] = useLoad(load, [], 'track')
   const [f, setF0] = useState(() => ({ g: params?.get('g') || '', u: params?.get('u') || '', o: params?.get('o') || '', v: params?.get('v') || '' }))
-  const [q, setQ] = useKept('q', '')
   const [dlg, setDlg] = useState(null)
   const [msg, setMsg] = useState('')
   const [inc, setInc] = useState({}) // 剛勾選的「列入追蹤表」：先顯示，背後存檔，不用每勾一次就重新載入
@@ -47,12 +46,10 @@ export default function Track({ profile, params }) {
   const names = [...new Set(cases.flatMap((c) => [c.track_civil, c.track_mep]).filter(Boolean))].sort()
   // 登打人員預設只看自己的案件；選「全部承辦」後就照選的
   const owner = f.o || (!isAdmin && names.includes(profile.name) ? profile.name : 'all')
-  const qq = q.trim()
-  const pass = (r) => (!f.u || r.ou === f.u) && (owner === 'all' || (owner === '-' ? !r.owner : r.owner === owner)) && (!qq || `${r.case_name}${r.case_id}${r.name}`.includes(qq))
+  const pass = (r) => (!f.u || r.ou === f.u) && (owner === 'all' || (owner === '-' ? !r.owner : r.owner === owner))
   const shown = rows.filter(pass)
   const of = (k) => shown.filter((r) => r.k === k).sort((a, b) => (a.case_sort ?? 999) - (b.case_sort ?? 999) || a.case_id.localeCompare(b.case_id) || (a.ou < b.ou ? 1 : a.ou > b.ou ? -1 : 0))
   const A = of('A'); const B = of('B'); const C = of('C'); const F = of('F')
-  const nexts = nextRows(shown).sort((a, b) => (a.case_sort ?? 999) - (b.case_sort ?? 999) || (a.ou < b.ou ? 1 : -1))
   const noDate = shown.filter((r) => r.k === 'Z').length
   const total = (xs) => money(xs.reduce((s, r) => s + r.amt, 0))
   const byId = new Map(rows.flatMap((r) => r.ids.map((id) => [id, r])))
@@ -100,9 +97,9 @@ export default function Track({ profile, params }) {
   return (
     <>
       <H1 help={isAdmin ? 'm-week' : 'week'} doc="每週追蹤">每週追蹤</H1>
-      <p className="muted">下次工務會議 {fmtDate(mt.next)}（四）。承辦請在 {fmtMD(mt.ask)}（三）中午前問完工地。{!isAdmin && names.includes(profile.name) && '先列您承辦的案件；同事請假時，承辦選他的名字就能代填。'}</p>
+      <p className="muted">下次工務會議 {fmtDate(mt.next)}（四）。承辦請在 {mt.ask.slice(0, 4) === mt.next.slice(0, 4) ? fmtMD(mt.ask) : fmtDate(mt.ask)}（三）中午前問完工地。{!isAdmin && names.includes(profile.name) && '先列您承辦的案件；同事請假時，承辦選他的名字就能代填。'}</p>
       <div className="kpis three" role="group" aria-label="追蹤分類">
-        {[['A', 'info', '兩週內要請款', A.length, total(A)], ['B', 'danger', '過期未收', B.length, total(B)], ['C', 'warning', '待工地更新日期', left.length, `${groups(left).length} 個案件要問`]].map(([k, c, t, n, s]) => (
+        {[['A', 'info', '兩週內要請款', A.length, total(A)], ['B', 'danger', '過期未收', B.length, total(B)], ['C', 'warning', <>待工地更新<span className="mob-hide">日期</span></>, left.length, `${groups(left).length} 個案件要問`]].map(([k, c, t, n, s]) => (
           <button key={k} type="button" className={`kpi kpi--${c}`} aria-pressed={f.g === k} onClick={() => setF({ g: f.g === k ? '' : k })}><span>{t}</span><b>{n} 筆</b><small>{s}</small></button>))}
       </div>
       <div className="filters">
@@ -111,7 +108,6 @@ export default function Track({ profile, params }) {
         </div>
         <label className="sort">承辦 <select value={owner} onChange={(e) => setF({ o: e.target.value })}>
           <option value="all">全部承辦</option>{names.map((x) => <option key={x}>{x}</option>)}<option value="-">未指定</option></select></label>
-        <input type="search" className="search" placeholder="搜尋案件、項目" aria-label="搜尋案件、項目" value={q} onChange={(e) => setQ(e.target.value)} />
         {isAdmin && <button type="button" className="cz-btn cz-btn--sm" onClick={() => setDlg({ t: 'owners' })}>各案承辦</button>}
         {isAdmin && <button type="button" className="cz-btn cz-btn--primary cz-btn--sm" onClick={() => setF({ v: 'report' })}>業主請款追蹤表</button>}
       </div>
@@ -129,10 +125,6 @@ export default function Track({ profile, params }) {
       {sec('B') && <Section t="過期未收" n={B.length} hint="已過原預定收款日，還沒收到款。問完業主請更新最新預計收款日，週表和當月預估會一起變。">{B.length > 0 && <List rows={B} k="B" {...p} />}</Section>}
       {sec('C') && <Section t="待工地更新日期" n={C.length} hint="原定日期已過。點案件展開，勾選後一次回覆。">
         {C.length > 0 && <div className="cg">{groups(C).map((g) => <CaseGroup key={`${g[0].case_id}|${g[0].ou}`} g={g} manager={cases.find((c) => c.id === g[0].case_id)?.site_manager} today={today} canEdit={canEdit} refOf={refOf} onSaved={saved} />)}</div>}</Section>}
-      {!f.g && nexts.length > 0 && (
-        <section><details className="wk" key={owner} open={owner !== 'all'}><summary>各案下一期（{nexts.length}）</summary>
-          <p className="muted">問工地時順便確認有沒有提前。沒有提前就不用動；有提前再按「回覆進度」，選已可請款或填新日期。</p>
-          <NextList rows={nexts} canEdit={canEdit} refOf={refOf} onReply={(r) => setDlg({ t: 'reply', rows: r.items })} /></details></section>)}
       {!f.g && F.length > 0 && <section><details className="wk"><summary>日期剛更新，兩週後才到期（{F.length}）</summary>
         {F.map((r) => <p key={r.id} className="f-line"><b>{r.case_name}</b> {r.both ? '' : r.unit}｜{r.name}｜{fmtDate(r.plan)}｜{money(r.amt)}{r.note && <span className="muted">　{r.note}</span>}</p>)}</details></section>}
       {!f.g && noDate > 0 && <p className="muted">另有 {noDate} 筆還沒有預估請款日，不列在這裡，<a href="#/cases?t=nofc">到案件頁看</a>。</p>}
@@ -187,23 +179,6 @@ function List({ rows, k, today, canEdit, refOf, onReply, onAlert }) {
               </tr>)
           })}
         </tbody>))}
-    </table></div>
-  )
-}
-
-function NextList({ rows, canEdit, refOf, onReply }) {
-  return (
-    <div className="cz-tablewrap stack"><table className="cz-table trk">
-      <thead><tr><th>案件</th><th>下一期</th><th>預估請款日</th><th className="num">應請金額</th><th>備註</th><th><span className="sr-only">動作</span></th></tr></thead>
-      <tbody>{rows.map((r) => { const ref = refOf(r); return (
-        <tr key={r.id}>
-          <td className="lead">{r.case_name}<Who r={r} /></td>
-          <td data-l="下一期">{r.name}</td>
-          <td className="half" data-l="預估請款日">{fmtDate(r.plan) || <span className="none-o">未填</span>}</td>
-          <td className="num half" data-l="應請金額">{money(r.amt)}</td>
-          <td className="nt" data-l="備註">{r.note}{ref && <small>現場參考 {ref}</small>}{r.noDate > 0 && <small>另有 {r.noDate} 筆沒有日期</small>}</td>
-          <td className="act">{canEdit && <button type="button" className="cz-btn cz-btn--sm" onClick={() => onReply(r)}>回覆進度</button>}</td>
-        </tr>) })}</tbody>
     </table></div>
   )
 }

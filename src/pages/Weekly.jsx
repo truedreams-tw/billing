@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import WeeklyCasesDialog from './WeeklyCases.jsx'
-import { money, fmtDate, fmtMD, fmtYM, todayISO, addDays, mondayOf, replaceQuery } from '../lib.js'
+import { money, fmtDate, fmtRange, fmtYM, todayISO, addDays, mondayOf, replaceQuery } from '../lib.js'
 import { Loading, LoadError, useLoad, DateField, H1 as PageTitle, More, Step } from '../ui.jsx'
 import { buildWeeklyXlsx } from '../weeklyXlsx.js'
 import { loadWeekly } from '../weeklyData.js'
@@ -77,7 +77,7 @@ export default function Weekly({ params, profile }) {
   const exp = <button type="button" className="cz-btn cz-btn--primary" disabled={busyX || st.loading} onClick={exportX}>{busyX ? '產生中…' : '匯出 Excel'}</button>
   return (
     <>
-      <PageTitle help={isAdmin ? 'm-weekly' : undefined} doc="週表">週表 {fmtDate(mon)}～{fmtDate(sun)}</PageTitle>
+      <PageTitle help={isAdmin ? 'm-weekly' : undefined} doc="週表"><span className={`wk-h${mon.slice(0, 4) !== sun.slice(0, 4) ? ' long' : ''}`}>週表 <span className="mob-hide">{fmtDate(mon)}～{fmtDate(sun)}</span><span className="mob-only">{fmtRange(mon, sun, true)}</span></span></PageTitle>
       <div className="toolbar steps">
         <DateField label="選擇週內任一天" value={day} onChange={(v) => v && setDay(v)} />
         <Step dir="prev" label="上一週" onClick={() => setDay(addDays(mon, -7))} />
@@ -91,8 +91,8 @@ export default function Weekly({ params, profile }) {
       </div>
       <div className="kpis three">
         <a className="kpi kpi--danger" href="#w-over" onClick={jump('w-over')}><span>所選週以前尚未請款（預估日在 {fmtDate(mon)} 以前）</span><b>{R3o.length} 筆</b><small>{money(sum(R3o, 4))}</small></a>
-        <a className="kpi kpi--info" href="#w-this" onClick={jump('w-this')}><span>所選週尚待請款（{fmtMD(mon)}～{fmtMD(sun)}）</span><b>{R3w.length} 筆</b><small>{money(sum(R3w, 4))}</small></a>
-        <a className="kpi kpi--plain" href="#w-next" onClick={jump('w-next')}><span>所選週後四週預估請款（{fmtMD(addDays(sun, 1))}～{fmtMD(in4w)}）</span><b>{R3f.length} 筆</b><small>{money(sum(R3f, 4))}</small></a>
+        <a className="kpi kpi--info" href="#w-this" onClick={jump('w-this')}><span>所選週尚待請款（{fmtRange(mon, sun)}）</span><b>{R3w.length} 筆</b><small>{money(sum(R3w, 4))}</small></a>
+        <a className="kpi kpi--plain" href="#w-next" onClick={jump('w-next')}><span>所選週後四週預估請款（{fmtRange(addDays(sun, 1), in4w)}）</span><b>{R3f.length} 筆</b><small>{money(sum(R3f, 4))}</small></a>
       </div>
       <p className="muted">三段不重複加總。{hidden > 0 ? `明細不含未勾選的 ${hidden} 個案件；下方月統計照全部計。` : ''}</p>
       {mon < mondayOf(todayISO()) && <p className="cz-hint cz-hint-warn">你在看過去的週：「尚未請款」與「預估請款」是用今天的資料回推，之後已經請款的項目不會再列出，預估日也可能已經改過。</p>}
@@ -109,7 +109,7 @@ export default function Weekly({ params, profile }) {
       <h2 id="w-next">所選週後四週預估請款（{R3f.length} 筆）</h2>
       {weeks.map((w, k) => (
         <details key={w.a} className="wk" open={k === 0}>
-          <summary>{fmtDate(w.a)}～{fmtMD(w.b)}　{w.xs.length} 筆・{money(w.xs.reduce((s, i) => s + Number(i.calc_amount || 0), 0))}</summary>
+          <summary>{fmtRange(w.a, w.b, true)}　{w.xs.length} 筆・{money(w.xs.reduce((s, i) => s + Number(i.calc_amount || 0), 0))}</summary>
           {w.xs.length ? <T head={H3} rows={r3(w.xs)} /> : <p className="muted">這週沒有預估請款。</p>}
         </details>
       ))}
