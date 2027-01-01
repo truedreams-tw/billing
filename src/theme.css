@@ -82,7 +82,7 @@ dialog.ask{border-color:var(--danger)}
 .stack-bar span[style*="width: 0%"]{display:none}
 .dot{border-radius:3px;margin-right:5px}
 .dot.sb-none{background:var(--bar-none);box-shadow:none}
-.pg-k .sb-open{margin-left:12px}
+.pg-k>span{display:inline-block;white-space:nowrap}.pg-k>span+span{margin-left:12px}
 
 /* ---------- 視窗與登打 ---------- */
 .dlg-body{padding-top:12px;background:var(--page)}

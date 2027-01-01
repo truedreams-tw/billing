@@ -346,7 +346,8 @@ function AccountMenu({ user, onLogout, links }) {
   const [open, setOpen, wrap, btn] = usePopover()
   return (
     <div className="rel" ref={wrap}>
-      <button type="button" ref={btn} className="linkbtn acct-btn" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>帳號</button>
+      <button type="button" ref={btn} className="iconbtn acct-btn" aria-label="帳號" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>
+        <Icon><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" /></Icon><span className="mob-hide">帳號</span></button>
       {open && (
         <div className="pop acct-menu">
           <p>{user.name}<br /><span className="muted">{user.username}・{ROLE_NAME[user.role] || user.role}</span></p>

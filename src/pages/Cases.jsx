@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { sb, fetchAll, money, pct, fmtDate, todayISO, replaceQuery } from '../lib.js'
+import { sb, fetchAll, money, pct, pct0, fmtDate, todayISO, replaceQuery } from '../lib.js'
 import { Loading, LoadError, useLoad, H1, Icon, More } from '../ui.jsx'
 import { isUnbilled, planDate, isLateUnpaid, modeLabel, BILL_FILTERS } from '../rules.js'
 import { summarize } from './caseParts.jsx'
@@ -22,6 +22,9 @@ async function load() {
 // 篩選判斷寫在（rules.js BILL_FILTERS）
 const TABS = [['', '進行中'], ...BILL_FILTERS.map((x) => [x.k, x.t]), ['unpaid', '有過期未收'], ['closed', '已結案']]
 const SORTS = { next: '下次預估請款日', open: '已請未收', billed: '已請比例' }
+
+// 電腦寫到小數兩位；手機一行要放兩個比例和日期，只寫整數
+const Pc = ({ v }) => <><span className="mob-hide">{pct(v)}</span><span className="mob-only">{pct0(v)}</span></>
 
 export default function Cases({ params, isAdmin, canExport }) {
   const [st, reload] = useLoad(load, [], 'cases')
@@ -80,7 +83,7 @@ export default function Cases({ params, isAdmin, canExport }) {
         </More>}
       </div>
       {px && <ProgressExport onClose={() => setPx(false)} />}
-      {rc.length > 0 && <p className="recent mob-hide">最近看過：{rc.map((c) => <a key={c.id} href={`#/case/${encodeURIComponent(c.id)}`}>{c.name}</a>)}</p>}
+      {rc.length > 0 && <nav className="recent" aria-label="最近看過的案件"><span className="muted">最近看過</span>{rc.map((c) => <a key={c.id} href={`#/case/${encodeURIComponent(c.id)}`}>{c.name}</a>)}</nav>}
       <div className="seg strip" role="group" aria-label="篩選（數字是案件數）" ref={strip}>
         {TABS.map(([k, t]) => <button key={k} type="button" className="cz-btn cz-btn--sm" aria-pressed={tab === k} onClick={() => setTab(k)}>{t} <span className="n">{pool.filter((c) => inTab(c, k)).length}</span></button>)}
       </div>
@@ -107,9 +110,9 @@ export default function Cases({ params, isAdmin, canExport }) {
                   <td className="num mob-hide">{money(c.contract)}</td>
                   <td className="pg">{c.contract ? <>
                     <div className="stack-bar sm" aria-hidden="true"><span className="sb-recv" style={{ width: w(Math.min(c.recv, c.contract)) }} /><span className="sb-open" style={{ width: w(Math.min(c.open, Math.max(0, c.contract - c.recv))) }} /></div>
-                    <small className="muted pg-k"><i className="dot sb-recv" />已收 {pct(c.recv / c.contract)}{c.open > 0 && <><i className="dot sb-open" />已請未收 {pct(c.open / c.contract)}</>}</small></> : <span className="muted">—</span>}</td>
+                    <small className="muted pg-k"><span><i className="dot sb-recv" />已收 <Pc v={c.recv / c.contract} /></span>{c.open > 0 && <span><i className="dot sb-open" />已請未收 <Pc v={c.open / c.contract} /></span>}</small></> : <span className="muted">—</span>}</td>
                   <td className="num mob-hide">{c.open ? money(c.open) : ''}</td>
-                  <td className="dt nx">{c.next && <span className="mob-only">下次請款&nbsp;</span>}{fmtDate(c.next)}{c.lateBill && <span className="mob-hide"> <span className="cz-tag cz-tag--danger">有逾期</span></span>}</td>
+                  <td className="dt nx">{c.next && <span className="mob-only">下次<span className="nx-l">請款</span>&nbsp;</span>}{fmtDate(c.next)}{c.lateBill && <span className="mob-hide"> <span className="cz-tag cz-tag--danger">有逾期</span></span>}</td>
                   <td className="tg">{c.lateBill && tab !== 'late' && <span className="mob-only cz-tag cz-tag--danger">逾期 {c.hit.late} 筆</span>}{c.hit[tab] > 0 && <><span className="cz-tag">{c.hit[tab]} 筆{TABS.find((t) => t[0] === tab)[1]}</span> </>}{c.lateUnpaid > 0 ? <span className="cz-tag cz-tag--warning">{c.lateUnpaid} 筆過期未收</span> : c.closed ? <span className="cz-tag cz-tag--muted">已結案</span> : ''}</td>
                 </tr>
               )

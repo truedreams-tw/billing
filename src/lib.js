@@ -51,6 +51,8 @@ export async function fetchAll(build) {
 const nf = new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 0 })
 export const money = (v) => (v === null || v === undefined || v === '' ? '' : nf.format(Math.round(Number(v))))
 export const pct = (v) => (v === null || v === undefined ? '' : `${(Number(v) * 100).toFixed(2).replace(/\.?0+$/, '')}%`)
+// 手機清單用的整數百分比：還沒到 100% 不寫 100%，有金額不寫 0%
+export const pct0 = (v) => { const n = Number(v) * 100; return `${n > 0 && n < 100 ? Math.min(99, Math.max(1, Math.round(n))) : Math.round(n)}%` }
 // 畫面與匯出一律顯示民國年（Elvis 12/20 定）：2026-12-20 → 115/12/20
 export const rocY = (y) => Number(y) - 1911
 export const fmtDate = (d) => (d ? `${rocY(d.slice(0, 4))}/${d.slice(5, 7)}/${d.slice(8, 10)}` : '')
