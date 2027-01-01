@@ -52,7 +52,19 @@ async function loadUsers() {
   // 讀不到啟用狀態時，帳號清單照常可用
   const { data: info, error: e2 } = await sb.rpc('user_status')
   const byId = new Map((info || []).map((x) => [x.id, x]))
-  return { users: data.map((u) => ({ ...u, info: byId.get(u.id) })), infoErr: e2 ? pgText(e2) : '' }
+  // 通訊錄與離職同步：只用來提醒，讀不到時帳號清單照常可用
+  const names = data.map((u) => u.username)
+  const [hr, asks, ver] = await Promise.all([
+    sb.from('v_directory').select('*').in('username', names),
+    sb.from('v_directory').select('*').eq('state', 'ask').order('name').order('username'),
+    sb.from('v_directory').select('source_date').not('source_date', 'is', null).order('source_date', { ascending: false }).limit(1),
+  ])
+  const e3 = hr.error || asks.error || ver.error
+  const byName = new Map((hr.data || []).map((x) => [x.username, x]))
+  return {
+    users: data.map((u) => ({ ...u, info: byId.get(u.id), hr: byName.get(u.username) })), infoErr: e2 ? pgText(e2) : '',
+    asks: asks.data || [], version: ver.data?.[0]?.source_date, hrErr: e3 ? pgText(e3) : '',
+  }
 }
 const localDate = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 const fmtSeen = (ts) => `${fmtDate(localDate(ts))} ${new Date(ts).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })}`
@@ -66,6 +78,46 @@ function UserState({ u }) {
   if (i.password_set) return <><span className="cz-tag cz-tag--success">已啟用</span>{until && <div className="muted">重設連結尚未使用，{until} 到期</div>}</>
   if (until) return <><span className="cz-tag cz-tag--warning">尚未設定密碼</span><div className="muted">連結 {until} 到期</div></>
   return <><span className="cz-tag cz-tag--danger">連結已過期</span><div className="muted">尚未設定密碼，請產生新連結</div></>
+}
+
+// 帳號清單上的離職、留停提醒（不會自動停用）
+function HrNote({ u }) {
+  const h = u.hr
+  if (!h || !u.active) return null
+  if (h.state === 'left') return <div><span className="cz-tag cz-tag--danger">已於 {fmtDate(h.hr_date)} 離職</span></div>
+  if (h.state === 'gone') return <div><span className="cz-tag cz-tag--warning">新通訊錄沒有這個人</span></div>
+  if (h.state === 'leave') return <div className="muted">留停中{h.hr_end && `，到 ${fmtDate(h.hr_end)}`}</div>
+  if (h.leaving_on) return <div className="muted">預定 {fmtDate(h.leaving_on)} 離職</div>
+  return null
+}
+
+// 系統分不出來的離職：同名，或離職後又出現在新通訊錄
+function HrAsk({ rows, onDone }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const answer = async (r, isLeft) => {
+    setBusy(true); setErr('')
+    const { error } = await sb.from('hr_confirms').upsert({ username: r.username, effective_date: r.hr_date, is_left: isLeft })
+    setBusy(false)
+    if (error) setErr(errText(error)); else onDone()
+  }
+  return (
+    <section className="hr-ask" aria-label="請確認是否在職">
+      <h2>請確認是否在職</h2>
+      {rows.map((r) => (
+        <div key={r.username} className="hr-ask-row">
+          <p><b>{r.name}</b>（{[r.dept, r.username].filter(Boolean).join('・')}）{r.hr_same_name
+            ? `公司有同名的人，離職通知寫的是「${r.hr_dept || '未註明部門'}」，${fmtDate(r.hr_date)} 離職。離職的是這一位嗎？`
+            : `${fmtDate(r.hr_date)} 離職，但之後的通訊錄還有這個人。現在還在職嗎？`}</p>
+          <div className="inline">
+            <button type="button" className="cz-btn cz-btn--sm" disabled={busy} onClick={() => answer(r, false)}>仍在職</button>
+            <button type="button" className="cz-btn cz-btn--sm" disabled={busy} onClick={() => answer(r, true)}>已離職</button>
+          </div>
+        </div>
+      ))}
+      {err && <p className="err" role="alert">{err}</p>}
+    </section>
+  )
 }
 
 function Users() {
@@ -93,12 +145,16 @@ function Users() {
     setErr('')
     try { const j = await callFn({ action: 'reset', username: u.username }); setLink({ name: u.name, url: `${base()}#/set-password?u=${j.username}&c=${j.code}` }); reload() } catch (e) { setErr(e.message) }
   }
+  const gone = st.data.users.filter((u) => u.active && ['left', 'gone'].includes(u.hr?.state))
   return (
     <>
       <p className="muted">新增帳號後，把「設定密碼連結」私訊給同仁，同仁第一次打開時自己設定密碼。連結 14 天內有效、只能用一次。忘記密碼時按「重設密碼」產生新連結。狀態顯示「已啟用」代表同仁已設好密碼。</p>
       <p className="mob-full"><button type="button" className="cz-btn cz-btn--primary" onClick={() => setAdding(true)}>＋從通訊錄新增帳號</button></p>
       {err && <p className="err" role="alert">{err}</p>}
       {st.data.infoErr && <p className="warn-line" role="status">暫時讀不到密碼設定狀態：{st.data.infoErr}</p>}
+      {st.data.hrErr && <p className="warn-line" role="status">暫時讀不到離職紀錄：{st.data.hrErr}</p>}
+      {gone.length > 0 && <p className="warn-line" role="status">{gone.map((u) => u.name).join('、')}可能已離職，帳號仍可登入。確認後請按「停用」。</p>}
+      {st.data.asks.length > 0 && <HrAsk rows={st.data.asks} onDone={reload} />}
       <div className="cz-tablewrap stack">
         <table className="cz-table">
           <thead><tr><th>姓名</th><th>帳號</th><th>權限</th><th>狀態</th><th>最後使用</th><th></th></tr></thead>
@@ -108,7 +164,7 @@ function Users() {
                 <td className="lead half">{u.name}</td><td className="half" data-l="帳號">{u.username}</td>
                 <td className="half" data-l="權限"><select aria-label={`${u.name} 的權限`} value={u.role} onChange={(e) => changeRole(u, e.target.value)}>
                   {Object.entries(ROLES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></td>
-                <td className="half" data-l="狀態"><UserState u={u} /></td>
+                <td className="half" data-l="狀態"><UserState u={u} /><HrNote u={u} /></td>
                 <td className="half" data-l="最後使用">{u.info?.last_seen_at ? fmtSeen(u.info.last_seen_at) : <span className="muted">{u.info ? '尚未登入' : '—'}</span>}</td>
                 <td><div className="inline row-acts">
                   <button type="button" className="cz-btn cz-btn--sm" onClick={() => reset(u)}>{u.info && !u.info.password_set ? '產生新連結' : '重設密碼'}</button>
@@ -120,7 +176,7 @@ function Users() {
         </table>
       </div>
       {askEl}
-      {adding && <AddUser existing={st.data.users} onClose={() => setAdding(false)} onDone={(l) => { setAdding(false); setLink(l); reload() }} />}
+      {adding && <AddUser existing={st.data.users} version={st.data.version} onClose={() => setAdding(false)} onDone={(l) => { setAdding(false); setLink(l); reload() }} />}
       {link && (
         <Dialog title={`${link.name} 的設定密碼連結`} onClose={() => setLink(null)}
           actions={<button type="button" className="cz-btn cz-btn--primary" onClick={() => setLink(null)}>完成</button>}>
@@ -132,7 +188,7 @@ function Users() {
   )
 }
 
-function AddUser({ existing, onClose, onDone }) {
+function AddUser({ existing, version, onClose, onDone }) {
   const [q, setQ] = useState('')
   const [res, setRes] = useState([])
   const [pick, setPick] = useState(null)
@@ -142,7 +198,7 @@ function AddUser({ existing, onClose, onDone }) {
   const search = async (v) => {
     setQ(v); setPick(null)
     if (!v.trim()) { setRes([]); return }
-    const { data, error } = await sb.from('directory').select('*').or(`name.ilike.%${v.trim()}%,username.ilike.%${v.trim()}%`).limit(20)
+    const { data, error } = await sb.from('v_directory').select('*').in('state', ['active', 'leave', 'ask']).or(`name.ilike.%${v.trim()}%,username.ilike.%${v.trim()}%`).limit(20)
     if (error) setErr(errText(error)); else setRes(data)
   }
   const create = async () => {
@@ -165,12 +221,13 @@ function AddUser({ existing, onClose, onDone }) {
           {res.map((d) => (
             <a key={d.username} href="#" onClick={(e) => { e.preventDefault(); if (!has.has(d.username)) setPick(d) }}>
               <span>{d.name}　<span className="muted">{d.dept || d.area}{d.title ? `・${d.title}` : ''}</span></span>
-              <span className="muted">{has.has(d.username) ? '已有帳號' : d.username}</span>
+              <span className="muted">{has.has(d.username) ? '已有帳號' : d.state === 'leave' ? `${d.username}・留停中` : d.state === 'ask' ? `${d.username}・待確認是否在職` : d.leaving_on ? `${d.username}・${fmtDate(d.leaving_on)} 離職` : d.username}</span>
             </a>
           ))}
         </div>
       )}
-      {q && res.length === 0 && <p className="muted">通訊錄找不到，請確認姓名。</p>}
+      {q && res.length === 0 && <p className="muted">通訊錄找不到，請確認姓名。已離職的人不會出現。</p>}
+      {version && <p className="muted">名單依 {fmtDate(version)} 的通訊錄，離職生效後自動移除。</p>}
       {pick && (
         <>
           <p>姓名：<b>{pick.name}</b>　帳號：<b>{pick.username}</b></p>

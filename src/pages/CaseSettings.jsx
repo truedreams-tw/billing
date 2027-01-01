@@ -104,7 +104,7 @@ function ManagerPick({ c, value, onPick }) {
   useEffect(() => { setQ(value || '') }, [value])
   useEffect(() => {
     let on = true
-    fetchAll(() => sb.from('directory').select('username,name,dept,title,area').order('name').order('username')).then((d) => on && setDir(d)).catch(() => on && setDir([]))
+    fetchAll(() => sb.from('v_directory').select('username,name,dept,title,area').in('state', ['active', 'leave', 'ask']).order('name').order('username')).then((d) => on && setDir(d)).catch(() => on && setDir([]))
     return () => { on = false }
   }, [])
   const key = c.name.replace(/[()（）].*$/, '').slice(0, 2)
