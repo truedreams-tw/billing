@@ -50,3 +50,22 @@ export function joinPages(tables) {
   out.forEach((t) => { if (t.pages) t.warns = [`比例表分成 ${t.pages} 頁，已接成一張`, ...t.warns] })
   return out
 }
+
+// ---------- 比例表的日期只寫年月（116/01） ----------
+// 欄位有時是付款日、有時是請款日，所以不自動帶入，由使用者整張表選一次
+export const monthOf = (note) => {
+  const m = String(note || '').match(/^預計日期：\s*(\d{3,4})\s*[./\-年]\s*(\d{1,2})\s*月?\s*$/)
+  if (!m || +m[2] < 1 || +m[2] > 12) return null
+  const y = +m[1] < 1000 ? +m[1] + 1911 : +m[1]
+  return `${y}-${m[2].padStart(2, '0')}`
+}
+// month 是匯入時記下的（之後改備註也還在）；更新前就填到一半的表沒有記，從備註讀
+export const rowMonth = (r) => r.month ?? monthOf(r.note)
+const lastDay = (ym, back) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m - back, 0)).toISOString().slice(0, 10) }
+// how：當月、前月、不帶入。自己填過的日期不動；auto 記住帶入的日期，改選時才知道哪些可以換
+export const fillMonths = (rows, how) => rows.map((r) => {
+  const ym = rowMonth(r)
+  if (!ym || r.dateBad || (r.forecast && r.forecast !== r.auto)) return r
+  const d = how === '不帶入' ? null : lastDay(ym, how === '前月' ? 1 : 0)
+  return { ...r, month: ym, forecast: d, auto: d }
+})

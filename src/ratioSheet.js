@@ -166,7 +166,7 @@ function readTable(grid, h, start, end, ratioCol, amtCols, name) {
   const titleText = [...head.flat().filter(isText).map(squash), squash(name)].join(' ')
   return { sheet: name, contract, shared: byUnit, unit: byUnit ? null : unitOf(h.head[ratioCol]) || nearUnit(head, name), pingzhuan: /平轉/.test(titleText),
     tax: taxHint([...grid.slice(start, h.body)]) || taxHint(grid.slice(h.body, end)), rows, skipped, warns, end: r,
-    closed, head: h.head.join('|'), headText: head.flat().filter(isText).map(squash) }
+    dateCol: h.date >= 0 ? h.head[h.date] : '', closed, head: h.head.join('|'), headText: head.flat().filter(isText).map(squash) }
 }
 
 // 一張工作表可能有好幾個比例表（上下排列），逐一讀出
